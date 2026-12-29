@@ -3,7 +3,7 @@ export type HookName =
   | 'userMessage' | 'userBubble' | 'userText' | 'assistantMessage' | 'replyText' | 'codeBlock'
   | 'composer' | 'composerCard' | 'composerHolder' | 'composerChin'
   | 'titleBar' | 'newPage' | 'greeting' | 'belowBox' | 'sidePanes'
-  | 'wrappers' | 'frame' | 'frameParts' | 'codePage';
+  | 'root' | 'contrastMore' | 'wrappers' | 'frame' | 'frameParts' | 'codePage';
 
 export interface Hook {
   selector: string;
@@ -16,6 +16,12 @@ export interface Hook {
 const any = (...selectors: string[]) => (selectors.length > 1 ? `:is(${selectors.join(', ')})` : selectors[0]!);
 
 const SIDEBAR = '[data-testid=sidebar]';
+
+/** Where the page keeps its mode: dark, light or system. */
+export const MODE_ATTRIBUTE = 'data-mode';
+/** The root element and every nested root, as one selector list for a rule's start. */
+export const ROOTS = ':root,.cds-root';
+export const CONTRAST_MORE = '[data-cds-contrast=more]';
 
 export const hooks: Record<HookName, Hook> = {
   sidebar: { selector: any(SIDEBAR, `[data-app-frame-sidebar]:not(:has(${SIDEBAR}))`), label: 'sidebar', on: 'any' },
@@ -42,6 +48,8 @@ export const hooks: Record<HookName, Hook> = {
   greeting: { selector: '[data-testid=greeting]', label: 'greeting', on: 'new' },
   belowBox: { selector: '[data-below-box]', label: 'section below the message box', on: 'new' },
   sidePanes: { selector: any('[data-testid=chat-side-pane]', '[data-testid=activity-panel]'), label: 'side panes', on: 'any' },
+  root: { selector: any(':root', '.cds-root'), label: 'page colors', on: 'any' },
+  contrastMore: { selector: CONTRAST_MORE, label: 'higher contrast', on: 'any' },
   wrappers: { selector: any('body', '[data-app-frame]', '[data-stage]', '[data-column]', 'main[data-page]'), label: 'page background', on: 'any' },
   frame: { selector: '.dframe-root', label: 'sidebar frame', on: 'any' },
   frameParts: { selector: any('.dframe-sidebar', '.dframe-card'), label: 'sidebar frame', on: 'any' },

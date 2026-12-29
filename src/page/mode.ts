@@ -1,6 +1,6 @@
 import type { Guard } from '../guard';
+import { MODE_ATTRIBUTE as ATTRIBUTE } from './hooks';
 
-const ATTRIBUTE = 'data-mode';
 const MAX_TRIES = 5;
 const WINDOW_MS = 2000;
 
