@@ -55,6 +55,8 @@ test('goes back to light when the page sets its mode to system', async ({ claude
 });
 
 test('gives up after 5 tries when the page keeps putting dark back, and the colors stay Paper', async ({ claude }) => {
+  // The first visit has no copy of the settings yet, so the second one shows Paper before the page script runs.
+  await claude.open('chat', { mode: 'dark' });
   await claude.open('chat', {
     mode: 'dark',
     script: `window.fights = 0;

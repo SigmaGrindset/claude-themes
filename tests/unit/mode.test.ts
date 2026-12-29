@@ -5,6 +5,7 @@ import { createMode } from '../../src/page/mode';
 class FakeObserver {
   static current: FakeObserver | null = null;
   disconnected = false;
+  records = 0;
   constructor(private callback: () => void) {
     FakeObserver.current = this;
   }
@@ -12,8 +13,21 @@ class FakeObserver {
   disconnect() {
     this.disconnected = true;
   }
+  /** Every write to the attribute, ours or the page's, leaves a record. */
+  record() {
+    if (!this.disconnected) this.records++;
+  }
+  takeRecords() {
+    const taken = Array.from({ length: this.records });
+    this.records = 0;
+    return taken;
+  }
+  /** The browser delivers the waiting records. */
   fire() {
-    if (!this.disconnected) this.callback();
+    if (this.records > 0) {
+      this.records = 0;
+      this.callback();
+    }
   }
 }
 
@@ -21,14 +35,18 @@ function fakeRoot(initial: string | null) {
   let value = initial;
   return {
     getAttribute: () => value,
-    setAttribute: (_: string, v: string) => void (value = v),
+    setAttribute: (_: string, v: string) => {
+      value = v;
+      FakeObserver.current?.record();
+    },
     removeAttribute: () => void (value = null),
   };
 }
 
 /** The page changes the attribute, and the observer reports it. */
+const pageWrites = (root: ReturnType<typeof fakeRoot>, v: string) => root.setAttribute('data-mode', v);
 const pageSets = (root: ReturnType<typeof fakeRoot>, v: string) => {
-  root.setAttribute('data-mode', v);
+  pageWrites(root, v);
   FakeObserver.current?.fire();
 };
 
@@ -83,5 +101,96 @@ describe('mode', () => {
     pageSets(fast, 'dark');
     expect(fast.getAttribute()).toBe('dark');
     expect(FakeObserver.current?.disconnected).toBe(true);
+  });
+
+  it('remembers the page choice even when it writes the value we already show', () => {
+    const root = fakeRoot('dark');
+    const mode = createMode(createGuard(() => {}), root);
+    mode.set('light');
+    pageSets(root, 'light');
+    mode.set(null);
+    expect(root.getAttribute()).toBe('light');
+  });
+
+  it('counts records that were waiting before our own write as the page own', () => {
+    const root = fakeRoot('dark');
+    const mode = createMode(createGuard(() => {}), root);
+    mode.set('light');
+    pageWrites(root, 'system');
+    mode.set('dark');
+    expect(root.getAttribute()).toBe('dark');
+    mode.set(null);
+    expect(root.getAttribute()).toBe('system');
+  });
+
+  it('does not take its own writes for the page and so never gives up on them', () => {
+    const root = fakeRoot('dark');
+    const mode = createMode(createGuard(() => {}), root);
+    for (let i = 0; i < 20; i++) mode.set(i % 2 ? 'light' : 'dark');
+    expect(FakeObserver.current?.records).toBe(0);
+    pageSets(root, root.getAttribute()!);
+    expect(FakeObserver.current?.disconnected).toBe(false);
+  });
+
+  it('starts over with the same mode after giving up', () => {
+    const root = fakeRoot('dark');
+    const mode = createMode(createGuard(() => {}), root);
+    mode.set('light');
+    for (let i = 0; i < 6; i++) pageSets(root, 'dark');
+    expect(root.getAttribute()).toBe('dark');
+    expect(FakeObserver.current?.disconnected).toBe(true);
+    mode.set('light');
+    expect(root.getAttribute()).toBe('light');
+    pageSets(root, 'dark');
+    expect(root.getAttribute()).toBe('light');
+    expect(FakeObserver.current?.disconnected).toBe(false);
+    mode.set(null);
+    expect(root.getAttribute()).toBe('dark');
+  });
+
+  describe('after giving up', () => {
+    /** The page is dark, Paper is on, the page fights back and the extension gives up. Then the user picks system. */
+    const gaveUp = () => {
+      const root = fakeRoot('dark');
+      const mode = createMode(createGuard(() => {}), root);
+      mode.set('light');
+      for (let i = 0; i < 6; i++) pageSets(root, 'dark');
+      expect(FakeObserver.current?.disconnected).toBe(true);
+      root.setAttribute('data-mode', 'system');
+      return { root, mode };
+    };
+
+    it('leaves the page choice alone on Off', () => {
+      const { root, mode } = gaveUp();
+      mode.set(null);
+      expect(root.getAttribute()).toBe('system');
+    });
+
+    it('remembers the page choice when set again with the other mode, then Off', () => {
+      const { root, mode } = gaveUp();
+      mode.set('dark');
+      mode.set(null);
+      expect(root.getAttribute()).toBe('system');
+    });
+
+    it('remembers the page choice when set again with the same mode, then Off', () => {
+      const { root, mode } = gaveUp();
+      mode.set('light');
+      mode.set(null);
+      expect(root.getAttribute()).toBe('system');
+    });
+  });
+
+  it('keeps a page change that was waiting when the guard tripped', () => {
+    const root = fakeRoot('dark');
+    const guard = createGuard(() => {});
+    const mode = createMode(guard, root);
+    mode.set('light');
+    pageWrites(root, 'system');
+    guard(() => {
+      throw new Error('somewhere else');
+    })();
+    mode.set(null);
+    expect(root.getAttribute()).toBe('system');
   });
 });

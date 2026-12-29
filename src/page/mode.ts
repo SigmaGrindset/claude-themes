@@ -18,31 +18,46 @@ export function createMode(guard: Guard, root: Root = document.documentElement) 
     observer = null;
   };
 
+  /** Our own writes are dropped from the queue, so every record that reaches `onChange` is the page's. */
+  const write = (value: string) => {
+    root.setAttribute(ATTRIBUTE, value);
+    observer?.takeRecords();
+  };
+
   const onChange = guard(() => {
     const current = root.getAttribute(ATTRIBUTE);
-    if (current === wanted) return;
     pageValue = current;
+    if (current === wanted) return;
     const now = Date.now();
     tries = tries.filter((t) => now - t < WINDOW_MS);
     if (tries.length >= MAX_TRIES) return stop();
     tries.push(now);
-    root.setAttribute(ATTRIBUTE, wanted!);
+    write(wanted!);
   });
+
+  /** Records still waiting are the page's. Its value is read directly, so this works after the guard has tripped. */
+  const adoptWaiting = () => {
+    if (observer && observer.takeRecords().length > 0) pageValue = root.getAttribute(ATTRIBUTE);
+  };
 
   return {
     set(mode: 'dark' | 'light' | null) {
-      if (mode === wanted) return;
       if (mode === null) {
+        if (wanted === null) return;
+        wanted = null;
+        if (!observer) return; // Gave up: the attribute is the page's again.
+        adoptWaiting();
         stop();
         if (pageValue === null) root.removeAttribute(ATTRIBUTE);
         else root.setAttribute(ATTRIBUTE, pageValue);
-        wanted = null;
         return;
       }
-      if (wanted === null) pageValue = root.getAttribute(ATTRIBUTE);
+      if (mode === wanted && observer) return;
+      adoptWaiting();
+      if (!observer) pageValue = root.getAttribute(ATTRIBUTE);
       wanted = mode;
       tries = [];
-      root.setAttribute(ATTRIBUTE, mode);
+      write(mode);
       if (!observer) {
         observer = new MutationObserver(onChange);
         observer.observe(root as Node, { attributes: true, attributeFilter: [ATTRIBUTE] });

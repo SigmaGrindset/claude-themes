@@ -1,0 +1,370 @@
+import { fakeBrowser } from 'wxt/testing/fake-browser';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createGuard, type Guard } from '../../src/guard';
+import { clean, createStore, FIRST_RUN, LIMITS, resolve, type Settings } from '../../src/settings';
+
+const on = (theme: Settings['theme'], tweaks: Settings['tweaks'] = {}): Settings => ({ on: true, theme, tweaks });
+
+describe('clean', () => {
+  it('gives the first-run settings for anything unusable', () => {
+    expect(clean(undefined)).toEqual(FIRST_RUN);
+    expect(clean('junk')).toEqual(FIRST_RUN);
+    expect(clean({ theme: 'neon' })).toEqual(FIRST_RUN);
+  });
+
+  it('drops bad single values and keeps the good ones', () => {
+    const raw = { theme: 'aurora', tweaks: { aurora: { width: 9999, dim: 0.2, accent: 'red', font: 'comic' } } };
+    expect(clean(raw)).toEqual(on('aurora', { aurora: { dim: 0.2 } }));
+  });
+
+  it('drops numbers outside the limits instead of clamping them, and numbers that are not finite', () => {
+    const tweaks = (t: object) => clean({ theme: 'paper', tweaks: { paper: t } }).tweaks.paper;
+    expect(tweaks({ width: 559, dim: 0.91, motion: 2.1 })).toBeUndefined();
+    expect(tweaks({ width: Infinity, dim: NaN, motion: '1' })).toBeUndefined();
+    expect(tweaks({ width: 560, dim: 0.9, motion: 0 })).toEqual({ width: 560, dim: 0.9, motion: 0 });
+    expect(LIMITS.width).toEqual([560, 1100]);
+  });
+
+  it('takes an accent only as # and six hex digits, stored lowercase', () => {
+    const accent = (value: unknown) => clean({ tweaks: { minimal: { accent: value } } }).tweaks.minimal?.accent;
+    expect(accent('#A8482C')).toBe('#a8482c');
+    for (const bad of ['#fff', '#12345', '#1234567', 'a8482c', '#gg0000', ' #a8482c', 7]) expect(accent(bad)).toBeUndefined();
+  });
+
+  it('keeps theme aurora and its tweaks, and drops unknown keys and unknown themes', () => {
+    const result = clean({ on: false, theme: 'aurora', extra: 1, tweaks: { aurora: { scene: 'dunes', extra: 1 }, neon: { dim: 0.1 } } });
+    expect(result).toEqual({ on: false, theme: 'aurora', tweaks: { aurora: { scene: 'dunes' } } });
+  });
+
+  it('serializes equal settings the same, whatever the order of the keys', () => {
+    const a = clean({ theme: 'paper', tweaks: { paper: { dim: 0.1, width: 700 } } });
+    const b = clean({ tweaks: { paper: { width: 700, dim: 0.1 } }, theme: 'paper' });
+    expect(JSON.stringify(a)).toBe(JSON.stringify(b));
+  });
+});
+
+describe('resolve', () => {
+  it('uses the theme defaults and returns null when off', () => {
+    const look = resolve(on('paper'), false)!;
+    expect(look.theme.id).toBe('paper');
+    expect(look).toMatchObject({ scene: 'paper', accent: '#0f6283', font: 'theme', width: 720, dim: 0, motion: 0 });
+    expect(resolve({ ...on('paper'), on: false }, false)).toBeNull();
+  });
+
+  it('applies the tweaks of the chosen theme', () => {
+    const look = resolve(on('paper', { paper: { accent: '#a8482c', width: 800, dim: 0.3, font: 'mono', scene: 'none' } }), false)!;
+    expect(look).toMatchObject({ accent: '#a8482c', width: 800, dim: 0.3, font: 'mono', scene: 'none' });
+  });
+
+  it('gives motion 0 under reduced motion unless the user set motion', () => {
+    expect(resolve(on('paper'), true)!.motion).toBe(0);
+    expect(resolve(on('paper', { paper: { motion: 1.5 } }), true)!.motion).toBe(1.5);
+    expect(resolve(on('paper', { paper: { motion: 1.5 } }), false)!.motion).toBe(1.5);
+  });
+
+  it('shows Paper, with its own defaults and tweaks, for a theme that is not there yet', () => {
+    const plain = resolve(on('paper'), false);
+    expect(resolve(on('aurora', { aurora: { accent: '#112233', width: 900, dim: 0.5 } }), false)).toEqual(plain);
+    expect(resolve(FIRST_RUN, false)).toEqual(plain);
+    expect(resolve(on('minimal', { paper: { width: 800 }, minimal: { width: 900 } }), false)!.width).toBe(800);
+  });
+});
+
+describe('store', () => {
+  let copy: Map<string, string>;
+  let copyBroken: boolean;
+  let pagehide: (() => void)[];
+  let guard: Guard;
+
+  const storage = () => fakeBrowser.storage.local;
+  const saved = async () => (await storage().get('settings')).settings as Settings;
+  const flush = () => vi.advanceTimersByTimeAsync(0);
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fakeBrowser.reset();
+    guard = createGuard((error) => {
+      throw error;
+    });
+    copy = new Map();
+    copyBroken = false;
+    pagehide = [];
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => {
+        if (copyBroken) throw new Error('blocked');
+        return copy.get(key) ?? null;
+      },
+      setItem: (key: string, value: string) => {
+        if (copyBroken) throw new Error('blocked');
+        copy.set(key, value);
+      },
+    });
+    vi.stubGlobal('addEventListener', (type: string, listener: () => void) => {
+      if (type === 'pagehide') pagehide.push(listener);
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('starts from the page copy at once, and knows when there is none', () => {
+    expect(createStore(guard).start()).toBeNull();
+    copy.set('claude-themes', JSON.stringify(on('paper', { paper: { dim: 0.2 } })));
+    const store = createStore(guard);
+    expect(store.start()).toEqual(on('paper', { paper: { dim: 0.2 } }));
+    expect(store.current).toEqual(on('paper', { paper: { dim: 0.2 } }));
+  });
+
+  it('treats a corrupt or blocked copy as no copy', () => {
+    for (const bad of ['not json', '5', '"x"', 'null', '[]', '{"theme":"paper"}']) {
+      copy.set('claude-themes', bad);
+      expect(createStore(guard).start()).toBeNull();
+    }
+    copyBroken = true;
+    const store = createStore(guard);
+    expect(store.start()).toBeNull();
+    expect(() => store.update((s) => ({ ...s, on: false }))).not.toThrow();
+    expect(store.current.on).toBe(false);
+  });
+
+  it('loads from chrome.storage.local, which wins over the copy, and corrects the copy', async () => {
+    copy.set('claude-themes', JSON.stringify({ ...on('paper'), on: false }));
+    await storage().set({ settings: on('paper', { paper: { width: 800 } }) });
+    const store = createStore(guard);
+    const heard: Settings[] = [];
+    store.subscribe((s) => {
+      heard.push(s);
+    });
+    store.start();
+    await store.load();
+    expect(store.current).toEqual(on('paper', { paper: { width: 800 } }));
+    expect(heard).toEqual([store.current]);
+    expect(JSON.parse(copy.get('claude-themes')!)).toEqual(store.current);
+  });
+
+  it('tells listeners after load when there was no copy, even if nothing is saved, and writes the copy', async () => {
+    const store = createStore(guard);
+    const heard: Settings[] = [];
+    store.subscribe((s) => {
+      heard.push(s);
+    });
+    expect(store.start()).toBeNull();
+    await store.load();
+    expect(heard).toEqual([FIRST_RUN]);
+    expect(JSON.parse(copy.get('claude-themes')!)).toEqual(FIRST_RUN);
+  });
+
+  it('stays quiet after load when the copy agrees', async () => {
+    await storage().set({ settings: on('paper') });
+    copy.set('claude-themes', JSON.stringify(on('paper')));
+    const store = createStore(guard);
+    const heard = vi.fn();
+    store.subscribe(heard);
+    store.start();
+    await store.load();
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the saved settings when the copy is corrupt', async () => {
+    copy.set('claude-themes', '{broken');
+    await storage().set({ settings: on('paper') });
+    const store = createStore(guard);
+    const heard = vi.fn();
+    store.subscribe(heard);
+    expect(store.start()).toBeNull();
+    await store.load();
+    expect(heard).toHaveBeenCalledWith(on('paper'));
+    expect(JSON.parse(copy.get('claude-themes')!)).toEqual(on('paper'));
+  });
+
+  it('writes the first change at once, groups later ones to one write per 200 ms, and writes the copy every time', async () => {
+    const store = createStore(guard);
+    await store.load();
+    const set = vi.spyOn(storage(), 'set');
+    store.update((s) => ({ ...s, theme: 'paper' }));
+    expect(set).toHaveBeenCalledTimes(1);
+    store.update((s) => ({ ...s, tweaks: { paper: { dim: 0.1 } } }));
+    expect(JSON.parse(copy.get('claude-themes')!).tweaks).toEqual({ paper: { dim: 0.1 } });
+    store.update((s) => ({ ...s, tweaks: { paper: { dim: 0.2 } } }));
+    store.update((s) => ({ ...s, tweaks: { paper: { dim: 0.3 } } }));
+    await vi.advanceTimersByTimeAsync(199);
+    expect(set).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(set).toHaveBeenCalledTimes(2);
+    expect((await saved()).tweaks).toEqual({ paper: { dim: 0.3 } });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(set).toHaveBeenCalledTimes(2);
+    store.update((s) => ({ ...s, on: false }));
+    expect(set).toHaveBeenCalledTimes(3);
+  });
+
+  it('cleans what a change returns, and does nothing for a change that changes nothing', () => {
+    const store = createStore(guard);
+    const heard = vi.fn();
+    store.subscribe(heard);
+    store.update((s) => ({ ...s, tweaks: { minimal: { width: 99999 } } }));
+    expect(store.current).toEqual(FIRST_RUN);
+    store.update((s) => s);
+    expect(heard).not.toHaveBeenCalled();
+    expect(copy.size).toBe(0);
+  });
+
+  it('writes a waiting change on pagehide, so a quick refresh loses nothing', async () => {
+    const store = createStore(guard);
+    await store.load();
+    store.update((s) => ({ ...s, theme: 'paper' }));
+    store.update((s) => ({ ...s, tweaks: { paper: { width: 900 } } }));
+    expect(await saved()).toEqual(on('paper'));
+    pagehide.forEach((f) => f());
+    await flush();
+    expect(await saved()).toEqual(on('paper', { paper: { width: 900 } }));
+    const set = vi.spyOn(storage(), 'set');
+    pagehide.forEach((f) => f());
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(set).not.toHaveBeenCalled();
+  });
+
+  it('shows a change saved elsewhere, without saving it again', async () => {
+    const store = createStore(guard);
+    const heard = vi.fn();
+    store.subscribe(heard);
+    const set = vi.spyOn(storage(), 'set');
+    await storage().set({ settings: on('paper', { paper: { dim: 0.4 } }) });
+    await flush();
+    expect(heard).toHaveBeenCalledTimes(1);
+    expect(store.current).toEqual(on('paper', { paper: { dim: 0.4 } }));
+    expect(JSON.parse(copy.get('claude-themes')!)).toEqual(store.current);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(set).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not answer the echo of its own save, so two tabs cannot pass a change back and forth', async () => {
+    const a = createStore(guard);
+    await a.load();
+    const b = createStore(guard);
+    await b.load();
+    const heardA = vi.fn();
+    const heardB = vi.fn();
+    a.subscribe(heardA);
+    b.subscribe(heardB);
+    const set = vi.spyOn(storage(), 'set');
+    a.update((s) => ({ ...s, theme: 'paper' }));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(set).toHaveBeenCalledTimes(1);
+    expect(heardA).toHaveBeenCalledTimes(1);
+    expect(heardB).toHaveBeenCalledTimes(1);
+    expect(b.current).toEqual(on('paper'));
+  });
+
+  it('ignores an incoming change while its own save is waiting', async () => {
+    const store = createStore(guard);
+    await store.load();
+    store.update((s) => ({ ...s, theme: 'paper' }));
+    store.update((s) => ({ ...s, tweaks: { paper: { width: 900 } } }));
+    await storage().set({ settings: on('dunes') });
+    await flush();
+    expect(store.current).toEqual(on('paper', { paper: { width: 900 } }));
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await saved()).toEqual(on('paper', { paper: { width: 900 } }));
+  });
+
+  it('keeps a change made before load finished', async () => {
+    await storage().set({ settings: on('dunes') });
+    const store = createStore(guard);
+    store.start();
+    const loading = store.load();
+    store.update((s) => ({ ...s, theme: 'paper' }));
+    store.update((s) => ({ ...s, on: false }));
+    await loading;
+    expect(store.current).toEqual({ on: false, theme: 'paper', tweaks: {} });
+  });
+
+  describe('a change made before load finished', () => {
+    it('is not reverted, and is saved on top of what was stored, with a copy', async () => {
+      const stored = on('paper', { paper: { dim: 0.1 } });
+      await storage().set({ settings: stored });
+      copy.set('claude-themes', JSON.stringify(on('paper')));
+      const store = createStore(guard);
+      const heard: Settings[] = [];
+      store.subscribe((s) => {
+        heard.push(s);
+      });
+      store.start();
+      const set = vi.spyOn(storage(), 'set');
+      const loading = store.load();
+      store.update((s) => ({ ...s, on: false }));
+      expect(set).not.toHaveBeenCalled();
+      await loading;
+      const expected = { ...stored, on: false };
+      expect(store.current).toEqual(expected);
+      expect(heard.every((s) => !s.on)).toBe(true);
+      expect(heard.at(-1)).toEqual(expected);
+      expect(JSON.parse(copy.get('claude-themes')!)).toEqual(expected);
+      expect(set).toHaveBeenCalledTimes(1);
+      expect(await saved()).toEqual(expected);
+    });
+
+    it('keeps the saved tweaks of other themes, without a copy', async () => {
+      await storage().set({ settings: on('paper', { aurora: { dim: 0.2 }, paper: { width: 800 } }) });
+      const store = createStore(guard);
+      expect(store.start()).toBeNull();
+      const loading = store.load();
+      store.update((s) => ({ ...s, on: false }));
+      await loading;
+      expect(await saved()).toEqual({ on: false, theme: 'paper', tweaks: { aurora: { dim: 0.2 }, paper: { width: 800 } } });
+    });
+
+    it('uses a newer stored value that arrived before the reply as the base', async () => {
+      const store = createStore(guard);
+      store.start();
+      let reply!: (value: unknown) => void;
+      vi.spyOn(storage(), 'get').mockImplementationOnce(() => new Promise((resolve) => (reply = resolve)) as never);
+      const loading = store.load();
+      store.update((s) => ({ ...s, on: false }));
+      await storage().set({ settings: on('dunes', { dunes: { dim: 0.5 } }) });
+      await flush();
+      expect(store.current.on).toBe(false);
+      reply({ settings: on('paper') });
+      await loading;
+      expect(await saved()).toEqual({ on: false, theme: 'dunes', tweaks: { dunes: { dim: 0.5 } } });
+    });
+
+    it('takes a stored value that arrives before the reply at once when nothing was changed', async () => {
+      const store = createStore(guard);
+      store.start();
+      vi.spyOn(storage(), 'get').mockImplementationOnce(() => new Promise(() => {}) as never);
+      void store.load();
+      await storage().set({ settings: on('paper') });
+      await flush();
+      expect(store.current).toEqual(on('paper'));
+    });
+  });
+
+  it('still corrects the copy when load finishes after the guard has tripped', async () => {
+    copy.set('claude-themes', JSON.stringify({ ...on('paper'), on: false }));
+    await storage().set({ settings: on('paper') });
+    const onError = vi.fn();
+    const tripped = createGuard(onError);
+    const store = createStore(tripped);
+    store.start();
+    const loading = store.load();
+    tripped(() => {
+      throw new Error('showing failed');
+    })();
+    await loading;
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(copy.get('claude-themes')!)).toEqual(on('paper'));
+  });
+
+  it('calls listeners through the guard', () => {
+    const onError = vi.fn();
+    const store = createStore(createGuard(onError));
+    store.subscribe(() => {
+      throw new Error('listener');
+    });
+    store.update((s) => ({ ...s, on: false }));
+    expect(onError).toHaveBeenCalledTimes(1);
+  });
+});
