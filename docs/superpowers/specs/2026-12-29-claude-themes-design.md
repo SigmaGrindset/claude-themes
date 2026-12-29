@@ -84,7 +84,7 @@ A custom accent can be any color. The text on accent-filled buttons switches bet
 Each part can be understood and changed alone.
 
 - **Themes** (`themes/*.ts`): plain data. Colors by role, fonts, corner radii, default control values, and which message layout to use. No code. Kept this way so the Code tab theme and a possible editor can reuse it.
-- **Variable map**: turns a theme's color roles into claude.ai's own `--cds-*` variables: surfaces, text, borders, fills, the gray and neutral ramps, the user message color, the message box ring, and fonts. The app no longer defines the older `--bg-000` and `--text-000` style variables that the Catppuccin userstyle also covers, so those are left out. The sidebar and Code page sets (`--df-*`, `--z0` to `--z6`, `--t0` to `--t9`) are set where they are declared, not on the root. Color ramps for charts, tags and git states are left alone.
+- **Variable map**: turns a theme's color roles into claude.ai's own `--cds-*` variables: surfaces, text, borders, fills, the gray and neutral ramps, the user message color, the message box ring, and fonts. The app no longer defines the older `--bg-000` and `--text-000` style variables that the Catppuccin userstyle also covers, so those are left out. The sidebar and Code page sets (`--df-*`, `--z0` to `--z6`, `--t0` to `--t9`) are set where they are declared, not on the root; the reference file says what is known about where. Color ramps for charts, tags and git states are left alone.
 - **Page hooks**: the only file that contains claude.ai selectors, listed under "What the real page looks like". Each hook has a name, the selectors to try, and what is lost if none match. Theme CSS refers to hooks by name and the build fills in the selectors. No per-message work happens in script, and new and streaming messages are styled the moment they appear.
 - **Scenes** (`scenes/*.ts`): four shaders with one shared set of inputs (size, time, dim, light or dark, background, text and accent colors) and one player that owns the canvas and the frame loop.
 - **Panel**: the button and settings, in a shadow root so claude.ai's styles and ours can't affect each other. Built with plain TypeScript, no UI framework. **(my call)**
@@ -94,9 +94,12 @@ Each part can be understood and changed alone.
 
 - **Light and dark:** claude.ai keeps its mode in `data-mode` (`light`, `dark` or `system`), on the root element and again on several nested `.cds-root` elements. Antonio's account is on dark, so Paper has to work on a dark page. Our variables are therefore set on every `.cds-root` in every mode, and never depend on the site's mode being right. The root's mode is also switched to match the theme, for the few parts that check it directly, and put back when themes are turned off. The account's setting is never changed.
 - **Navigation:** claude.ai changes pages without reloading. Page type comes from the page itself (`data-holds-transcript` for a chat, `data-new-page-scroll-column` for new chat), so CSS handles the change with no script. A check that all hooks still match runs shortly after each page load or page change, and when the panel opens. It decides the fallbacks in the hook table. Beyond that, script watches only for new messages from the user, for the Dunes length rule.
-- **Page types:** chat and new chat get the full treatment. Every other page (lists, projects, settings, claude.ai/code) gets colors, fonts and the background behind solid surfaces, with no layout changes. **(my call)** Artifact contents are never touched.
-- **Side panes open:** the artifact and activity panes narrow the chat column. The sheet is drawn on the real column, so it narrows with it.
-- **Narrow windows:** Antonio tiles his windows, and in a half-width window the sheet would cover the whole scene. When there is less than about 80px free on each side, the sheet becomes slightly see-through (88% solid), so the scene shows faintly behind the chat, as it does in Minimal. The contrast minimums still apply there. **(my call)**
+- **Page types:** the scene shows on chat and new chat. Every other page (chat list, projects, artifacts, settings, claude.ai/code) gets the theme's colors and fonts on a solid page in the theme's background color, with no scene and no layout changes, and the scene stops drawing there. **(my call, to be confirmed by Antonio)** Minimal's gaps around the sidebar stay on every page, so the sidebar doesn't jump. Artifact contents are never touched.
+- **The sheet:** in Aurora, Paper and Dunes it is a centered strip painted behind the scrolling area, as wide as the chat width setting plus 112px, and it doesn't scroll with the messages. Messages and the message box line up inside it. It is not the background of the whole chat page or the whole scrolling area, since both are full width and would hide the scene.
+- **The title bar:** on the real page it runs across the whole main area and also holds Share, Activity and the side panel button. It becomes a slim solid bar in the sheet's color with a thin line under it, and the sheet and scene start below it. This differs from the mockup, where the title sat inside the sheet. **(my call)**
+- **Text outside the sheet:** the contrast minimums apply everywhere, for every theme with every background at zero dimming. On new chat, notices and the section below the message box get the theme's solid surface. The greeting is large text, so it needs 3:1, and gets a soft patch of the background color behind it where a scene is too close in brightness. Minimal's chat pane is 55% solid over its own contours, as approved, and more solid over a brighter background, as much as the minimums need.
+- **Side panes open:** the artifact and activity panes narrow the chat page. The sheet is centered in the scrolling area and never wider than it, so it follows.
+- **Narrow windows:** Antonio tiles his windows, and in a half-width window the sheet would cover the whole scene. When there is less than about 80px of scene on each side of the sheet, the sheet becomes slightly see-through (88% solid), so the scene shows faintly behind the chat, as it does in Minimal. The contrast minimums still apply there. **(my call)**
 - **Higher contrast:** when claude.ai's own higher-contrast setting is on (`data-cds-contrast="more"`), muted text uses the theme's main text color. **(my call)**
 - **Long chats:** claude.ai only keeps nearby messages on the page and measures their height. Message spacing uses padding inside a row, never margins or anything that shifts rows, or scrolling will jump.
 - **Fonts:** bundled as files with Latin and Latin Extended characters, so č, ć, ž, š and đ work. claude.ai's security rules only allow fonts from its own servers, so ours are read from the extension and added from script as data. The site also sets very light variable font weights (360 for body text), so each theme sets those weight variables too. Nothing is loaded from the network. All chosen fonts have open licenses, and the license files are included.
@@ -123,20 +126,21 @@ Access to `https://claude.ai/*` and storage only. No network requests, no analyt
 
 ## Checking that it works
 
-- **Automatic:** every theme's text, muted text and code comments reach 4.5:1 on their surfaces, and main text reaches 7:1. Every theme defines every role. Settings survive a save and load, and broken settings fall back.
+- **Automatic:** every theme's text, muted text and code comments reach 4.5:1 on their surfaces, and main text reaches 7:1. See-through surfaces are checked against the brightest and darkest parts of every background, not just the theme's own. Every theme defines every role. Settings survive a save and load, and broken settings fall back.
 - **Test page:** a made-up page built from the attributes in the hook table below, with invented chat text. Browser tests check that hooks match, each theme applies, switching leaves nothing behind, Off restores the page, and missing hooks fall back.
 - **By eye, on the real site, in every theme:** new chat, a long chat with code, tables and lists, a reply while it streams, attachments, the artifact pane, menus and dialogs, settings, a narrow window, and a hard refresh.
 
 ## What the real page looks like
 
-Read on 2026-12-29 from two structure files Antonio saved from his own Chrome, one on a chat and one on new chat. They hold tag names, attributes and variables, no conversation text. They are not in the repo.
+Read on 2026-12-29 from two structure files Antonio saved from his own Chrome, one on a chat and one on new chat. They hold tag names, attributes and variables, no conversation text. The parts that matter, with the page nesting and the full variable list, are in `docs/reference/claude-page.md`.
 
 The page has steady, named attributes on nearly everything the themes need. Class names like `_lvj0g` are generated and will change, so they are never used.
 
 | Hook | Selector | If it stops matching |
 |---|---|---|
 | Sidebar | `[data-testid=sidebar]`, `[data-app-frame-sidebar]` | Sidebar keeps its layout, theme colors only |
-| Chat column | `[data-testid=chat-column]`, `[data-claude-chat-column]` | No sheet, scene dims behind the text |
+| Chat page (the whole main area, title bar included) | `[data-testid=chat-column]`, `[data-holds-transcript]` | Treated as an other page: solid, no scene |
+| Scrolling area (messages and message box) | `[data-claude-chat-column]`, `[data-autoscroll-container]` | The chat page itself turns solid |
 | Message list, row | `[data-testid=transcript-list]`, `[data-testid=transcript-row]` | Default chat width |
 | Your message | `[data-cds=UserMessage]`, `[data-testid=user-message]`, bubble `.cds-message-bubble` | Default bubble in theme colors |
 | Claude's message | `[data-testid=assistant-message]`, `[data-cds=AssistantMessage]` | Default layout |
@@ -144,18 +148,20 @@ The page has steady, named attributes on nearly everything the themes need. Clas
 | Code block | `pre.code-block__code` | Default code block |
 | Message box | `[data-cds=ChatComposer]`, card `[data-cds-part=composer-card]`, holder `[data-chat-input-container]` | Default box in theme colors |
 | Title bar | `[data-testid=chat-header]` | Default title bar |
-| New chat page, greeting | `[data-new-page-scroll-column]`, `[data-testid=greeting]` | Treated as a chat page |
+| New chat page, greeting, section below the box | `[data-new-page-scroll-column]`, `[data-testid=greeting]`, `[data-below-box]` | Treated as an other page: solid, no scene |
 | Side panes | `[data-testid=chat-side-pane]`, `[data-testid=activity-panel]` | Theme colors only |
 
 Where a cell lists several selectors for one thing, any of them counts as a match.
 
 ## First build step: prove the risky parts
 
-Before any theme is built, a bare extension with only Paper's colors and one font, loaded in Antonio's Chrome, settles three things:
+Before any theme is built, a bare extension with only Paper's colors, scene and sheet and one font, loaded in Antonio's Chrome, settles four things:
 
 1. Paper is readable and complete while the account is on dark, including menus and dialogs.
 2. A bundled font shows up on the real site.
 3. The background can sit behind the page, which means claude.ai's own page surfaces can be made see-through without breaking anything.
+
+4. The sheet: a centered strip behind the messages, the scene visible on both sides, the solid title bar, and scrolling that still feels normal.
 
 These need a signed-in page, so Antonio loads the extension and sends screenshots or says what he sees. If a mockup detail turns out not to be possible, the closest readable version is used and Antonio is told what changed.
 

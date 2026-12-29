@@ -1,0 +1,399 @@
+# claude.ai page reference
+
+Captured 2026-12-29 from Antonio's signed-in Chrome, with the account in dark mode. Tag names, attributes and variables only, no text. claude.ai changes often, so treat this as a snapshot.
+
+## Nesting: chat page
+
+```
+html.cds-root[data-mode][data-theme=claude]
+ body.bg-surface-1.text-primary.font-sans
+  div[data-app-frame=true]
+   aside.dframe-root[data-app-frame-sidebar=true]
+    div.dframe-sidebar[data-testid=sidebar]
+     header[data-sidebar-top-bar=true]
+     nav.dframe-sidebar-body[data-nav-list]          rows: .sb-row[data-row], current: [data-selected]
+     footer[data-sidebar-account]
+   div[data-stage=true][data-perf-region=main]
+    div[data-column=true]
+     div[data-shows=banners] > div.dframe-root.cds-root[data-mode] > main.dframe-content     other pages render in here
+     main[data-page=true][data-holds-transcript=true][data-testid=chat-column]
+      header[role=toolbar][data-testid=chat-header]  title, Share, activity, side panel button
+      div[data-log=true][data-autoscroll-container=true][data-claude-chat-column=true]       the scrolling area
+       div[data-testid=transcript-list][data-turns=true]
+        div[data-rocksteady-sizer]
+         div.shell-turn[data-testid=transcript-row][data-index]
+          article[data-perf-row=human]
+           div[data-cds=UserMessage] > div.cds-message-bubble > ... div[data-testid=user-message] > p
+          article[data-perf-row=assistant]
+           div[data-cds=AssistantMessage][data-testid=assistant-message][data-is-streaming]
+            div[data-cds=TurnStatus]
+            div[data-reply-words=true] > ... div[data-cds=Prose] > div.standard-markdown
+             div[data-not-prose] > div[role=group] > ... pre.code-block__code > code
+            div[data-testid=message-actions]
+       div[data-chat-input-container=true]           message box, inside the scrolling area
+        form[data-composer-card-holder=true] > fieldset[data-cds=ChatComposer][data-form=reply]
+         div[data-cds-part=composer-card]
+         div[data-cds=ChatComposerChin]              disclaimer and model picker, below the card
+    span[data-control=Panel]
+     aside[data-testid=activity-panel]
+     div[data-testid=chat-side-pane][data-cds=Panel].bg-surface-1
+```
+
+## Nesting: new chat page
+
+```
+main[data-page=true][data-new-page-scroll-column=true]
+ header[role=toolbar]
+ div[data-greets=true] > div > div[data-testid=greeting]
+ div[data-log=true]
+  div[data-chat-input-container=true]
+   form[data-composer-card-holder=true] > fieldset[data-cds=ChatComposer][data-form=new]
+  div[data-below-box=true]
+   section[data-cds=Collapsible][data-home-artifacts=true]      heading, link, [data-cds=Card] tiles
+```
+
+## Sidebar and Code page variables
+
+`--df-*` has no values on the root element. The Catppuccin userstyle sets them on `.dframe-root`, and again on `.dframe-sidebar` and `.dframe-card`, which declare their own. It sets `--z0` to `--z6` and `--t0` to `--t9` on `.epitaxy-root` (claude.ai/code). Neither was checked on the live site: the Code page was not captured.
+
+## Variables to theme
+
+Dark mode values. All are set on `.cds-root`, separately for each mode.
+
+```
+--cds-alpha-0: hsl(from #fff h s l / 0%)
+--cds-alpha-1: hsl(from #fff h s l / 5%)
+--cds-alpha-2--mix: #fff 10%
+--cds-alpha-2: hsl(from #fff h s l / 10%)
+--cds-alpha-3: hsl(from #fff h s l / 20%)
+--cds-alpha-4: hsl(from #fff h s l / 35%)
+--cds-alpha-5: hsl(from #fff h s l / 50%)
+--cds-alpha-6: hsl(from #fff h s l / 60%)
+--cds-alpha-7: hsl(from #fff h s l / 70%)
+--cds-alpha-8: hsl(from #fff h s l / 85%)
+--cds-alpha-9: hsl(from #fff h s l / 95%)
+--cds-backdrop: #00000080
+--cds-bg-accent-halo: hsl(from #1757ac h s l / 60%)
+--cds-bg-accent-layer: color-mix(in srgb, #257de0 6%, transparent)
+--cds-bg-accent-muted: color-mix(in srgb, #257de0 10%, transparent)
+--cds-bg-accent--mix: #257de0 12%
+--cds-bg-accent: color-mix(in srgb, #257de0 12%, transparent)
+--cds-bg-danger-halo: hsl(from #a42528 h s l / 60%)
+--cds-bg-danger-layer: color-mix(in srgb, #dc3c3d 6%, transparent)
+--cds-bg-danger--mix: #dc3c3d 20%
+--cds-bg-danger: color-mix(in srgb, #dc3c3d 20%, transparent)
+--cds-bg-neutral-hover: #ffffff13
+--cds-bg-neutral--mix: #fff 5%
+--cds-bg-neutral: hsl(from #fff h s l / 5%)
+--cds-bg-pro: color-mix(in srgb, #785ee8 12%, transparent)
+--cds-bg-success--mix: #10a122 12%
+--cds-bg-success: color-mix(in srgb, #10a122 12%, transparent)
+--cds-bg-user-message: hsl(from #fff h s l / 5%)
+--cds-bg-warning--mix: #fbb315 8%
+--cds-bg-warning: color-mix(in srgb, #fbb315 8%, transparent)
+--cds-border-accent: color-mix(in srgb, #257de0 22.2%, transparent)
+--cds-border-danger: color-mix(in srgb, #dc3c3d 22.2%, transparent)
+--cds-border-editor-comment-open: #fbb315
+--cds-border-editor-comment-target: #ae7303
+--cds-border-editor-comment: #e49c06
+--cds-border-git-added: color-mix(in srgb, #32d74b 40%, transparent)
+--cds-border-git-closed: color-mix(in srgb, #ff6159 40%, transparent)
+--cds-border-git-conflicting: color-mix(in srgb, #fa832e 40%, transparent)
+--cds-border-git-draft: color-mix(in srgb, #a6a6a6 40%, transparent)
+--cds-border-git-merged: color-mix(in srgb, #b796ff 40%, transparent)
+--cds-border-git-modified: color-mix(in srgb, #ffd014 40%, transparent)
+--cds-border-git-removed: color-mix(in srgb, #ff2c56 40%, transparent)
+--cds-border-line-muted: color-mix(in srgb, #fff 10%, transparent)
+--cds-border-line: color-mix(in srgb, #fff 12%, transparent)
+--cds-border-pro: color-mix(in srgb, #785ee8 22.2%, transparent)
+--cds-border-stronger: hsl(from #fff h s l / 40%)
+--cds-border-strong: hsl(from #fff h s l / 20%)
+--cds-border-success: color-mix(in srgb, #10a122 22.2%, transparent)
+--cds-border-warning: color-mix(in srgb, #fbb315 15.2%, transparent)
+--cds-border: #ffffff0a
+--cds-chat-composer-incognito-border: color-mix(in srgb, #e0e0e0 30%, transparent)
+--cds-chat-composer-link-hover: #5599e7
+--cds-chat-composer-link: #9fc5f4
+--cds-clay-emphasized: #ba5b3c
+--cds-clay: #d97757
+--cds-composer-ring: color-mix(in srgb, #fff 8%, transparent)
+--cds-dialog-floor:
+--cds-dialog-footer-gap: calc(1.5rem * 1)
+--cds-dialog-foot:
+--cds-dialog-header-pad: calc(1.125rem * 1)
+--cds-dialog-shift: 0px
+--cds-dialog-title-leading: calc(1.75rem * 1)
+--cds-dialog-title-size: calc(1.25rem * 1)
+--cds-fill-accent-hover: #2370cd
+--cds-fill-accent: #257de0
+--cds-fill-brand-hover: #d97757
+--cds-fill-brand-icon-only: #c6613f
+--cds-fill-brand: #ba5b3c
+--cds-fill-button-ghost-hover: color-mix(in srgb, #fff 7.5%, transparent)
+--cds-fill-card-hover: hsl(from #fff h s l / 5%)
+--cds-fill-card--mix: #fff 3%
+--cds-fill-card: color-mix(in srgb, #fff 3%, transparent)
+--cds-fill-control-hover: hsl(from #fff h s l / 20%)
+--cds-fill-control: hsl(from #fff h s l / 10%)
+--cds-fill-danger-hover: #c83839
+--cds-fill-danger: #dc3c3d
+--cds-fill-disabled: #ffffff0d
+--cds-fill-dot: #257de0
+--cds-fill-field-hover-ring: hsl(from #fff h s l / 0%)
+--cds-fill-field-ring: hsl(from #fff h s l / 0%)
+--cds-fill-field: hsl(from #fff h s l / 5%)
+--cds-fill-ghost-hover--mix: #fff 7.5%
+--cds-fill-ghost-hover: #ffffff13
+--cds-fill-ghost-selected--mix: #fff 15%
+--cds-fill-ghost-selected: #ffffff26
+--cds-fill-git-added: #32d74b
+--cds-fill-git-modified: #ffd014
+--cds-fill-git-removed: #ff2c56
+--cds-fill-primary-hover: #d7d7d7
+--cds-fill-primary-layer: #0000001a
+--cds-fill-primary: #efefef
+--cds-fill-pro-hover: #6a4ce2
+--cds-fill-pro: #785ee8
+--cds-fill-secondary-hover: #ffffff37
+--cds-fill-secondary-pressed-ring: hsl(from #fff h s l / 10%)
+--cds-fill-secondary-ring: transparent
+--cds-fill-secondary: #ffffff26
+--cds-fill-success-hover: #008a17
+--cds-fill-success: #10a122
+--cds-fill-warning-hover: #e49c06
+--cds-fill-warning: #fbb315
+--cds-focus-halo-danger: 0 0 0 7px #a4252805, 0 0 0 5.6px #a4252805, 0 0 0 4.5px #a42
+--cds-focus-halo-steps-danger: 0 0 0 7px #a4252805, 0 0 0 5.6px #a4252805, 0 0 0 4.5px #a42
+--cds-focus-halo-steps: 0 0 0 7px #1757ac05, 0 0 0 5.6px #1757ac05, 0 0 0 4.5px #175
+--cds-focus-halo: 0 0 0 7px #1757ac05, 0 0 0 5.6px #1757ac05, 0 0 0 4.5px #175
+--cds-focus-shadow-danger--ring: 0 0 0 1px #dc3c3d, 0 0 0 7px #a4252805, 0 0 0 5.6px #a425280
+--cds-focus-shadow-danger: inset 0 0 0 1px #191919, 0 0 0 1px #dc3c3d, 0 0 0 7px #a4252
+--cds-focus-shadow--ring: 0 0 0 1px #257de0, 0 0 0 7px #1757ac05, 0 0 0 5.6px #1757ac0
+--cds-focus-shadow: inset 0 0 0 1px #191919, 0 0 0 1px #257de0, 0 0 0 7px #1757a
+--cds-font-axis-wght-badge: "wght" 480,
+--cds-font-axis-wght-body: "wght" 360,
+--cds-font-axis-wght-bold: "wght" 560,
+--cds-font-axis-wght-control: "wght" 395,
+--cds-font-axis-wght-header: "wght" 480,
+--cds-font-axis-wght-medium: "wght" 460,
+--cds-font-axis-wght-regular: "wght" 360,
+--cds-font-axis-wght-semibold: "wght" 540,
+--cds-font-axis-wght: "wght" 360,
+--cds-font-mono-ui: "anthropic-mono", ui-monospace, monospace, "SF Mono", ui-mon
+--cds-font-mono:  "anthropic-mono", ui-monospace, monospace, "SF Mono", ui-mo
+--cds-font-sans-display: "anthropic-sans-display", "anthropic-sans", "anthropic-sans-
+--cds-font-sans: "anthropic-sans", "anthropic-sans-roman-fallback", system-ui
+--cds-font-size-body: calc(.875rem * 1)
+--cds-font-size-caption: calc(.75rem * 1)
+--cds-font-size-code: calc(.8125rem * 1)
+--cds-font-size-display: calc(1.75rem * 1)
+--cds-font-size-footnote: calc(.8125rem * 1)
+--cds-font-size-heading: calc(.9375rem * 1)
+--cds-font-size-page-title: calc(1.5rem * 1)
+--cds-font-size-prose: .9375rem
+--cds-font-size-text-entry-floor:
+--cds-font-size-title: calc(1.375rem * 1)
+--cds-font-voice: "anthropic-serif", "Anthropic Serif Fallback Georgia", "Anth
+--cds-font-weight-badge: 500
+--cds-font-weight-body: 400
+--cds-font-weight-bold: 600
+--cds-font-weight-control: 435
+--cds-font-weight-header: 520
+--cds-font-weight-medium: 500
+--cds-font-weight-os-medium:
+--cds-font-weight-os-semibold:
+--cds-font-weight-regular: 400
+--cds-font-weight-semibold: 580
+--cds-font-wght-badge: "wght" 480
+--cds-font-wght-body: "wght" 360
+--cds-font-wght-bold: "wght" 560
+--cds-font-wght-control: "wght" 395
+--cds-font-wght-header: "wght" 480
+--cds-font-wght-medium: "wght" 460
+--cds-font-wght-regular: "wght" 360
+--cds-font-wght-semibold: "wght" 540
+--cds-gray-0: #fff
+--cds-gray-10: #fcfcfc
+--cds-gray-20: #f9f9f9
+--cds-gray-30: #f6f6f6
+--cds-gray-40: #f3f3f3
+--cds-gray-50: #efefef
+--cds-gray-60: #ececec
+--cds-gray-70: #e9e9e9
+--cds-gray-80: #e6e6e6
+--cds-gray-90: #e3e3e3
+--cds-gray-100: #e0e0e0
+--cds-gray-150: #d1d1d1
+--cds-gray-200: #c2c2c2
+--cds-gray-250: #b3b3b3
+--cds-gray-300: #a4a4a4
+--cds-gray-350: #959595
+--cds-gray-400: #878787
+--cds-gray-450: #797979
+--cds-gray-500: #6b6b6b
+--cds-gray-550: #5e5e5e
+--cds-gray-600: #515151
+--cds-gray-650: #444
+--cds-gray-700: #383838
+--cds-gray-750: #2c2c2c
+--cds-gray-800: #202020
+--cds-gray-810: #1e1e1e
+--cds-gray-820: #1c1c1c
+--cds-gray-830: #1a1a1a
+--cds-gray-840: #181818
+--cds-gray-850: #151515
+--cds-gray-860: #131313
+--cds-gray-870: #111
+--cds-gray-880: #0f0f0f
+--cds-gray-890: #0d0d0d
+--cds-gray-900: #0b0b0b
+--cds-ground-fill-keeps-line:
+--cds-ground-fill:
+--cds-ground-keeps-line:
+--cds-ground-line-kept:
+--cds-ground-line:
+--cds-ground-next:
+--cds-ground:
+--cds-leading-body: calc(1.25rem * 1)
+--cds-leading-caption: calc(1.0625rem * 1)
+--cds-leading-code: calc(1.1875rem * 1)
+--cds-leading-display: calc(2.25rem * 1)
+--cds-leading-footnote: calc(1.0625rem * 1)
+--cds-leading-heading: calc(1.25rem * 1)
+--cds-leading-page-title: calc(2rem * 1)
+--cds-leading-prose: 1.3125rem
+--cds-leading-title: calc(1.75rem * 1)
+--cds-message-bubble-item-gap:
+--cds-message-bubble-measure:
+--cds-message-bubble-pad-x:
+--cds-message-bubble-pad-y:
+--cds-message-bubble-radius:
+--cds-message-bubble-stack-gap:
+--cds-neutral-0: #0b0b0b
+--cds-neutral-10: #0d0d0d
+--cds-neutral-20: #0f0f0f
+--cds-neutral-30: #111
+--cds-neutral-40: #131313
+--cds-neutral-50: #151515
+--cds-neutral-60: #181818
+--cds-neutral-70: #1a1a1a
+--cds-neutral-80: #1c1c1c
+--cds-neutral-90: #1e1e1e
+--cds-neutral-100: #202020
+--cds-neutral-150: #2c2c2c
+--cds-neutral-200: #383838
+--cds-neutral-250: #444
+--cds-neutral-300: #515151
+--cds-neutral-350: #5e5e5e
+--cds-neutral-400: #6b6b6b
+--cds-neutral-450: #797979
+--cds-neutral-500: #878787
+--cds-neutral-550: #959595
+--cds-neutral-600: #a4a4a4
+--cds-neutral-650: #b3b3b3
+--cds-neutral-700: #c2c2c2
+--cds-neutral-750: #d1d1d1
+--cds-neutral-800: #e0e0e0
+--cds-neutral-810: #e3e3e3
+--cds-neutral-820: #e6e6e6
+--cds-neutral-830: #e9e9e9
+--cds-neutral-840: #ececec
+--cds-neutral-850: #efefef
+--cds-neutral-860: #f3f3f3
+--cds-neutral-870: #f6f6f6
+--cds-neutral-880: #f9f9f9
+--cds-neutral-890: #fcfcfc
+--cds-neutral-900: #fff
+--cds-oncolor-200: #f8f8f7bf
+--cds-oncolor-300: #f8f8f780
+--cds-on-accent: #fff
+--cds-on-brand: #fff
+--cds-on-danger: #fff
+--cds-on-primary: #191919
+--cds-on-pro: #fff
+--cds-on-success: #fff
+--cds-on-warning: #442800
+--cds-page-bg: #191919
+--cds-prose-axis-wght-heading-serif: "wght" 480,
+--cds-prose-code-color:
+--cds-prose-marker-color:
+--cds-prose-struck-color:
+--cds-prose-weight-heading-serif: 520
+--cds-radius-composer: calc(.875rem * 1)
+--cds-radius: calc(.5rem * 1)
+--cds-segmented-control-thumb: hsl(from #fff h s l / 20%)
+--cds-segmented-control-track: hsl(from #fff h s l / 5%)
+--cds-shadow-color: #0000003d
+--cds-shadow-drop-glow-danger: inset 0 0 24px -2px hsl(from #dc3c3d h s l / 20%)
+--cds-shadow-drop-glow: inset 0 0 24px -2px hsl(from #257de0 h s l / 20%)
+--cds-shadow-drop-ring-danger: inset 0 0 0 2px #dc3c3d
+--cds-shadow-drop-ring: inset 0 0 0 2px #257de0
+--cds-shadow-lg: 0 4px 8px 0 hsl(from #0b0b0b h s l / 8%), 0 12px 28px -2px #
+--cds-shadow-md: 0 2px 4px 0 hsl(from #0b0b0b h s l / 7%), 0 6px 16px 0 #0000
+--cds-shadow-popover: 0 8px 24px #00000052, 0 2px 6px #0003
+--cds-shadow-sm: 0 1px 2px 0 hsl(from #0b0b0b h s l / 6%), 0 2px 8px 0 #00000
+--cds-solid-muted: #878787
+--cds-solid-primary: #efefef
+--cds-solid-secondary: #c2c2c2
+--cds-sticky-edge-active: 0
+--cds-sticky-edge-end: 0
+--cds-sticky-edge-start: 0
+--cds-sticky-header-top:
+--cds-surface-0: #0b0b0b
+--cds-surface-1: #191919
+--cds-surface-2: #1f1f1f
+--cds-surface-3: #1f1f1f
+--cds-surface-panel: #1f1f1f
+--cds-surface-popover: #303030
+--cds-surface-sidebar: #1f1f1f
+--cds-text-accent: #6aabf1
+--cds-text-button-disabled: #fff6
+--cds-text-button-icon-disabled: #fff6
+--cds-text-danger: #f49090
+--cds-text-diff-added: #32d74b
+--cds-text-disabled: hsl(from #fff h s l / 35%)
+--cds-text-git-added: #32d74b
+--cds-text-git-closed: #ff6159
+--cds-text-git-conflicting: #fa832e
+--cds-text-git-draft: #a6a6a6
+--cds-text-git-merged: #b796ff
+--cds-text-git-modified: #ffd014
+--cds-text-git-removed: #ff2c56
+--cds-text-link-color:
+--cds-text-muted: #ffffff91
+--cds-text-placeholder: #ffffff74
+--cds-text-primary: #ffffffed
+--cds-text-pro: #a89af0
+--cds-text-secondary: #ffffff91
+--cds-text-success: #53c556
+--cds-text-tint-aqua: #2bc6a5
+--cds-text-tint-blue: #6aabf1
+--cds-text-tint-green: #53c556
+--cds-text-tint-magenta: #ee7fac
+--cds-text-tint-orange: #f18a59
+--cds-text-tint-red: #f17778
+--cds-text-tint-violet: #a89af0
+--cds-text-tint-yellow: #e49c06
+--cds-text-warning: #e49c06
+--cds-text-wrap-style:
+--cds-tooltip-bg: #303030
+--cds-tooltip-fg: #ffffffed
+--font-claude-response: "anthropic-serif", "Anthropic Serif Fallback Georgia", "Anth
+--font-mono: "anthropic-mono", ui-monospace, monospace
+--font-sans-fallbacks: system-ui, "Segoe UI", Roboto, Helvetica, Arial, "PingFang S
+--font-sans-scripts: "PingFang SC", "PingFang TC", "Hiragino Sans", "Anthropic Ra
+--font-sans-serif: "anthropic-sans", "anthropic-sans-roman-fallback", system-ui
+--font-sans: "anthropic-sans", "anthropic-sans-roman-fallback", system-ui
+--font-serif-scripts: "Anthropic Ratio Fallback", "PingFang SC", "Microsoft YaHei"
+--font-serif: "anthropic-serif", "Anthropic Serif Fallback Georgia", "Anth
+--font-ui-dyslexic: "OpenDyslexic", "anthropic-sans", "anthropic-sans-roman-fall
+--font-ui-serif: "anthropic-serif", "Anthropic Serif Fallback Georgia", "Anth
+--font-ui: "anthropic-sans", "anthropic-sans-roman-fallback", system-ui
+--font-user-message: "anthropic-sans", "anthropic-sans-roman-fallback", system-ui
+--font-voice: "anthropic-serif", "Anthropic Serif Fallback Georgia", "Anth
+--font-weight-bold: 600
+--font-weight-light: 300
+--font-weight-medium: 435
+--font-weight-normal: 400
+--font-weight-semibold: 520
+```
