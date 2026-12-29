@@ -35,25 +35,26 @@ export function createMode(guard: Guard, root: Root = document.documentElement) 
     write(wanted!);
   });
 
-  /** Records still waiting are the page's, and are handled before we write. */
+  /** Records still waiting are the page's. Its value is read directly, so this works after the guard has tripped. */
   const adoptWaiting = () => {
-    if (observer && observer.takeRecords().length > 0) onChange();
+    if (observer && observer.takeRecords().length > 0) pageValue = root.getAttribute(ATTRIBUTE);
   };
 
   return {
     set(mode: 'dark' | 'light' | null) {
       if (mode === null) {
         if (wanted === null) return;
+        wanted = null;
+        if (!observer) return; // Gave up: the attribute is the page's again.
         adoptWaiting();
         stop();
         if (pageValue === null) root.removeAttribute(ATTRIBUTE);
         else root.setAttribute(ATTRIBUTE, pageValue);
-        wanted = null;
         return;
       }
       if (mode === wanted && observer) return;
       adoptWaiting();
-      if (wanted === null) pageValue = root.getAttribute(ATTRIBUTE);
+      if (!observer) pageValue = root.getAttribute(ATTRIBUTE);
       wanted = mode;
       tries = [];
       write(mode);

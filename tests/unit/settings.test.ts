@@ -181,6 +181,7 @@ describe('store', () => {
 
   it('writes the first change at once, groups later ones to one write per 200 ms, and writes the copy every time', async () => {
     const store = createStore(guard);
+    await store.load();
     const set = vi.spyOn(storage(), 'set');
     store.update((s) => ({ ...s, theme: 'paper' }));
     expect(set).toHaveBeenCalledTimes(1);
@@ -212,6 +213,7 @@ describe('store', () => {
 
   it('writes a waiting change on pagehide, so a quick refresh loses nothing', async () => {
     const store = createStore(guard);
+    await store.load();
     store.update((s) => ({ ...s, theme: 'paper' }));
     store.update((s) => ({ ...s, tweaks: { paper: { width: 900 } } }));
     expect(await saved()).toEqual(on('paper'));
@@ -240,7 +242,9 @@ describe('store', () => {
 
   it('does not answer the echo of its own save, so two tabs cannot pass a change back and forth', async () => {
     const a = createStore(guard);
+    await a.load();
     const b = createStore(guard);
+    await b.load();
     const heardA = vi.fn();
     const heardB = vi.fn();
     a.subscribe(heardA);
@@ -256,6 +260,7 @@ describe('store', () => {
 
   it('ignores an incoming change while its own save is waiting', async () => {
     const store = createStore(guard);
+    await store.load();
     store.update((s) => ({ ...s, theme: 'paper' }));
     store.update((s) => ({ ...s, tweaks: { paper: { width: 900 } } }));
     await storage().set({ settings: on('dunes') });
@@ -274,6 +279,83 @@ describe('store', () => {
     store.update((s) => ({ ...s, on: false }));
     await loading;
     expect(store.current).toEqual({ on: false, theme: 'paper', tweaks: {} });
+  });
+
+  describe('a change made before load finished', () => {
+    it('is not reverted, and is saved on top of what was stored, with a copy', async () => {
+      const stored = on('paper', { paper: { dim: 0.1 } });
+      await storage().set({ settings: stored });
+      copy.set('claude-themes', JSON.stringify(on('paper')));
+      const store = createStore(guard);
+      const heard: Settings[] = [];
+      store.subscribe((s) => {
+        heard.push(s);
+      });
+      store.start();
+      const set = vi.spyOn(storage(), 'set');
+      const loading = store.load();
+      store.update((s) => ({ ...s, on: false }));
+      expect(set).not.toHaveBeenCalled();
+      await loading;
+      const expected = { ...stored, on: false };
+      expect(store.current).toEqual(expected);
+      expect(heard.every((s) => !s.on)).toBe(true);
+      expect(heard.at(-1)).toEqual(expected);
+      expect(JSON.parse(copy.get('claude-themes')!)).toEqual(expected);
+      expect(set).toHaveBeenCalledTimes(1);
+      expect(await saved()).toEqual(expected);
+    });
+
+    it('keeps the saved tweaks of other themes, without a copy', async () => {
+      await storage().set({ settings: on('paper', { aurora: { dim: 0.2 }, paper: { width: 800 } }) });
+      const store = createStore(guard);
+      expect(store.start()).toBeNull();
+      const loading = store.load();
+      store.update((s) => ({ ...s, on: false }));
+      await loading;
+      expect(await saved()).toEqual({ on: false, theme: 'paper', tweaks: { aurora: { dim: 0.2 }, paper: { width: 800 } } });
+    });
+
+    it('uses a newer stored value that arrived before the reply as the base', async () => {
+      const store = createStore(guard);
+      store.start();
+      let reply!: (value: unknown) => void;
+      vi.spyOn(storage(), 'get').mockImplementationOnce(() => new Promise((resolve) => (reply = resolve)) as never);
+      const loading = store.load();
+      store.update((s) => ({ ...s, on: false }));
+      await storage().set({ settings: on('dunes', { dunes: { dim: 0.5 } }) });
+      await flush();
+      expect(store.current.on).toBe(false);
+      reply({ settings: on('paper') });
+      await loading;
+      expect(await saved()).toEqual({ on: false, theme: 'dunes', tweaks: { dunes: { dim: 0.5 } } });
+    });
+
+    it('takes a stored value that arrives before the reply at once when nothing was changed', async () => {
+      const store = createStore(guard);
+      store.start();
+      vi.spyOn(storage(), 'get').mockImplementationOnce(() => new Promise(() => {}) as never);
+      void store.load();
+      await storage().set({ settings: on('paper') });
+      await flush();
+      expect(store.current).toEqual(on('paper'));
+    });
+  });
+
+  it('still corrects the copy when load finishes after the guard has tripped', async () => {
+    copy.set('claude-themes', JSON.stringify({ ...on('paper'), on: false }));
+    await storage().set({ settings: on('paper') });
+    const onError = vi.fn();
+    const tripped = createGuard(onError);
+    const store = createStore(tripped);
+    store.start();
+    const loading = store.load();
+    tripped(() => {
+      throw new Error('showing failed');
+    })();
+    await loading;
+    expect(onError).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(copy.get('claude-themes')!)).toEqual(on('paper'));
   });
 
   it('calls listeners through the guard', () => {

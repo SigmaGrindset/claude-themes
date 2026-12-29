@@ -147,4 +147,50 @@ describe('mode', () => {
     mode.set(null);
     expect(root.getAttribute()).toBe('dark');
   });
+
+  describe('after giving up', () => {
+    /** The page is dark, Paper is on, the page fights back and the extension gives up. Then the user picks system. */
+    const gaveUp = () => {
+      const root = fakeRoot('dark');
+      const mode = createMode(createGuard(() => {}), root);
+      mode.set('light');
+      for (let i = 0; i < 6; i++) pageSets(root, 'dark');
+      expect(FakeObserver.current?.disconnected).toBe(true);
+      root.setAttribute('data-mode', 'system');
+      return { root, mode };
+    };
+
+    it('leaves the page choice alone on Off', () => {
+      const { root, mode } = gaveUp();
+      mode.set(null);
+      expect(root.getAttribute()).toBe('system');
+    });
+
+    it('remembers the page choice when set again with the other mode, then Off', () => {
+      const { root, mode } = gaveUp();
+      mode.set('dark');
+      mode.set(null);
+      expect(root.getAttribute()).toBe('system');
+    });
+
+    it('remembers the page choice when set again with the same mode, then Off', () => {
+      const { root, mode } = gaveUp();
+      mode.set('light');
+      mode.set(null);
+      expect(root.getAttribute()).toBe('system');
+    });
+  });
+
+  it('keeps a page change that was waiting when the guard tripped', () => {
+    const root = fakeRoot('dark');
+    const guard = createGuard(() => {});
+    const mode = createMode(guard, root);
+    mode.set('light');
+    pageWrites(root, 'system');
+    guard(() => {
+      throw new Error('somewhere else');
+    })();
+    mode.set(null);
+    expect(root.getAttribute()).toBe('system');
+  });
 });

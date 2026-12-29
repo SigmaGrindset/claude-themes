@@ -18,8 +18,10 @@ export default defineContentScript({
 
     store.subscribe(show);
     reducedMotion.addEventListener('change', guard(show));
-    // With a copy in the page, show it before the first frame. Without one, wait for storage, so a saved Off is respected.
-    if (store.start()) guard(show)();
+    // load() starts before the copy is shown, so a copy that makes showing fail is still corrected. It is asynchronous, so the copy shows before the first paint.
+    // Without a copy, nothing shows until storage has answered, so a saved Off is respected.
+    const copy = store.start();
     guard(() => store.load())();
+    if (copy) guard(show)();
   },
 });

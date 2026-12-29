@@ -85,6 +85,11 @@ export function createStore(guard: Guard) {
   let hadCopy = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let waiting = false;
+  let loaded = false;
+  /** Changes made before load finished, applied on top of what is stored once it arrives. */
+  const kept: ((settings: Settings) => Settings)[] = [];
+  /** A stored value that arrived before the load reply, and is newer than it. */
+  let newer: Settings | null = null;
   const listeners: ((settings: Settings) => void)[] = [];
 
   const notify = () => listeners.forEach((listener) => listener(current));
@@ -112,10 +117,13 @@ export function createStore(guard: Guard) {
     guard(async () => {
       await browser.storage.local.set({ [STORAGE_KEY]: value });
     })();
-    timer = setTimeout(() => {
-      timer = null;
-      if (waiting) write();
-    }, SAVE_EVERY_MS);
+    timer = setTimeout(
+      guard(() => {
+        timer = null;
+        if (waiting) write();
+      }),
+      SAVE_EVERY_MS,
+    );
   };
 
   const save = () => {
@@ -135,7 +143,12 @@ export function createStore(guard: Guard) {
   browser.storage.onChanged.addListener(
     guard((changes, area) => {
       if (area !== 'local' || !changes[STORAGE_KEY] || waiting) return;
-      adopt(clean(changes[STORAGE_KEY].newValue), false);
+      const incoming = clean(changes[STORAGE_KEY].newValue);
+      if (!loaded) {
+        newer = incoming;
+        if (kept.length) return;
+      }
+      adopt(incoming, false);
     }),
   );
 
@@ -158,8 +171,15 @@ export function createStore(guard: Guard) {
     },
     async load() {
       const stored = await browser.storage.local.get(STORAGE_KEY);
-      if (waiting) return;
-      adopt(clean(stored[STORAGE_KEY]), !hadCopy);
+      const base = newer ?? clean(stored[STORAGE_KEY]);
+      loaded = true;
+      newer = null;
+      if (!kept.length) return adopt(base, !hadCopy);
+      const shown = current;
+      current = kept.splice(0).reduce((settings, change) => clean(change(settings)), base);
+      writeCopy();
+      if (!same(current, shown)) notify();
+      save();
     },
     update(change: (settings: Settings) => Settings) {
       const next = clean(change(current));
@@ -167,7 +187,8 @@ export function createStore(guard: Guard) {
       current = next;
       writeCopy();
       notify();
-      save();
+      if (loaded) save();
+      else kept.push(change);
     },
     subscribe(listener: (settings: Settings) => void) {
       listeners.push(guard(listener));
