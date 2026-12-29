@@ -85,7 +85,7 @@ export function variables(look: Look): { root: Vars; frame: Vars; codePage: Vars
   const c = theme.colors;
   const T = c.text;
   const dark = theme.mode === 'dark';
-  const { muted: M, accentText: At, onAccent } = shades(look);
+  const { muted: M, accentText: At, onAccent, surfaces } = shades(look);
   const accentHover = blend(A, T, 0.12);
   const raised = c.sheet ?? c.side;
   const root: Vars = {};
@@ -103,7 +103,7 @@ export function variables(look: Look): { root: Vars; frame: Vars; codePage: Vars
   set(MUTED_VARIABLES.map((n) => n.slice(6)), M);
   set(['text-disabled', 'text-button-disabled', 'text-button-icon-disabled'], a(T, 40));
   set(['text-accent', 'text-link-color', 'chat-composer-link', 'chat-composer-link-hover', 'prose-marker-color'], At);
-  for (const [name, value] of Object.entries(STATUS_TEXT)) set([name], readable(value, shades(look).surfaces));
+  for (const [name, value] of Object.entries(STATUS_TEXT)) set([name], readable(value, surfaces));
 
   set(['fill-accent', 'fill-brand', 'fill-brand-icon-only', 'fill-dot', 'clay'], A);
   set(['fill-accent-hover', 'fill-brand-hover', 'clay-emphasized'], accentHover);

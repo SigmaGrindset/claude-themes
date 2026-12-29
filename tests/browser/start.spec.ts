@@ -6,6 +6,8 @@ test('runs on claude.ai before the page is drawn', async ({ claude }) => {
 });
 
 test('the content script has run before the page script', async ({ claude }) => {
+  // The first visit has no copy of the settings yet, so the second one is the one that shows at once.
+  await claude.open('chat');
   await claude.open('chat', { script: "window.seen = document.documentElement.getAttribute('data-ct')" });
   expect(await claude.page.evaluate(() => (window as unknown as { seen: string }).seen)).toBe('paper');
 });

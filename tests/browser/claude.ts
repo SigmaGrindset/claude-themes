@@ -25,6 +25,10 @@ export interface ClaudePage {
   open(kind: Kind, options?: PageOptions): Promise<void>;
   /** In-page navigation, no reload. A reload afterwards serves the page that was opened, not the one navigated to. */
   goTo(kind: Kind): Promise<void>;
+  /** A second tab in the same browser, on the same kind of page. */
+  openTab(kind: Kind): Promise<Page>;
+  /** A page built the same way in a browser without the extension, to compare with. */
+  withoutExtension(kind: Kind, options?: PageOptions): Promise<Page>;
   /** Writes chrome.storage.local `settings`. */
   save(settings: unknown): Promise<void>;
   clickToolbarIcon(): Promise<void>;
@@ -188,6 +192,16 @@ export async function serviceWorker(context: BrowserContext): Promise<Worker> {
   return context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
 }
 
+/** The content script has read chrome.storage.local and written the page's copy of the settings. */
+export const copyIsWritten = () => {
+  try {
+    JSON.parse(localStorage.getItem('claude-themes') ?? '');
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 export const test = base.extend<{ claude: ClaudePage }>({
   claude: async ({}, use) => {
     const extension = path.resolve('.output/chrome-mv3-test');
@@ -198,12 +212,15 @@ export const test = base.extend<{ claude: ClaudePage }>({
     });
     let html = '';
     let current: PageOptions = {};
-    await context.route('https://claude.ai/**', (route) => {
-      if (route.request().resourceType() === 'document') {
-        return route.fulfill({ contentType: 'text/html', headers: { 'content-security-policy': CSP }, body: html });
-      }
-      return route.fulfill({ status: 404, contentType: 'text/plain', body: BLOCKED });
-    });
+    const serve = (target: BrowserContext, body: () => string) =>
+      target.route('https://claude.ai/**', (route) => {
+        if (route.request().resourceType() === 'document') {
+          return route.fulfill({ contentType: 'text/html', headers: { 'content-security-policy': CSP }, body: body() });
+        }
+        return route.fulfill({ status: 404, contentType: 'text/plain', body: BLOCKED });
+      });
+    await serve(context, () => html);
+    const others: Array<{ close(): Promise<void> }> = [];
     const page = await context.newPage();
     const claude: ClaudePage = {
       page,
@@ -211,6 +228,22 @@ export const test = base.extend<{ claude: ClaudePage }>({
         current = options;
         html = buildPage(kind, options);
         await page.goto(`https://claude.ai${PATHS[kind]}`);
+        await page.waitForFunction(copyIsWritten);
+      },
+      async openTab(kind) {
+        const tab = await context.newPage();
+        await tab.goto(`https://claude.ai${PATHS[kind]}`);
+        await tab.waitForFunction(copyIsWritten);
+        return tab;
+      },
+      async withoutExtension(kind, options = {}) {
+        const browser = await chromium.launch({ channel: 'chromium', headless: true });
+        others.push(browser);
+        const plain = await browser.newContext();
+        await serve(plain, () => buildPage(kind, options));
+        const tab = await plain.newPage();
+        await tab.goto(`https://claude.ai${PATHS[kind]}`);
+        return tab;
       },
       async goTo(kind) {
         const next = buildColumn(kind, current);
@@ -240,6 +273,7 @@ export const test = base.extend<{ claude: ClaudePage }>({
       },
     };
     await use(claude);
+    for (const other of others) await other.close();
     await context.close();
   },
 });
