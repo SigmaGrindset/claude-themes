@@ -14,6 +14,8 @@ export interface PageOptions {
   /** Single attributes or classes to leave out, such as "data-testid=sidebar" or ".cds-message-bubble". */
   without?: string[];
   sidePane?: boolean;
+  /** An open menu in a nested dark `.cds-root`, as claude.ai renders them. */
+  menu?: boolean;
   /** Runs as the page's own script, so after the content script. */
   script?: string;
 }
@@ -21,7 +23,7 @@ export interface PageOptions {
 export interface ClaudePage {
   page: Page;
   open(kind: Kind, options?: PageOptions): Promise<void>;
-  /** In-page navigation, no reload. */
+  /** In-page navigation, no reload. A reload afterwards serves the page that was opened, not the one navigated to. */
   goTo(kind: Kind): Promise<void>;
   /** Writes chrome.storage.local `settings`. */
   save(settings: unknown): Promise<void>;
@@ -107,6 +109,7 @@ body{margin:0;color:var(--cds-text-primary);font-family:var(--cds-font-sans)}
 [data-log]{flex:1;overflow:auto}
 .cds-message-bubble{background:var(--cds-bg-user-message);padding:8px 12px;border-radius:12px;width:fit-content}
 pre{font-family:var(--cds-font-mono)}
+[role=menu]{background:var(--cds-surface-popover);color:var(--cds-text-primary);padding:8px;width:160px}
 span[data-control=Panel]{display:flex}
 [data-testid=activity-panel],[data-testid=chat-side-pane]{width:280px;background:var(--cds-surface-panel)}
 `;
@@ -139,11 +142,15 @@ function sidebar(): string {
   return `<aside class="dframe-root" data-app-frame-sidebar="true"><div class="dframe-sidebar" data-testid="sidebar"><header data-sidebar-top-bar="true">Claude</header><nav class="dframe-sidebar-body" data-nav-list="true"><a class="sb-row" data-row="true" data-selected="true" href="/chat/3f2a9c1e">Sample chat</a><a class="sb-row" data-row="true" href="/chat/7b1d">Another chat</a></nav><footer data-sidebar-account="true">Account</footer></div></aside>`;
 }
 
+function menu(): string {
+  return `<div class="cds-root" data-mode="dark" data-testid="menu-host"><div role="menu"><div role="menuitem">Rename</div><div role="menuitem">Delete</div></div></div>`;
+}
+
 function sidePane(): string {
   return `<span data-control="Panel"><aside data-testid="activity-panel">Activity</aside><div class="bg-surface-1" data-testid="chat-side-pane" data-cds="Panel">Side pane</div></span>`;
 }
 
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** Removes `attr`, `attr=value` or `.class` entries from the generated markup. */
 function applyWithout(html: string, without: string[]): string {
@@ -158,7 +165,7 @@ function applyWithout(html: string, without: string[]): string {
       continue;
     }
     const [name = '', value] = item.split('=');
-    const attr = value === undefined ? `${escape(name)}(?:="[^"]*")?(?=[\\s>])` : `${escape(name)}="${escape(value)}"`;
+    const attr = value === undefined ? `${escapeRegExp(name)}(?:="[^"]*")?(?=[\\s>])` : `${escapeRegExp(name)}="${escapeRegExp(value)}"`;
     out = out.replace(new RegExp(`\\s${attr}`, 'g'), '');
   }
   return out;
@@ -173,11 +180,11 @@ export function buildPage(kind: Kind, options: PageOptions = {}): string {
   const pane = kind === 'chat' && options.sidePane ? sidePane() : '';
   const body = `<div data-app-frame="true">${sidebar()}<div data-stage="true" data-perf-region="main"><div data-column="true">${column(kind, options.messages ?? defaultMessages, mode)}</div>${pane}</div></div>`;
   const script = options.script ? `<script>${options.script}</script>` : '';
-  const doc = `<!doctype html><html class="cds-root" data-mode="${mode}" data-theme="claude"><head><meta charset="utf-8"><title>Claude</title><style>${CSS}</style></head><body class="bg-surface-1 text-primary font-sans">${body}${script}</body></html>`;
+  const doc = `<!doctype html><html class="cds-root" data-mode="${mode}" data-theme="claude"><head><meta charset="utf-8"><title>Claude</title><style>${CSS}</style></head><body class="bg-surface-1 text-primary font-sans">${body}${options.menu ? menu() : ''}${script}</body></html>`;
   return applyWithout(doc, options.without ?? []);
 }
 
-async function serviceWorker(context: BrowserContext): Promise<Worker> {
+export async function serviceWorker(context: BrowserContext): Promise<Worker> {
   return context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
 }
 
@@ -224,6 +231,7 @@ export const test = base.extend<{ claude: ClaudePage }>({
         const sw = await serviceWorker(context);
         await sw.evaluate(async () => {
           const [tab] = await chrome.tabs.query({ url: 'https://claude.ai/*' });
+          if (!tab) throw new Error('clickToolbarIcon: no claude.ai tab is open, call open() first');
           (chrome.action.onClicked as unknown as { dispatch(tab?: chrome.tabs.Tab): void }).dispatch(tab);
         });
       },

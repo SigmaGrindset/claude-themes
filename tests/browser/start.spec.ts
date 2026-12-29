@@ -1,4 +1,4 @@
-import { test, expect, BLOCKED } from './claude';
+import { test, expect, BLOCKED, buildPage, serviceWorker } from './claude';
 
 test('runs on claude.ai before the page is drawn', async ({ claude }) => {
   await claude.open('chat');
@@ -7,7 +7,7 @@ test('runs on claude.ai before the page is drawn', async ({ claude }) => {
 
 test('the content script has run before the page script', async ({ claude }) => {
   await claude.open('chat', { script: "window.seen = document.documentElement.getAttribute('data-ct')" });
-  expect(await claude.page.evaluate(() => (window as unknown as { seen: string }).seen)).toBe('on');
+  expect(await claude.page.evaluate(() => (window as unknown as { seen: string }).seen)).toBe('paper');
 });
 
 test('builds each kind of page with its own parts', async ({ claude }) => {
@@ -23,11 +23,12 @@ test('builds each kind of page with its own parts', async ({ claude }) => {
   await expect(claude.page.locator('main.dframe-content')).toHaveCount(1);
 });
 
-test('uses the dark and light values and an opaque body', async ({ claude }) => {
-  await claude.open('chat');
-  expect(await claude.style('body', 'background-color')).toBe('rgb(25, 25, 25)');
-  await claude.open('chat', { mode: 'light' });
-  expect(await claude.style('body', 'background-color')).toBe('rgb(250, 249, 245)');
+test('builds the page in the mode asked for, with an opaque body', async ({ claude }) => {
+  // Paper is on for now, so its colors show in both. Task 3 adds Off, which shows the page's own values again.
+  expect(buildPage('chat', { mode: 'dark' })).toContain('data-mode="dark"');
+  expect(buildPage('chat', { mode: 'light' })).toContain('data-mode="light"');
+  await claude.open('chat', { mode: 'dark' });
+  expect(await claude.style('body', 'background-color')).toBe('rgb(207, 220, 226)');
 });
 
 test('without leaves out an attribute and a class', async ({ claude }) => {
@@ -58,7 +59,7 @@ test('requests other than the page are blocked, so nothing reaches the real site
 
 test('the toolbar icon sends toggle-panel to the tab', async ({ claude }) => {
   await claude.open('chat');
-  const [sw = await claude.page.context().waitForEvent('serviceworker')] = claude.page.context().serviceWorkers();
+  const sw = await serviceWorker(claude.page.context());
   await sw.evaluate(() => {
     const sent: unknown[] = [];
     (globalThis as unknown as { sent: unknown[] }).sent = sent;
@@ -74,6 +75,6 @@ test('the toolbar icon sends toggle-panel to the tab', async ({ claude }) => {
 test('save writes the settings to storage', async ({ claude }) => {
   await claude.open('chat');
   await claude.save({ theme: 'sample' });
-  const [sw = await claude.page.context().waitForEvent('serviceworker')] = claude.page.context().serviceWorkers();
+  const sw = await serviceWorker(claude.page.context());
   expect(await sw.evaluate(() => chrome.storage.local.get('settings'))).toEqual({ settings: { theme: 'sample' } });
 });
