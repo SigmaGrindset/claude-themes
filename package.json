@@ -1,0 +1,26 @@
+{
+  "name": "claude-themes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Four themes for claude.ai",
+  "scripts": {
+    "postinstall": "wxt prepare",
+    "build": "wxt build",
+    "lint": "eslint .",
+    "types": "tsc --noEmit",
+    "test": "vitest run",
+    "test:browser": "wxt build --mode test && playwright test",
+    "check": "npm run lint && npm run types && npm test && npm run test:browser"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/chrome": "0.3.10",
+    "@types/node": "26.6.12",
+    "eslint": "9.39.5",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.79.0",
+    "vitest": "5.1.2",
+    "wxt": "0.21.5"
+  }
+}
