@@ -2,7 +2,7 @@
 
 A Chrome extension that gives claude.ai four complete looks, switchable live from a small panel on the page.
 
-Items marked **(my call)** were decided by Claude, not by Antonio, and are open to change.
+Approved by Antonio on 2026-12-29. Items marked **(my call)** were proposed by Claude and approved as part of the whole; they are open to change.
 
 ## Why
 
@@ -94,7 +94,7 @@ Each part can be understood and changed alone.
 
 - **Light and dark:** claude.ai keeps its mode in `data-mode` (`light`, `dark` or `system`), on the root element and again on several nested `.cds-root` elements. Antonio's account is on dark, so Paper has to work on a dark page. Our variables are therefore set on every `.cds-root` in every mode, and never depend on the site's mode being right. The root's mode is also switched to match the theme, for the few parts that check it directly, and put back when themes are turned off. The account's setting is never changed.
 - **Navigation:** claude.ai changes pages without reloading. Page type comes from the page itself (`data-holds-transcript` for a chat, `data-new-page-scroll-column` for new chat), so CSS handles the change with no script. A check that all hooks still match runs shortly after each page load or page change, and when the panel opens. It decides the fallbacks in the hook table. Beyond that, script watches only for new messages from the user, for the Dunes length rule.
-- **Page types:** the scene shows on chat and new chat. Every other page (chat list, projects, artifacts, settings, claude.ai/code) gets the theme's colors and fonts on a solid page in the theme's background color, with no scene and no layout changes, and the scene stops drawing there. **(my call, to be confirmed by Antonio)** Minimal's gaps around the sidebar stay on every page, so the sidebar doesn't jump. Artifact contents are never touched.
+- **Page types:** the scene shows on chat and new chat. Every other page (chat list, projects, artifacts, settings, claude.ai/code) gets the theme's colors and fonts on a solid page in the theme's background color, with no scene and no layout changes, and the scene stops drawing there. Antonio chose this over showing the scene on every page. Minimal's gaps around the sidebar stay on every page, so the sidebar doesn't jump. Artifact contents are never touched.
 - **The sheet:** in Aurora, Paper and Dunes it is a centered strip painted behind the scrolling area, as wide as the chat width setting plus 112px, and it doesn't scroll with the messages. Messages and the message box line up inside it. It is not the background of the whole chat page or the whole scrolling area, since both are full width and would hide the scene.
 - **The title bar:** on the real page it runs across the whole main area and also holds Share, Activity and the side panel button. It becomes a slim solid bar in the sheet's color with a thin line under it, and the sheet and scene start below it. This differs from the mockup, where the title sat inside the sheet. **(my call)**
 - **Text outside the sheet:** the contrast minimums apply everywhere, for every theme with every background at zero dimming. On new chat, notices and the section below the message box get the theme's solid surface. The greeting is large text, so it needs 3:1, and gets a soft patch of the background color behind it where a scene is too close in brightness. Minimal's chat pane is 55% solid over its own contours, as approved, and more solid over a brighter background, as much as the minimums need.
