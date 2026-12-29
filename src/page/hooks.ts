@@ -1,0 +1,51 @@
+export type HookName =
+  | 'sidebar' | 'chatPage' | 'scroller' | 'messageList' | 'messageRow'
+  | 'userMessage' | 'userBubble' | 'userText' | 'assistantMessage' | 'replyText' | 'codeBlock'
+  | 'composer' | 'composerCard' | 'composerHolder' | 'composerChin'
+  | 'titleBar' | 'newPage' | 'greeting' | 'belowBox' | 'sidePanes'
+  | 'wrappers' | 'frame' | 'frameParts' | 'codePage';
+
+export interface Hook {
+  selector: string;
+  /** What a user would call this, for "Not themed on this page: ...". */
+  label: string;
+  on: 'chat' | 'new' | 'any';
+}
+
+/** Several selectors become one `:is()`, so a hook is safe inside a longer selector. */
+const any = (...selectors: string[]) => (selectors.length > 1 ? `:is(${selectors.join(', ')})` : selectors[0]!);
+
+const SIDEBAR = '[data-testid=sidebar]';
+
+export const hooks: Record<HookName, Hook> = {
+  sidebar: { selector: any(SIDEBAR, `[data-app-frame-sidebar]:not(:has(${SIDEBAR}))`), label: 'sidebar', on: 'any' },
+  chatPage: { selector: any('[data-testid=chat-column]', '[data-holds-transcript]'), label: 'chat page', on: 'chat' },
+  scroller: { selector: any('[data-claude-chat-column]', '[data-autoscroll-container]'), label: 'chat scrolling area', on: 'chat' },
+  messageList: { selector: '[data-testid=transcript-list]', label: 'chat width', on: 'chat' },
+  messageRow: { selector: '[data-testid=transcript-row]', label: 'chat width', on: 'chat' },
+  userMessage: { selector: '[data-cds=UserMessage]', label: 'your messages', on: 'chat' },
+  userBubble: { selector: '.cds-message-bubble', label: 'your message bubbles', on: 'chat' },
+  userText: {
+    selector: any('[data-testid=user-message]', '[data-cds=UserMessage]:not(:has([data-testid=user-message]))'),
+    label: 'your message text',
+    on: 'chat',
+  },
+  assistantMessage: { selector: any('[data-testid=assistant-message]', '[data-cds=AssistantMessage]'), label: "Claude's messages", on: 'chat' },
+  replyText: { selector: any('[data-cds=Prose]', '.standard-markdown:not([data-cds=Prose] *)'), label: 'reply text', on: 'chat' },
+  codeBlock: { selector: 'pre.code-block__code', label: 'code blocks', on: 'chat' },
+  composer: { selector: '[data-cds=ChatComposer]', label: 'message box', on: 'any' },
+  composerCard: { selector: '[data-cds-part=composer-card]', label: 'message box', on: 'any' },
+  composerHolder: { selector: '[data-chat-input-container]', label: 'message box', on: 'any' },
+  composerChin: { selector: '[data-cds=ChatComposerChin]', label: 'message box footer', on: 'any' },
+  titleBar: { selector: '[data-testid=chat-header]', label: 'title bar', on: 'chat' },
+  newPage: { selector: '[data-new-page-scroll-column]', label: 'new chat page', on: 'new' },
+  greeting: { selector: '[data-testid=greeting]', label: 'greeting', on: 'new' },
+  belowBox: { selector: '[data-below-box]', label: 'section below the message box', on: 'new' },
+  sidePanes: { selector: any('[data-testid=chat-side-pane]', '[data-testid=activity-panel]'), label: 'side panes', on: 'any' },
+  wrappers: { selector: any('body', '[data-app-frame]', '[data-stage]', '[data-column]', 'main[data-page]'), label: 'page background', on: 'any' },
+  frame: { selector: '.dframe-root', label: 'sidebar frame', on: 'any' },
+  frameParts: { selector: any('.dframe-sidebar', '.dframe-card'), label: 'sidebar frame', on: 'any' },
+  codePage: { selector: '.epitaxy-root', label: 'Code page', on: 'any' },
+};
+
+export const h = Object.fromEntries(Object.entries(hooks).map(([name, hook]) => [name, hook.selector])) as Record<HookName, string>;

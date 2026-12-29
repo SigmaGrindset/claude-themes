@@ -1,0 +1,97 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { contrast, parseHex, textOn } from '../../src/color';
+import { LEFT_ALONE, shades, variables } from '../../src/page/variables';
+import { defaultLook } from '../../src/themes';
+
+const paperLook = defaultLook('paper');
+const reference = readFileSync('docs/reference/claude-page.md', 'utf8');
+const referenceNames = [...reference.matchAll(/^(--cds-[\w-]+):/gm)].map((m) => m[1]!);
+// Font families, weights and axes join in Task 5.
+const FONT_AND_WEIGHT = /^--cds-(font-(axis|mono|sans|voice|weight|wght)|prose-(axis|weight))/;
+
+describe('variables', () => {
+  it('reads the whole reference file', () => {
+    expect(referenceNames.length).toBeGreaterThan(280);
+    expect(referenceNames).toContain('--cds-page-bg');
+    expect(referenceNames).toContain('--cds-text-wrap-style');
+  });
+
+  it('covers every --cds variable in docs/reference/claude-page.md', () => {
+    const root = variables(paperLook).root;
+    const missing = referenceNames.filter((n) => !FONT_AND_WEIGHT.test(n) && !(n in root) && !LEFT_ALONE.some((r) => r.test(n)));
+    expect(missing).toEqual([]);
+  });
+
+  it('leaves alone only what it does not set, and every pattern matches something', () => {
+    const root = variables(paperLook).root;
+    expect(Object.keys(root).filter((n) => LEFT_ALONE.some((r) => r.test(n)))).toEqual([]);
+    for (const r of LEFT_ALONE) expect(referenceNames.some((n) => r.test(n)), String(r)).toBe(true);
+  });
+
+  it('sets Paper colors', () => {
+    const { root, frame, codePage } = variables(paperLook);
+    expect(root['--cds-page-bg']).toBe('#cfdce2');
+    expect(root['--cds-surface-0']).toBe('#f1f5f6');
+    expect(root['--cds-surface-2']).toBe('#fafbfb');
+    expect(root['--cds-surface-popover']).toBe('#fbfcfc');
+    expect(root['--cds-surface-sidebar']).toBe('#f3f6f6');
+    expect(root['--cds-text-primary']).toBe('#1d3448');
+    expect(root['--cds-text-secondary']).toBe('#4b6272');
+    expect(root['--cds-text-accent']).toBe('#0f6283');
+    expect(root['--cds-on-accent']).toBe('#ffffff');
+    expect(root['--cds-bg-user-message']).toBe('#ffffff');
+    expect(root['--cds-alpha-3']).toBe('color-mix(in srgb, #1d3448 20%, transparent)');
+    expect(root['--cds-alpha-2--mix']).toBe('#1d3448 10%');
+    expect(root['--cds-border-line']).toBe('rgb(29 52 72/.14)');
+    expect(root['--cds-backdrop']).toBe('color-mix(in srgb, #1d3448 35%, transparent)');
+    expect(root['--cds-focus-shadow']).toBe('0 0 0 2px #0f6283');
+    expect(root['--cds-radius']).toBe('4px');
+    expect(root['--cds-radius-composer']).toBe('9px');
+    expect(root['--cds-message-bubble-radius']).toBe('5px');
+    expect(root['--cds-leading-prose']).toBe('26.88px');
+    expect(root['--cds-gray-0']).toBe('#ffffff');
+    expect(root['--cds-gray-900']).toBe('#1d3448');
+    expect(root['--cds-neutral-100']).toBe(root['--cds-gray-100']);
+    expect(frame['--df-sidebar-bg']).toBe('#f3f6f6');
+    expect(frame['--df-bg-page-hsl']).toBe('199 25% 85%');
+    expect(codePage['--z1']).toBe('#cfdce2');
+    expect(codePage['--t9']).toBe('#1d3448');
+    expect(codePage['--accent']).toBe('#0f6283');
+  });
+
+  it('makes status text readable on every surface', () => {
+    const s = shades(paperLook);
+    const root = variables(paperLook).root;
+    for (const name of ['--cds-text-danger', '--cds-text-success', '--cds-text-warning', '--cds-text-tint-yellow', '--cds-text-git-modified']) {
+      for (const surface of s.surfaces) expect(contrast(parseHex(root[name] as `#${string}`), parseHex(surface)), name).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it('keeps the gray ramp in order', () => {
+    const root = variables(paperLook).root;
+    const steps = Object.keys(root).filter((n) => /^--cds-gray-\d+$/.test(n)).map((n) => Number(n.slice(11))).sort((a, b) => a - b);
+    expect(steps).toHaveLength(referenceNames.filter((n) => /^--cds-gray-\d+$/.test(n)).length);
+    const lum = steps.map((n) => {
+      const [r, g, b] = parseHex(root[`--cds-gray-${n}`] as `#${string}`);
+      return r + g + b;
+    });
+    for (let i = 1; i < lum.length; i++) expect(lum[i]!).toBeLessThanOrEqual(lum[i - 1]!);
+  });
+
+  it('reverses the neutral ramp in dark themes', () => {
+    const dark = { ...paperLook, theme: { ...paperLook.theme, mode: 'dark' as const } };
+    const root = variables(dark).root;
+    expect(root['--cds-neutral-0']).toBe(root['--cds-gray-900']);
+    expect(root['--cds-neutral-150']).toBe(root['--cds-gray-750']);
+  });
+
+  it('keeps accent text and on-accent text readable for any accent', () => {
+    for (const accent of ['#000000', '#ffffff', '#ff0000', '#777777'] as const) {
+      expect(contrast(parseHex(textOn(accent, '#ffffff')), parseHex(accent))).toBeGreaterThanOrEqual(4.5);
+      const s = shades({ ...paperLook, accent });
+      for (const surface of s.surfaces) expect(contrast(parseHex(s.accentText), parseHex(surface))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(parseHex(s.onAccent), parseHex(accent))).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+});
