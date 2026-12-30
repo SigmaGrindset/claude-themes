@@ -1,6 +1,6 @@
 export type HookName =
-  | 'sidebar' | 'chatPage' | 'scroller' | 'messageList' | 'messageRow'
-  | 'userMessage' | 'userBubble' | 'userText' | 'assistantMessage' | 'replyText' | 'codeBlock'
+  | 'sidebar' | 'chatPage' | 'scroller' | 'messageList' | 'messageRow' | 'messageArticle'
+  | 'userMessage' | 'userBubble' | 'userText' | 'assistantMessage' | 'replyText' | 'codeCard' | 'codeBlock'
   | 'composer' | 'composerCard' | 'composerHolder' | 'composerChin'
   | 'titleBar' | 'newPage' | 'greeting' | 'belowBox' | 'sidePanes' | 'notices'
   | 'wrappers' | 'frame' | 'frameParts' | 'codePage';
@@ -18,6 +18,7 @@ const any = (...selectors: string[]) => (selectors.length > 1 ? `:is(${selectors
 const SIDEBAR = '[data-testid=sidebar]';
 const CHAT_SCROLLER = '[data-claude-chat-column]';
 const MESSAGE_LIST = '[data-testid=transcript-list]';
+const CODE_BLOCK = 'pre.code-block__code';
 
 /** Where the page keeps its mode: dark, light or system. */
 export const MODE_ATTRIBUTE = 'data-mode';
@@ -35,6 +36,7 @@ export const hooks: Record<HookName, Hook> = {
   scroller: { selector: any(CHAT_SCROLLER, `[data-autoscroll-container]:not(${CHAT_SCROLLER} *)`), label: 'chat scrolling area', on: 'chat' },
   messageList: { selector: MESSAGE_LIST, label: 'chat width', on: 'chat' },
   messageRow: { selector: '[data-testid=transcript-row]', label: 'chat width', on: 'chat' },
+  messageArticle: { selector: 'article[data-perf-row]', label: 'chat width', on: 'chat' },
   userMessage: { selector: '[data-cds=UserMessage]', label: 'your messages', on: 'chat' },
   userBubble: { selector: '.cds-message-bubble', label: 'your message bubbles', on: 'chat' },
   userText: {
@@ -44,7 +46,8 @@ export const hooks: Record<HookName, Hook> = {
   },
   assistantMessage: { selector: any('[data-testid=assistant-message]', '[data-cds=AssistantMessage]'), label: "Claude's messages", on: 'chat' },
   replyText: { selector: any('[data-cds=Prose]', '.standard-markdown:not([data-cds=Prose] *)'), label: 'reply text', on: 'chat' },
-  codeBlock: { selector: 'pre.code-block__code', label: 'code blocks', on: 'chat' },
+  codeCard: { selector: `[data-not-prose] > [role=group]:has(${CODE_BLOCK})`, label: 'code blocks', on: 'chat' },
+  codeBlock: { selector: CODE_BLOCK, label: 'code blocks', on: 'chat' },
   composer: { selector: '[data-cds=ChatComposer]', label: 'message box', on: 'any' },
   composerCard: { selector: '[data-cds-part=composer-card]', label: 'message box', on: 'any' },
   composerHolder: { selector: `[data-chat-input-container]:not(${MESSAGE_LIST} *)`, label: 'message box', on: 'any' },
@@ -68,6 +71,18 @@ export const ROOT_WITH_SCENE = `${ROOT}:has(${h.chatPage},${h.newPage})`;
 
 /** The area right of the sidebar, best match first. */
 export const MAIN_AREA = [h.chatPage, h.newPage, '[data-stage]'];
+/** A see-through, blurred layer that claude.ai puts over the title bar's own background. */
+export const TITLE_BAR_LAYER = `${h.titleBar}::before`;
+/** The variable that limits the width of the messages on claude.ai. */
+export const MESSAGE_WIDTH = '--transcript-width';
+const colored = (rgb: string) => `[style*="color: rgb(${rgb})"]`;
+/** The parts of code by the color claude.ai gives each one itself. These are a dark account's colors, a light account's are not known. */
+export const CODE_TOKENS = {
+  keyword: colored('204, 123, 244'),
+  string: colored('155, 233, 99'),
+  number: colored('94, 237, 237'),
+  comment: colored('129, 136, 152'),
+};
 /** The editor that opens in place of a sent message. */
 export const MESSAGE_EDITORS = `${h.messageList} :is(textarea, [contenteditable]:not([contenteditable=false]))`;
 /** A message or a part of it, whichever of these the page still has. */

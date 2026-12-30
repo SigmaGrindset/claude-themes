@@ -1,6 +1,6 @@
 import type { Look } from '../settings';
 import type { Theme } from '../themes/types';
-import { h } from './hooks';
+import { h, MESSAGE_WIDTH, TITLE_BAR_LAYER } from './hooks';
 
 /** The sheet is this much wider than the messages, in px. */
 export const SHEET_EXTRA = 112;
@@ -9,6 +9,8 @@ const SCENE_BESIDE = 80;
 const NARROW_SOLID = 88;
 /** What stays free on each side of the messages in a narrow window. */
 const MARGIN = 24;
+/** claude.ai keeps this much of it free itself, for a scrollbar. */
+const GUTTER = 10;
 
 const SHADOW_REACH = 40;
 /** The mockup's shadows added up: px from the sheet, then the strength on the left and on the right. */
@@ -37,8 +39,11 @@ export function layout(look: Look): string {
   const rules = [
     `${h.sidePanes},${h.notices}{${solid(sheet ?? side)}}`,
     // The name stays the page's own, or its rules for that name would stop working.
-    `${h.chatPage}{container-type:inline-size !important}`,
-    `${inChat(h.messageList, h.composerHolder)}{box-sizing:border-box !important;width:min(100%, ${width}px, 100cqi - ${2 * MARGIN}px) !important;max-width:none !important;margin-inline:auto !important;padding-inline:0 !important}`,
+    `${h.chatPage}{container-type:inline-size !important;${MESSAGE_WIDTH}:${width}px !important}`,
+    // The scrolling area can be narrower than the chat page, so the width comes from there.
+    `${inChat(h.messageList, h.composerHolder)}{box-sizing:border-box !important;width:min(${width}px, 100% - ${2 * (MARGIN - GUTTER)}px) !important;max-width:none !important;margin-inline:auto !important;padding-inline:0 !important}`,
+    `${inChat(h.messageRow, h.messageArticle)}{max-width:none !important;padding-inline:0 !important}`,
+    `${inChat(TITLE_BAR_LAYER)}{display:none !important}`,
   ];
   if (!sheet) return rules.join('\n');
 

@@ -12,6 +12,7 @@ test.describe.configure({ timeout: 90_000 });
 const SIDEBAR = 260;
 /** Between the title bar and the first message, so the sheet has no text on it here. */
 const FREE_ROW = 54;
+const MESSAGES_AND_BOX = ['[data-testid=transcript-list]', '[data-testid=transcript-row]', '[data-perf-row=human]', '[data-perf-row=assistant]', '[data-cds-part=composer-card]'];
 const paper = (tweaks: object = {}) => ({ on: true, theme: 'paper', tweaks: { paper: tweaks } });
 
 /** One row of the main area, from the sidebar to `right`. Numbers below count from the sidebar. */
@@ -28,6 +29,16 @@ async function open(claude: ClaudePage, size: { width: number; height?: number }
   await claude.open('chat', options);
   if (!('scene' in tweaks)) await expect(claude.page.locator('#ct-scene')).toBeVisible({ timeout: 15_000 });
 }
+
+/** The room kept free for a scrollbar on each side of the chat, and how wide the scrollbar is if there is one. */
+const sidesOf = (page: Page) =>
+  page.locator('[data-claude-chat-column]').evaluate((el: HTMLElement) => {
+    const gutter = (el.offsetWidth - el.clientWidth) / 2;
+    return { gutter, scrollbar: el.scrollHeight > el.clientHeight ? gutter : 0 };
+  });
+
+/** What is free on each side of the messages in a narrow window: 24px where a scrollbar takes 10px, as on claude.ai. */
+const marginOf = async (page: Page) => 14 + (await sidesOf(page)).gutter;
 
 const scrollTo = (page: Page, where: number) =>
   page.locator('[data-claude-chat-column]').evaluate(async (el, share) => {
@@ -57,11 +68,30 @@ test('the sheet follows the chat when a side pane opens', async ({ claude }) => 
   expect(sheetIn(await row(claude.page, FREE_ROW, 1400))).toEqual({ left: 154, width: 832 });
 });
 
-test('the chat width setting moves the sheet, the messages and the message box together', async ({ claude }) => {
-  await open(claude, { width: 1400 }, {}, { width: 600 });
-  expect(sheetIn(await row(claude.page, FREE_ROW, 1400))).toEqual({ left: 214, width: 712 });
-  for (const part of ['[data-testid=transcript-list]', '[data-cds-part=composer-card]']) expect(await claude.page.locator(part).boundingBox(), part).toMatchObject({ x: 530, width: 600 });
+test('with the activity pane open, the sheet and the messages fit in the room that is left', async ({ claude }) => {
+  await open(claude, { width: 1800 }, { activity: true });
+  expect(sheetIn(await row(claude.page, FREE_ROW, 1520))).toEqual({ left: 214, width: 832 });
+  await claude.page.setViewportSize({ width: 1200, height: 800 });
+  const margin = await marginOf(claude.page);
+  for (const part of MESSAGES_AND_BOX) expect(await claude.page.locator(part).first().boundingBox(), part).toMatchObject({ x: SIDEBAR + margin, width: 660 - 2 * margin });
 });
+
+for (const width of [1000, 560]) {
+  test(`at a chat width of ${width}px the sheet, the messages and the message box are that wide`, async ({ claude }) => {
+    const { page } = claude;
+    await open(claude, { width: 1800 }, {}, { width });
+    const left = (1540 - width) / 2;
+    expect(sheetIn(await row(page, FREE_ROW, 1800))).toEqual({ left: left - 56, width: width + 112 });
+    const expectWidth = async (when: string) => {
+      for (const part of MESSAGES_AND_BOX) expect(await page.locator(part).first().boundingBox(), `${part} ${when}`).toMatchObject({ x: SIDEBAR + left, width });
+    };
+    await expectWidth('as the page is');
+    await page.addStyleTag({ content: '[data-testid=transcript-row],article{max-width:48rem}' });
+    await expectWidth('with a width of its own');
+    // For parts of the chat that no rule of ours knows.
+    expect(await claude.style('[data-rocksteady-sizer]', '--transcript-width')).toBe(`${width}px`);
+  });
+}
 
 test('Paper has a shadow on both sides of the sheet, fading into the page color', async ({ claude }) => {
   await open(claude, { width: 1400 }, {}, { scene: 'none' });
@@ -101,15 +131,19 @@ test('in a narrow window the scene shows faintly through the sheet, and the text
   const colors = await row(claude.page, FREE_ROW, 900);
   expect(new Set(colors).size).toBeGreaterThan(5);
   for (const color of colors) for (const value of color.match(/\d+/g)!) expect(Number(value)).toBeGreaterThan(220);
-  for (const part of ['[data-testid=transcript-list]', '[data-cds-part=composer-card]']) expect(await claude.page.locator(part).boundingBox(), part).toMatchObject({ x: 284, width: 592 });
+  const margin = await marginOf(claude.page);
+  for (const part of MESSAGES_AND_BOX) expect(await claude.page.locator(part).first().boundingBox(), part).toMatchObject({ x: SIDEBAR + margin, width: 640 - 2 * margin });
 });
 
 for (const width of [1400, 900]) {
   test(`the title bar is solid across the main area at ${width}px, with a line below`, async ({ claude }) => {
-    await open(claude, { width });
-    const bar = await pixels(claude.page, { x: SIDEBAR, y: 0, width: width - SIDEBAR, height: 48 });
-    for (const y of [0, 4, 46]) expect(new Set(bar[y]), `row ${y}`).toEqual(new Set([SHEET]));
-    expectBlend(bar[47]!, LINE);
+    await open(claude, { width }, { messages: longChat });
+    await scrollTo(claude.page, 0.5);
+    const bar = await pixels(claude.page, { x: SIDEBAR, y: 0, width: width - SIDEBAR, height: 45 });
+    // The title and the button are in the rows between these.
+    for (const y of [0, 4, 40, 43]) expect(new Set(bar[y]), `row ${y}`).toEqual(new Set([SHEET]));
+    expectBlend(bar[44]!, LINE);
+    expect(await claude.page.locator('[data-testid=chat-header]').evaluate((el) => getComputedStyle(el, '::before').display)).toBe('none');
   });
 
   test(`messages scrolling under the message box don't show around it at ${width}px`, async ({ claude }) => {
@@ -119,7 +153,7 @@ for (const width of [1400, 900]) {
     const card = (await page.locator('[data-cds-part=composer-card]').boundingBox())!;
     const area = { x: SIDEBAR, y: holder.y, width: width - SIDEBAR, height: holder.height };
     expect(area.y + area.height).toBe(800);
-    const sheet = { left: Math.max(0, card.x - 56 - SIDEBAR), right: Math.min(area.width, card.x + card.width + 56 - SIDEBAR) };
+    const sheet = { left: Math.max(0, card.x - 56 - SIDEBAR), right: Math.min(area.width - (await sidesOf(page)).scrollbar, card.x + card.width + 56 - SIDEBAR) };
     const looks: string[] = [];
     for (const where of [0, 0.31, 0.62, 1]) {
       await scrollTo(page, where);
@@ -132,11 +166,52 @@ for (const width of [1400, 900]) {
   });
 }
 
+for (const long of [true, false]) {
+  test(`in a narrow window the solid area around the message box reaches both edges of the chat, ${long ? 'up to the scrollbar' : 'also without a scrollbar'}`, async ({ claude }) => {
+    const { page } = claude;
+    await open(claude, { width: 900 }, { messages: long ? longChat : [{ from: 'claude', html: '<p>An answer.</p>' }] });
+    const { gutter, scrollbar } = await sidesOf(page);
+    expect(gutter).toBeGreaterThan(0);
+    expect(scrollbar).toBe(long ? gutter : 0);
+    const { y } = (await page.locator('[data-chat-input-container]').boundingBox())!;
+    // Above the box and below its footer, where there is no text.
+    for (const at of [Math.ceil(y) + 2, 798]) expect(new Set((await row(page, at, 900)).slice(0, 640 - scrollbar)), `row ${at}`).toEqual(new Set([SHEET]));
+  });
+}
+
 test('the messages and the message box are 720px wide and start at the same left edge', async ({ claude }) => {
   await open(claude, { width: 1400 }, { messages: longChat });
   for (const part of ['[data-testid=transcript-list]', '[data-testid=assistant-message]', '[data-chat-input-container]', '[data-cds-part=composer-card]']) {
     expect(await claude.page.locator(part).first().boundingBox(), part).toMatchObject({ x: 470, width: 720 });
   }
+});
+
+for (const width of [1400, 900]) {
+  test(`replies and your messages line up with the message box at ${width}px`, async ({ claude }) => {
+    const { page } = claude;
+    await open(claude, { width });
+    const edges = (selector: string) =>
+      page.locator(selector).first().evaluate((el) => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        const box = el.getBoundingClientRect();
+        return { left: box.left, right: box.right, textLeft: text.getBoundingClientRect().left };
+      });
+    const card = await edges('[data-cds-part=composer-card]');
+    expect(Math.abs((await edges('.standard-markdown p')).textLeft - card.left)).toBeLessThanOrEqual(4);
+    expect((await edges('.cds-message-bubble')).right).toBeCloseTo(card.right, 1);
+    expect(await edges('[data-not-prose]')).toMatchObject({ left: card.left, right: card.right });
+  });
+}
+
+test('an open editor for a sent message ends where the message box ends', async ({ claude }) => {
+  await open(claude, { width: 1400 }, { messages: [{ from: 'you', html: 'One more question', editing: true }, { from: 'claude', html: '<p>An answer.</p>' }] });
+  const right = async (selector: string) => {
+    const { x, width } = (await claude.page.locator(selector).boundingBox())!;
+    return x + width;
+  };
+  const end = await right('[data-cds-part=composer-card]');
+  for (const part of ['.cds-message-bubble', '[data-cds=TextArea]']) expect(await right(part), part).toBeCloseTo(end, 1);
 });
 
 test('a scrolling area or a message box inside a message is left as the page has it', async ({ claude }) => {
@@ -147,8 +222,8 @@ test('a scrolling area or a message box inside a message is left as the page has
   expect(await claude.style('#log', 'background-image')).toBe('none');
   expect(await claude.style('main > [data-log] > [data-chat-input-container]', 'box-shadow')).toContain('56px');
   expect(await claude.style('#editor', 'box-shadow')).toBe('none');
-  expect(await claude.style('#editor', 'max-width')).toBe('768px');
-  expect(await claude.style('#editor', 'padding-left')).toBe('24px');
+  expect(await claude.style('#editor', 'background-image')).toContain('gradient');
+  expect(await claude.style('#editor', 'padding-left')).toBe('12px');
 });
 
 test('the scrolling area is still found by its second name', async ({ claude }) => {

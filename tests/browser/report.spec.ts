@@ -96,10 +96,8 @@ test("the report also gives the page's own values, where the theme changes them"
   await claude.save(PAPER);
   await claude.open('chat', { mode: 'dark', notice: true });
   const text = await report(claude);
-  expect(describedAs(text, 'data-testid=transcript-list')).toMatchObject({
-    now: { width: '720px', 'max-width': 'none', padding: '0px' },
-    without: { width: '768px', 'max-width': '768px', padding: '0px 24px' },
-  });
+  expect(describedAs(text, 'data-testid=transcript-list')).toMatchObject({ now: { width: '720px', padding: '12px 0px 0px' }, without: { padding: '12px 12px 0px' } });
+  expect(describedAs(text, 'data-testid=transcript-row')).toMatchObject({ now: { width: '720px', 'max-width': 'none' }, without: { width: '768px', 'max-width': '768px' } });
   for (const { name, now, without } of described(text)) {
     for (const [property, value] of Object.entries(without ?? {})) expect(now[property], `${property} of ${name}`).not.toBe(value);
   }
@@ -157,7 +155,7 @@ test('making the report changes nothing on the page', async ({ claude }) => {
     expect(await state()).toEqual(before);
     expect(picture.equals(await page.screenshot())).toBe(true);
     // With transitions on, these would still have the theme's values.
-    expect(describedAs(text, 'data-testid=transcript-list').without).toMatchObject({ width: '768px', padding: '0px 24px' });
+    expect(describedAs(text, 'data-testid=transcript-list').without).toMatchObject({ width: expect.any(String), padding: '12px 12px 0px' });
     expect(describedAs(text, 'data-testid=chat-header').without).toHaveProperty('background-color');
   }
 });
@@ -268,7 +266,7 @@ test('the report works while themes are off, also after an error, and on a page 
   expect(off).toContain('Themes: off');
   expect(off).toContain('chatPage: 1 match');
   expect(off).not.toContain('without the theme');
-  expect(section(off, 'Opaque over more than a quarter of the main area: 5').map((line) => line.replace(/\d+/, 'N'))).toEqual(['  N. body, above', ...Array<string>(3).fill('  N. div, above'), '  N. main, above']);
+  expect(section(off, 'Opaque over more than a quarter of the main area: 6').map((line) => line.replace(/\d+/, 'N'))).toEqual(['  N. body, above', ...Array<string>(3).fill('  N. div, above'), '  N. main, above', '  N. div, above']);
 
   await claude.page.evaluate(() => document.body.replaceChildren());
   const empty = await report(claude);

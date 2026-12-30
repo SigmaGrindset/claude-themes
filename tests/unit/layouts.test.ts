@@ -22,6 +22,14 @@ describe('layout', () => {
     expect(layout(paper)).not.toMatch(/container(-name)?:/);
   });
 
+  it("removes claude.ai's title bar layer and its limit on the width of messages in every layout", () => {
+    for (const css of [layout(paper), withTheme({ layout: 'log', colors: { ...paper.theme.colors, sheet: null } })]) {
+      expect(css).toContain('[data-testid=chat-header]::before{display:none !important}');
+      expect(css).toContain('article[data-perf-row]{max-width:none !important;padding-inline:0 !important}');
+      expect(css).toContain('--transcript-width:720px !important');
+    }
+  });
+
   it('gives cards side shadows, and every other sheet a 1px line on each side', () => {
     const line = paper.theme.colors.line;
     const edge = `linear-gradient(90deg, ${line} 1px, transparent 1px calc(100% - 1px), ${line} calc(100% - 1px))`;
