@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, type ClaudePage } from './claude';
+import { test, expect, serviceWorker, type ClaudePage } from './claude';
 
 const BG = 'rgb(207, 220, 226)';
 const CLEAR = 'rgba(0, 0, 0, 0)';
@@ -423,4 +423,48 @@ test('draws at the screen resolution, but at no more than 1.5 pixels per pixel',
     await expect(canvasOf(claude.page)).toHaveJSProperty('width', width);
     await expect(canvasOf(claude.page)).toHaveJSProperty('height', height);
   }
+});
+
+for (const [before, after] of [[1, 3], [3, 1]] as const) {
+  test(`keeps the right size when a page loaded at ${before * 100}% is zoomed to ${after * 100}%`, async ({ claude }) => {
+    const { page } = claude;
+    // Chrome remembers the zoom for the site, but only in this test's own profile.
+    const zoomTo = async (zoom: number) => {
+      const worker = await serviceWorker(page.context());
+      await worker.evaluate(async (factor) => {
+        const [tab] = await chrome.tabs.query({ url: 'https://claude.ai/*' });
+        await chrome.tabs.setZoom(tab!.id!, factor);
+      }, zoom);
+      await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBe(zoom);
+    };
+    const expectRightSize = () =>
+      expect(async () => {
+        const { drawn, wanted } = await page.evaluate(() => {
+          const canvas = document.getElementById('ct-scene') as HTMLCanvasElement;
+          const ratio = Math.min(devicePixelRatio, 1.5);
+          const { width, height } = canvas.getBoundingClientRect();
+          return { drawn: [canvas.width, canvas.height], wanted: [Math.round(width * ratio), Math.round(height * ratio)] };
+        });
+        expect(drawn).toEqual(wanted);
+      }).toPass(SLOW);
+    await claude.save(paper());
+    await claude.open('chat');
+    await zoomTo(before);
+    await claude.open('chat');
+    await expect(canvasOf(page)).toBeVisible(SLOW);
+    await expectRightSize();
+    await zoomTo(after);
+    await expectRightSize();
+  });
+}
+
+test('draws a still scene once when it appears', async ({ claude }) => {
+  await claude.save(paper());
+  await claude.open('chat');
+  await expectPaper(claude.page);
+  await claude.goTo('other');
+  await count(claude);
+  await claude.goTo('new');
+  await expectPaper(claude.page);
+  expect((await ran(claude)).draws).toHaveLength(1);
 });

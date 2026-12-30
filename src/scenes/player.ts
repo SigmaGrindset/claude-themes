@@ -77,15 +77,18 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
     reveal(drawable);
   };
 
-  const sizes = new ResizeObserver(
-    guard((entries: ResizeObserverEntry[]) => {
-      const { contentRect } = entries.at(-1)!;
-      const ratio = Math.min(devicePixelRatio, MAX_RATIO);
-      width = Math.round(contentRect.width * ratio);
-      height = Math.round(contentRect.height * ratio);
-      refresh();
-    }),
-  );
+  const measure = guard((entries: ResizeObserverEntry[]) => {
+    const { contentRect } = entries.at(-1)!;
+    const ratio = Math.min(devicePixelRatio, MAX_RATIO);
+    const [nextWidth, nextHeight] = [Math.round(contentRect.width * ratio), Math.round(contentRect.height * ratio)];
+    // Most changes reach both observers, and one drawing is enough.
+    if (nextWidth === width && nextHeight === height) return;
+    width = nextWidth;
+    height = nextHeight;
+    refresh();
+  });
+  const cssSize = new ResizeObserver(measure);
+  const screenSize = new ResizeObserver(measure);
 
   const keeper = new MutationObserver(
     guard(() => {
@@ -118,8 +121,9 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = STYLE;
   root.append(canvas);
-  // Measured in screen pixels, so a change of zoom or screen counts as a resize too.
-  sizes.observe(canvas, { box: 'device-pixel-content-box' });
+  // Page zoom changes only the size in CSS pixels. A move to a screen with another pixel ratio can change only the size in screen pixels.
+  cssSize.observe(canvas);
+  screenSize.observe(canvas, { box: 'device-pixel-content-box' });
   keeper.observe(root, { childList: true });
 
   return {
@@ -131,7 +135,8 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
     },
     end() {
       listening.abort();
-      sizes.disconnect();
+      cssSize.disconnect();
+      screenSize.disconnect();
       keeper.disconnect();
       clearTimeout(compileCheck);
       loop.stop();
