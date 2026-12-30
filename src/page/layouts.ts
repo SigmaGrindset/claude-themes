@@ -2,8 +2,8 @@ import { stacksFor } from '../fonts';
 import type { Look } from '../settings';
 import type { Theme } from '../themes/types';
 import {
-  ARTICLES, BELOW_BOX_CONTENT, BOX_BUTTONS, BOX_NOTICES, EDITOR_BOX, GREETING_AREA, GREETING_LINE, h, MESSAGE_WIDTH, NEW_PAGE_BAR, REPLY_HEADINGS, REPLY_LIST_MARKS, SENT, TEXT_GRIDS,
-  TITLE_BAR_LAYER,
+  ARTICLES, ATTACHMENTS, BELOW_BOX_CONTENT, BELOW_BOX_FILLED, BOX_BUTTONS, BOX_NOTICES, EDITOR_BOX, GREETING_AREA, GREETING_BLOCK, GREETING_LINE, h, MESSAGE_WIDTH, NEW_PAGE_BAR,
+  PRIVATE_NOTE, REPLY_HEADINGS, REPLY_LIST_MARKS, SENT, TEXT_GRIDS, TITLE_BAR_LAYER,
 } from './hooks';
 import { LONG } from './messages';
 import { shades } from './variables';
@@ -18,8 +18,10 @@ const MARGIN = 24;
 const GUTTER = 10;
 /** Messages fade out over this much of the area that holds the message box, right above the box. */
 const FADE = 24;
-/** claude.ai's room between the greeting and the message box. The patch behind the greeting reaches almost this far. */
+/** claude.ai's room between the greeting and the message box. */
 const BELOW_GREETING = 24;
+/** The patch behind the greeting fades out over this much, so it ends above the message box. */
+const PATCH_REACH = 20;
 
 /**
  * For the size of the scrolling area's background, where `100%` is the area's own width.
@@ -148,17 +150,25 @@ function newChat(look: Look): string[] {
     `${onNewChat(h.composer)}{${solid(field)};${edge.plain}}`,
     `${onNewChat(h.composer)}:focus-within{${edge.focused(accent)}}`,
     `${onNewChat(`${h.composer} ${h.composerCard}`)}{${important({ background: 'none', 'box-shadow': 'none' })}}`,
-    `${BELOW_BOX_CONTENT.join()}{${solid(surface)};${edge.plain};padding:8px 4px !important}`,
+    `${BELOW_BOX_CONTENT},${onNewChat(PRIVATE_NOTE)}{${solid(surface)};${edge.plain}}`,
+    `${BELOW_BOX_FILLED}{padding-block:8px !important}`,
+    `${onNewChat(PRIVATE_NOTE)}{padding:12px 16px !important}`,
 
     `${GREETING_AREA}{${important({ 'padding-bottom': `${BELOW_GREETING}px`, 'margin-bottom': '0' })}}`,
-    `${GREETING_AREA} > *{max-width:none !important}`,
-    `${GREETING_LINE}{${important({ color: text, 'font-family': stacksFor(look).display, 'font-size': greetingSize, 'line-height': '1.15', 'letter-spacing': '-.02em', 'text-wrap': 'balance' })};${weight(greetingWeight)}}`,
-    ...(greetingSolid > 0 ? [`${h.greeting}{${important({ 'background-color': patch, 'box-shadow': `0 0 10px 10px ${patch}`, 'border-radius': '16px' })}}`] : []),
+    // As wide as the message box, and 8px more on each side. A greeting on two lines takes all of it.
+    `${GREETING_AREA} > *{max-width:min(${width + 16}px, 100% - 16px) !important}`,
+    `${GREETING_LINE}{${important({ padding: '0', color: text, 'font-family': stacksFor(look).display, 'font-size': greetingSize, 'line-height': '1.15', 'letter-spacing': '-.02em', 'text-wrap': 'balance' })};${weight(greetingWeight)}}`,
+    ...(greetingSolid > 0
+      ? [
+          `${h.greeting}{padding-inline:${PATCH_REACH}px !important}`,
+          `${GREETING_BLOCK}{${important({ 'background-color': patch, 'box-shadow': `0 0 ${PATCH_REACH / 2}px ${PATCH_REACH / 2}px ${patch}`, 'border-radius': '16px' })}}`,
+        ]
+      : []),
   ];
 }
 
 /** What a message looks like in each layout. */
-const messages: Record<Layout, (look: Look) => string[]> = {
+const messageStyles: Record<Layout, (look: Look) => string[]> = {
   log: () => [],
 
   bubbles: ({ theme }) => [`${inChat(SENT.bubble)}{${important({ 'max-width': '82%', padding: '11px 17px', 'border-radius': px(theme.radius) })}}`],
@@ -172,9 +182,11 @@ const messages: Record<Layout, (look: Look) => string[]> = {
     const size = look.theme.textSize * 1.62;
     return [
       `${inChat(ARTICLES.yours)}{padding-top:46px !important}`,
-      `${inChat(ARTICLES.reply)}{padding-top:14px !important}`,
+      // The buttons below your message keep enough room, also while they are hidden.
+      `${inChat(ARTICLES.reply)}{padding-top:0 !important}`,
       // A reply's text starts 4px in.
       `${inChat(SENT.message)}{${important({ 'align-items': 'flex-start', 'padding-left': '4px' })}}`,
+      `${inChat(ATTACHMENTS)}{justify-content:flex-start !important}`,
       `${inChat(SENT.bubble)}{${important({ width: '100%', 'max-width': 'none', padding: '0', background: 'none', 'box-shadow': 'none', 'border-radius': '0' })}}`,
       `${inChat(SENT.text)}{${important({ color: shades(look).accentText })}}`,
       `${inChat(`${SENT.text}:not([${LONG}])`)}{${important({ 'font-family': stacksFor(look).display, 'font-size': px(size), 'line-height': '1.32', 'letter-spacing': '-.01em', 'text-wrap': 'pretty' })};${weight(400)}}`,
@@ -189,6 +201,6 @@ export function layout(look: Look): string {
     // Without a sheet the scene shows behind the whole chat. claude.ai gives this area the page color.
     ...(sheet ? onSheet(look, sheet) : [`${inChat(h.scroller)}{background:transparent !important}`]),
     ...newChat(look),
-    ...messages[look.theme.layout](look),
+    ...messageStyles[look.theme.layout](look),
   ].join('\n');
 }

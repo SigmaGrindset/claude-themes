@@ -56,11 +56,17 @@ main[data-page=true][data-new-page-scroll-column=true]
    form[data-composer-card-holder=true] > fieldset[data-cds=ChatComposer][data-form=new]
     div[data-cds-part=composer-card]
     div[data-cds=ChatComposerChin]                project, model and mode, below the card
-   span > div[data-below-box=true] > div > div
-    section[data-cds=Collapsible][data-home-artifacts=true]
-     div > h3 > button, a[data-cds=Button]        heading and link
-     div > ul[role=list] > li > div[data-cds=Card]
+   span > div[data-below-box=true] > div
+    div                                           empty, display none
+    div                                           the inner part
+     div                                          empty, 0px high
+     section[data-cds=Collapsible][data-home-artifacts=true]
+      div > h3 > button, a[data-cds=Button]       heading and link
+      div > ul[role=list] > li > div[data-cds=Card]
+    div                                           empty, display none
 ```
+
+A private chat (`/new?incognito=true`) is the same page without the sidebar, in a frame of the main text color. After the form it has a `p[data-incognito-note]`.
 
 ## Computed layout
 
@@ -109,13 +115,16 @@ Measured 2026-12-30 in a 1277 x 1262 window with the sidebar open, which leaves 
 article[data-perf-row=human]
  h3.sr-only                                                    margin 0 0 -1px
  div[data-cds=UserMessage]                                     flex column, align-items flex-end, gap 8px
-  div.cds-message-bubble > div.cds-message-foldable > div.cds-user-message-body
-   div[data-testid=user-message]                               grid
-    p.whitespace-pre-wrap
+  div > div[data-cds=MessageAttachments]                       only with files: full width, flex, wraps, justify-content flex-end, gap 8px
+  div.cds-message-bubble                                       missing if there is no text
+   div.cds-message-foldable                                    folded: [data-cds-folded]
+    div.cds-user-message-body > div[data-testid=user-message]  grid
+     p.whitespace-pre-wrap
+   button[data-testid=user-message-show-more]                  only for a long message
   div[data-testid=user-message-actions][role=toolbar]          24px high: time, Edit, Copy. Shown on hover
 ```
 
-The bubble sets its own font size (16px), line height (26.88px), weight (400) and color, from `--cds-font-size-prose`, `--cds-leading-prose` and `--cds-text-primary`. It breaks long words. What a message with an attachment looks like was not captured.
+The bubble sets its own font size (16px), line height (26.88px), weight (400) and color, from `--cds-font-size-prose`, `--cds-leading-prose` and `--cds-text-primary`. It breaks long words. A long message is folded to 200px with `overflow: hidden` and a mask that fades it out. Files are cards of 148 x 64.
 
 ### A reply
 
@@ -141,17 +150,30 @@ The article then holds a nested `.cds-root` with the account's mode, `display: c
 
 ### New chat page
 
-Measured 2026-12-30 in a 1500 x 900 window. The two margins above the box are about a third of the window's height.
+Measured 2026-12-30 in a 1500 x 900 window. From 900px up, the two margins above the box are about a third of the window's height.
 
 - `main` is the scrolling area here, with the same gutters. It is a flex column and relative.
 - Title bar: 45px high, padding 8px 8px 9px, margin 0 -8px 0 -10px, sticky, z-index 6, with the page color as its background. Whether it has a `::before` layer as in a chat is unknown. The button in it is 28px in size.
 - `[data-greets]`: flex, 350px high, `overflow: hidden`, margin 0 0 21px, padding 0 0 3px. The `div` in it has margin 309px 64px 0, a `max-width` of 672px, and is as wide as the text.
-- Greeting line: 32px font size, padding 0 18px 0 0. The spark icon is 0.72em.
+- Greeting line: 32px font size, padding 0 0.56em 0 0. The spark icon is 0.72em, and its drawing is larger than its box. At 58px it starts 7px left of the wrapper.
 - `[data-log]` is `display: contents`. It has the page color but paints nothing.
 - Message box holder: a grid with one column of `minmax(0, 41rem)`, padding 289px 64px 0 and margin -289px 0 0. It lies over the greeting and has no background, and one would hide the greeting.
 - Notice slot: as wide as the box, and 0px high while it is empty.
 - `fieldset`: 656 x 147. The card in it is 103px high with 8px padding, the footer 44px high with padding 0 6px and muted text.
-- `[data-below-box]`: 656px wide and 0px high, and its content overflows it. The first `div` in it is a flow-root 16px below the box, the second has margin 32px 0 0 and padding 0 4px. The row with the heading is 28px high, with muted text. The list is a grid of three with 8px padding on top, and its cards are 205 x 143 and solid.
+- `[data-below-box]`: 656px wide and 0px high, and its content overflows it. The wrapper in it is a flow-root 16px below the box, the inner part has margin 32px 0 0 and padding 0 4px. The row with the heading is 28px high, with muted text. The list is a grid of three with 8px padding on top, and its cards are 205 x 143 and solid.
+- `[data-incognito-note]`: 592px wide, centered, margin 40px 0 0, padding 0 8px. Three centered lines of 20px in the muted color, with a link in the accent color.
+
+What changes with the width of the window. Where between two measured widths it changes is unknown.
+
+| Part | 500 and 620 | 760 | 900 and wider |
+|---|---|---|---|
+| Sidebar | hidden | as wide as always | as wide as always |
+| Room beside the message box | 26px | 38px | 74px, more where the column's limit is reached |
+| Margin of the wrapper in `[data-greets]` | 118px 0 0 | 118px 20px 0 | 309px 64px 0 |
+| Right padding of the greeting line | 0.96em | 0.56em | 0.56em |
+| `[data-below-box]` | margin 0 -8px. At 500: flex, `overflow: hidden auto`, 506px high | margin 0 -8px | no margin |
+| Its wrapper | `display: contents` | `display: contents` | flow-root (measured from 1000px) |
+| Its inner part | padding 0 12px | padding 0 12px | padding 0 4px |
 
 ## Code tokens
 

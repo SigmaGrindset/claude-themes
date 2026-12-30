@@ -11,7 +11,7 @@ export interface Message {
   html: string;
   /** Open for editing. Only for your own messages, and the editor holds `html` as it is. */
   editing?: boolean;
-  /** The name of an attached file. Only for your own messages. With an empty `html` there is no bubble. How claude.ai builds this was not captured. */
+  /** The name of an attached file. Only for your own messages. With an empty `html` there is no bubble. */
   attachment?: string;
 }
 
@@ -28,6 +28,8 @@ export interface PageOptions {
   activity?: boolean;
   /** A notice above the page, and one at the message box. */
   notice?: boolean;
+  /** New chat as a private one: no sidebar, and a note below the message box. */
+  privateChat?: boolean;
   /** An open menu in a nested dark `.cds-root`, as claude.ai renders them. */
   menu?: boolean;
   /** Runs as the page's own script, so after the content script. */
@@ -174,7 +176,9 @@ article[data-perf-row=assistant]{padding:8px 16px 0}
 .cds-message-bubble{display:flex;flex-direction:column;gap:8px;position:relative;max-width:85%;padding:12px 16px;border-radius:6px;background:var(--cds-bg-user-message);color:var(--cds-text-primary);font-size:var(--cds-font-size-prose);line-height:var(--cds-leading-prose);font-weight:400;overflow-wrap:break-word}
 [data-testid=user-message]{display:grid;gap:8px}
 [data-testid=user-message] p{margin:0;white-space:pre-wrap}
-.attachment{padding:8px 12px;border-radius:8px;background:var(--cds-surface-panel);font-size:13px}
+[data-cds=UserMessage]>:has(>[data-cds=MessageAttachments]){width:100%}
+[data-cds=MessageAttachments]{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.attachment{box-sizing:border-box;width:148px;height:64px;padding:8px 12px;border-radius:8px;background:var(--cds-surface-panel);font-size:13px}
 [data-testid=message-edit-box] .cds-message-bubble{width:85%;background:var(--cds-surface-1);box-shadow:0 0 0 1px var(--cds-fill-brand)}
 [data-cds=TextArea]{display:block;width:calc(100% + 32px);height:80px;margin:0 -16px;padding:0 16px;border:0;outline:0;resize:none;background:transparent;color:inherit;font:inherit;font-family:var(--cds-font-sans)}
 [data-testid=user-message-actions],[data-testid=message-actions],.edit-actions{display:flex;align-items:center;gap:8px;height:24px;color:var(--cds-text-secondary);font-size:12px}
@@ -224,12 +228,15 @@ table{width:100%;border-collapse:collapse;text-align:left}
 [data-greets]>div{position:relative;max-width:672px;margin:34vh 64px 0}
 [data-testid=greeting]{position:relative}
 [data-testid=greeting]>div{display:flex;align-items:flex-end;justify-content:center}
-.greeting-line{padding:0 18px 0 0;font-family:var(--font-voice);font-size:32px;line-height:1.18;text-align:center;text-wrap:balance}
+.greeting-line{padding:0 .56em 0 0;font-family:var(--font-voice);font-size:32px;line-height:1.18;text-align:center;text-wrap:balance}
 .greeting-line>div{display:inline-block;width:.72em;height:.72em;margin-right:.3em;border-radius:50%;background:var(--cds-fill-brand)}
 [data-new-page-scroll-column] [data-chat-input-container]{display:grid;flex:1 0 auto;align-content:start;justify-content:center;grid-template-columns:minmax(0, 41rem);position:static;margin:-32vh 0 0;padding:32vh 64px 0;background:none}
+[data-incognito-note]{justify-self:center;box-sizing:border-box;width:100%;max-width:592px;margin:40px 0 0;padding:0 8px;color:var(--cds-text-secondary);font-size:13px;line-height:20px;text-align:center;text-wrap:balance}
+[data-incognito-note] a{color:var(--cds-text-accent)}
 [data-below-box]{height:0;font-size:13px}
 [data-below-box]>div{display:flow-root;margin-top:16px}
 [data-below-box]>div>div{margin:32px 0 0;padding:0 4px}
+[data-below-box]>div>div:empty{display:none}
 .section-head{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 12px 0 0}
 .section-head h3{margin:0;font-size:13px;font-weight:500}
 .section-head button{padding:0 12px;border:0;background:none;color:var(--cds-text-secondary);font:inherit}
@@ -243,7 +250,20 @@ span[data-control=Panel]{display:contents}
 [data-testid=activity-panel]{position:absolute;top:45px;right:0;bottom:0;z-index:30;width:280px;background:var(--cds-surface-1)}
 [data-stage]:has([data-testid=activity-panel]) [data-claude-chat-column]{margin-right:280px}
 [data-testid=chat-side-pane]{width:400px;background:var(--cds-surface-1)}
-@media(max-width:640px){[data-app-frame-sidebar]{display:none}}
+@media(max-width:800px){
+[data-greets]>div{margin:118px 20px 0}
+[data-new-page-scroll-column] [data-chat-input-container]{margin:-98px 0 0;padding:98px 28px 0}
+[data-below-box]{margin:0 -8px}
+[data-below-box]>div{display:contents}
+[data-below-box]>div>div{padding:0 12px}
+}
+@media(max-width:640px){
+[data-app-frame-sidebar]{display:none}
+.greeting-line{padding-right:.96em}
+[data-greets]>div{margin:118px 0 0}
+[data-new-page-scroll-column] [data-chat-input-container]{padding:98px 16px 0}
+[data-below-box]{display:flex;flex-direction:column;overflow:hidden auto;height:470px}
+}
 `;
 
 function messageHtml({ from, html, editing, attachment }: Message, mode: 'dark' | 'light'): string {
@@ -254,7 +274,7 @@ function messageHtml({ from, html, editing, attachment }: Message, mode: 'dark' 
   if (editing) {
     return `<article data-perf-row="human">${label}<span style="display:contents"><div class="cds-root" data-mode="${mode}" style="display:contents"><div data-cds="UserMessage" data-testid="message-edit-box"><div class="cds-message-bubble bg-surface-1"><div class="cds-user-message-body"><textarea data-cds="TextArea">${html}</textarea></div></div><div class="edit-actions"><button>Cancel</button><button>Save</button></div></div></div></span></article>`;
   }
-  const file = attachment ? `<div class="attachment">${attachment}</div>` : '';
+  const file = attachment ? `<div><div data-cds="MessageAttachments"><div class="attachment">${attachment}</div></div></div>` : '';
   const bubble = html || !attachment ? `<div class="cds-message-bubble"><div class="cds-message-foldable"><div class="cds-user-message-body"><div data-testid="user-message">${html}</div></div></div></div>` : '';
   return `<article data-perf-row="human">${label}<div data-cds="UserMessage">${file}${bubble}<div data-testid="user-message-actions" role="toolbar"><span>10:24</span><button>Edit</button><button>Copy</button></div></div></article>`;
 }
@@ -271,17 +291,18 @@ function composer(form: 'reply' | 'new', { notice, below = '' }: { notice?: bool
 }
 
 const cards = ['First card', 'Second card', 'Third card'].map((name) => `<li><div data-cds="Card">${name}</div></li>`).join('');
-const belowBox = `<span style="display:contents"><div data-below-box="true"><div><div><section data-cds="Collapsible" data-home-artifacts="true"><div class="section-head"><h3><button>Recent things</button></h3><a data-cds="Button" href="/artifacts">View all</a></div><div><ul role="list">${cards}</ul></div></section></div></div></div></span>`;
+const belowBox = `<span style="display:contents"><div data-below-box="true"><div><div></div><div><div></div><section data-cds="Collapsible" data-home-artifacts="true"><div class="section-head"><h3><button>Recent things</button></h3><a data-cds="Button" href="/artifacts">View all</a></div><div><ul role="list">${cards}</ul></div></section></div><div></div></div></div></span>`;
+const privateNote = '<p data-incognito-note="true">A private chat is not kept, and a line or two of text here says so on every private chat. <a href="/private">Learn more</a></p>';
 const greeting = '<div data-greets="true"><div><div data-testid="greeting"><div><div class="greeting-line text-balance font-voice"><div></div><span>Good evening, Sample</span></div></div></div></div></div>';
 
-function column(kind: Kind, { messages = defaultMessages, mode = 'dark', title = 'Sample chat', notice }: PageOptions): string {
+function column(kind: Kind, { messages = defaultMessages, mode = 'dark', title = 'Sample chat', notice, privateChat }: PageOptions): string {
   const banners = `<div data-shows="banners">${notice ? '<div data-notice="true" role="status">Sample notice</div>' : ''}</div>`;
   if (kind === 'chat') {
     const turns = messages.map((message, i) => rowHtml(message, i, mode)).join('');
     return `${banners}<main data-page="true" data-holds-transcript="true" data-testid="chat-column"><header role="toolbar" data-testid="chat-header"><span>${title}</span><button>Share</button></header><div data-log="true" data-autoscroll-container="true" data-claude-chat-column="true"><div data-testid="transcript-list" data-turns="true"><div data-rocksteady-sizer="true">${turns}</div></div>${composer('reply', { notice })}</div></main>`;
   }
   if (kind === 'new') {
-    return `${banners}<main data-page="true" data-new-page-scroll-column="true"><header role="toolbar"><a data-cds="Button" role="button" href="/new?private" aria-label="Private chat">P</a></header>${greeting}<div data-log="true">${composer('new', { notice, below: belowBox })}</div></main>`;
+    return `${banners}<main data-page="true" data-new-page-scroll-column="true"><header role="toolbar"><a data-cds="Button" role="button" href="/new?private" aria-label="Private chat">P</a></header>${greeting}<div data-log="true">${composer('new', { notice, below: privateChat ? privateNote : belowBox })}</div></main>`;
   }
   return `<div data-shows="banners"><div class="dframe-root cds-root" data-mode="${mode}"><main class="dframe-content"><h1>Projects</h1><p>Sample page.</p><ul><li>First project</li><li>Second project</li></ul>${composer('new', {})}</main></div></div>`;
 }
@@ -327,7 +348,7 @@ export function buildColumn(kind: Kind, options: PageOptions = {}): string {
 
 export function buildPage(kind: Kind, options: PageOptions = {}): string {
   const mode = options.mode ?? 'dark';
-  const body = `<div data-app-frame="true">${sidebar(options.title)}<div data-stage="true" data-perf-region="main"><div data-column="true">${column(kind, options)}</div>${panes(options)}</div></div>`;
+  const body = `<div data-app-frame="true">${options.privateChat ? '' : sidebar(options.title)}<div data-stage="true" data-perf-region="main"><div data-column="true">${column(kind, options)}</div>${panes(options)}</div></div>`;
   const script = options.script ? `<script>${options.script}</script>` : '';
   const doc = `<!doctype html><html class="cds-root" data-mode="${mode}" data-theme="claude"><head><meta charset="utf-8"><title>Claude</title><style>${CSS}</style></head><body class="bg-surface-1 text-primary font-sans">${body}${options.menu ? menu() : ''}${script}</body></html>`;
   return applyWithout(doc, options.without ?? []);

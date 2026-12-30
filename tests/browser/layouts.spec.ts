@@ -17,6 +17,12 @@ const CARD = '[data-cds-part=composer-card]';
 const CHIN = '[data-cds=ChatComposerChin]';
 const BOX = '[data-cds=ChatComposer]';
 const GREETING = '[data-testid=greeting]';
+/** What has the patch behind it, and the line of text in there. */
+const PATCH = `${GREETING} > div`;
+const LINE = '.greeting-line';
+const BELOW = '[data-below-box]';
+/** The part below the box that holds the section, next to two empty ones. */
+const INNER = `${BELOW} > div > div:has(section)`;
 const WITH_SHEET = ['aurora', 'paper', 'dunes'] as const;
 
 const look = (theme: ThemeId, tweaks: object = {}) => ({ on: true, theme, tweaks: { [theme]: tweaks } });
@@ -149,7 +155,7 @@ test.describe('long messages in Dunes', () => {
     await expectSizes(page, [LARGE, LARGE, NORMAL]);
   });
 
-  test('a message with only an attachment is left as it is, and causes no error', async ({ claude }) => {
+  test('attachments are at the left with their own text, and a message with nothing else causes no error', async ({ claude }) => {
     const { page } = claude;
     const errors: string[] = [];
     page.on('console', (message) => {
@@ -161,7 +167,9 @@ test.describe('long messages in Dunes', () => {
     await add(page, you('', { attachment: 'more.txt' }));
     await add(page, you(text(201)));
     await expectSizes(page, [LARGE, NORMAL]);
+    const list = await boxOf(page, LIST);
     for (const file of await page.locator('.attachment').all()) {
+      expect((await file.boundingBox())!.x).toBeCloseTo(list.x + 4, 1);
       await expect(file).toHaveCSS('font-family', await claude.style('body', 'font-family'));
       await expect(file).toHaveCSS('color', colorOf('dunes', 'text'));
     }
@@ -272,7 +280,7 @@ test.describe('replies', () => {
     }
     // Dunes is the last one.
     expect(await claude.style('[data-perf-row=human]', 'padding')).toBe('46px 0px 0px');
-    expect(await claude.style('[data-perf-row=assistant]', 'padding')).toBe('14px 0px 0px');
+    expect(await claude.style('[data-perf-row=assistant]', 'padding')).toBe('0px');
   });
 
   const LINK = `https://example.com/${'long-'.repeat(56)}`;
@@ -348,9 +356,9 @@ test.describe('the message box', () => {
 test.describe('New chat', () => {
   /** The lowest contrast between the greeting and what is behind it. */
   async function greetingContrast(claude: ClaudePage) {
-    const color = rgb(await claude.style('.greeting-line', 'color'));
-    await claude.page.addStyleTag({ content: `${GREETING} *{visibility:hidden !important}` });
-    const { x, y, width, height } = await boxOf(claude.page, GREETING);
+    const color = rgb(await claude.style(LINE, 'color'));
+    await claude.page.addStyleTag({ content: `${LINE}{visibility:hidden !important}` });
+    const { x, y, width, height } = await boxOf(claude.page, LINE);
     const seen = new Set((await pixels(claude.page, { x, y, width, height })).flat());
     return Math.min(...[...seen].map((behind) => contrast(color, rgb(behind))));
   }
@@ -398,40 +406,59 @@ test.describe('New chat', () => {
       await claude.save(plain(theme));
       await claude.open('new');
       await expectTheme(claude, theme);
-      const seen = await page.locator('.greeting-line').evaluate((el) => {
+      const seen = await page.locator(LINE).evaluate((el) => {
         const { fontSize, fontWeight, fontVariationSettings, textWrapStyle } = getComputedStyle(el);
         return { fontSize, fontWeight, fontVariationSettings, textWrapStyle, icon: el.firstElementChild!.getBoundingClientRect().height };
       });
       expect(seen).toEqual({ fontSize: `${size}px`, fontWeight: weight, fontVariationSettings: `"wght" ${weight}`, textWrapStyle: 'balance', icon: expect.closeTo(0.72 * size, 0) });
-      await page.locator('.greeting-line span').evaluate((el) => (el.textContent = 'Good evening, and welcome back to another day of work'));
-      expect((await boxOf(page, GREETING)).width).toBeGreaterThan(672);
-      await page.setViewportSize({ width: 500, height: 900 });
-      const { x, width } = await boxOf(page, GREETING);
-      expect(x).toBeGreaterThanOrEqual(0);
-      expect(x + width).toBeLessThanOrEqual(500);
-      await expectNoWider(page);
+      expect((await boxOf(page, LINE)).height).toBeLessThan(1.5 * size);
     });
   }
 
   for (const [theme, scene] of [['minimal', 'contour'], ['minimal', 'dunes'], ['aurora', 'none'], ['paper', 'paper'], ['dunes', 'dunes']] as const) {
     const { greetingSolid } = shades({ ...defaultLook(theme), scene });
     test(`the greeting has ${greetingSolid > 0 ? 'a soft patch' : 'no patch'} behind it in ${theme} over ${scene}`, async ({ claude }) => {
-      const { page } = claude;
       await claude.save(look(theme, { scene, motion: 0 }));
       await claude.open('new');
       await expectTheme(claude, theme);
-      const background = await claude.style(GREETING, 'background-color');
-      const shadow = await claude.style(GREETING, 'box-shadow');
+      const background = await claude.style(PATCH, 'background-color');
+      const shadow = await claude.style(PATCH, 'box-shadow');
       if (greetingSolid === 0) return expect([background, shadow]).toEqual([CLEAR, 'none']);
       expect(Number(/([\d.]+)\)$/.exec(background)![1])).toBeCloseTo(greetingSolid, 2);
-      expect(shadow.startsWith(background)).toBe(true);
-      const [blur, spread] = /0px 0px ([\d.]+)px ([\d.]+)px$/.exec(shadow)!.slice(1).map(Number);
-      const text = await boxOf(page, GREETING);
-      const end = text.y + text.height + blur! + spread!;
-      const greets = await boxOf(page, '[data-greets]');
-      expect(end).toBeLessThanOrEqual(greets.y + greets.height);
-      expect(end).toBeLessThanOrEqual((await boxOf(page, CARD)).y);
-      expect(text.width).toBeLessThan(700);
+      expect(shadow).toBe(`${background} 0px 0px 10px 10px`);
+    });
+  }
+
+  for (const theme of ['paper', 'dunes'] as const) {
+    test(`the patch in ${theme} is even around the greeting and never wider than the message box, but for 8px, at any width`, async ({ claude }) => {
+      const { page } = claude;
+      const REACH = 20;
+      await claude.save(plain(theme, { scene: theme, motion: 0 }));
+      for (const text of ['Good evening, Sample', 'Good evening, and welcome back to another day of work']) {
+        await claude.open('new');
+        await expectTheme(claude, theme);
+        await page.locator(`${LINE} span`).evaluate((el, value) => (el.textContent = value), text);
+        for (const width of [500, 620, 760, 900, 1500]) {
+          await page.setViewportSize({ width, height: 900 });
+          const at = `"${text}" at ${width}px`;
+          const patch = await boxOf(page, PATCH);
+          const box = await boxOf(page, BOX);
+          const greets = await boxOf(page, '[data-greets]');
+          expect(patch.x - REACH, at).toBeGreaterThanOrEqual(box.x - 8.1);
+          expect(patch.x + patch.width + REACH, at).toBeLessThanOrEqual(box.x + box.width + 8.1);
+          expect(patch.x - REACH, at).toBeGreaterThanOrEqual(greets.x);
+          expect(patch.y + patch.height + REACH, at).toBeLessThanOrEqual(Math.min(box.y, greets.y + greets.height));
+          // The icon and the text together, which is what the eye sees.
+          const seen = await page.locator(LINE).evaluate((el) => {
+            const parts = [el.firstElementChild!, el.lastElementChild!].flatMap((part) => [...part.getClientRects()]);
+            return { left: Math.min(...parts.map((r) => r.left)), right: Math.max(...parts.map((r) => r.right)) };
+          });
+          const middle = patch.x + patch.width / 2;
+          expect(Math.abs((seen.left + seen.right) / 2 - middle), at).toBeLessThanOrEqual(2);
+          expect(Math.abs(box.x + box.width / 2 - middle), at).toBeLessThanOrEqual(1);
+          await expectNoWider(page);
+        }
+      }
     });
   }
 
@@ -451,16 +478,63 @@ test.describe('New chat', () => {
     });
   }
 
-  test('the scene shows between the message box and the section below, and an empty notice area shows nothing', async ({ claude }) => {
+  /** The same part of the window twice, but for what the browser rounds. */
+  const expectSame = (seen: string[][], expected: string[][], what: string) => {
+    const differs = (color: string, other: string) => color !== other && rgb(color).some((value, i) => Math.abs(value - rgb(other)[i]!) > 2);
+    expect(seen.flatMap((row, y) => row.filter((color, x) => differs(color, expected[y]![x]!))).length, `pixels that differ in ${what}`).toBe(0);
+  };
+
+  for (const theme of THEME_IDS) {
+    test(`the section below the box is on a surface of its own in ${theme}, with the scene above it, in a wide and a narrow window`, async ({ claude }) => {
+      const { page } = claude;
+      await claude.save(look(theme, { motion: 0 }));
+      for (const width of [1500, 700]) {
+        await page.setViewportSize({ width, height: 900 });
+        await claude.open('new');
+        await expectScene(claude);
+        expect((await boxOf(page, '[data-testid=notice-region-slot-shift]')).height).toBe(0);
+        const { sheet, side } = themes[theme].colors;
+        const inner = await boxOf(page, INNER);
+        const section = await boxOf(page, `${BELOW} section`);
+        const box = await boxOf(page, BOX);
+        const end = box.y + box.height;
+        // From below the shadow that Paper's message box throws.
+        const gap = { x: box.x, y: end + 24, width: box.width, height: inner.y - end - 28 };
+        const seen = await pixels(page, gap);
+        const parts = await textIn(page, INNER);
+        await page.locator(BELOW).evaluate((el) => el.remove());
+        expectSame(seen, await pixels(page, gap), `the gap at ${width}px`);
+        for (const { text, color, behind } of parts) {
+          expect(contrast(rgb(color), rgb(behind)), `${text} at ${width}px`).toBeGreaterThanOrEqual(4.5);
+          expect(behind, `${text} at ${width}px`).toBe(css(sheet ?? side));
+        }
+        expect(inner.y - end).toBeGreaterThanOrEqual(32);
+        expect([section.x - inner.x, section.y - inner.y, inner.y + inner.height - section.y - section.height], `at ${width}px`).toEqual([width > 800 ? 4 : 12, 8, 8]);
+      }
+    });
+  }
+
+  test('nothing shows below the box when the section is empty or missing', async ({ claude }) => {
     const { page } = claude;
-    await page.setViewportSize({ width: 1500, height: 900 });
-    await claude.save(look('dunes', { motion: 0 }));
-    await claude.open('new');
-    await expectScene(claude);
-    expect((await boxOf(page, '[data-testid=notice-region-slot-shift]')).height).toBe(0);
-    const chin = await boxOf(page, CHIN);
-    const gap = await pixels(page, { x: chin.x, y: chin.y + chin.height + 2, width: chin.width, height: 40 });
-    for (const y of [0, 20, 39]) expect(new Set(gap[y]).size, `colors ${y + 2}px below the box`).toBeGreaterThan(10);
+    for (const theme of ['paper', 'dunes'] as const) {
+      await claude.save(look(theme, { motion: 0 }));
+      for (const width of [1500, 700]) {
+        await page.setViewportSize({ width, height: 900 });
+        await claude.open('new');
+        await expectScene(claude);
+        const box = await boxOf(page, BOX);
+        const area = { x: box.x - 20, y: box.y + box.height, width: box.width + 40, height: 200 };
+        const after = async (change: (el: Element) => void) => {
+          await page.locator(BELOW).evaluate(change);
+          return pixels(page, area);
+        };
+        const empty = await after((el) => el.querySelector('section')!.replaceChildren());
+        const missing = await after((el) => el.querySelector('section')!.remove());
+        const nothing = await after((el) => el.remove());
+        expectSame(empty, nothing, `an empty section in ${theme} at ${width}px`);
+        expectSame(missing, nothing, `no section in ${theme} at ${width}px`);
+      }
+    }
   });
 
   test('text below the box stays on a solid surface when its nesting changes', async ({ claude }) => {
@@ -475,10 +549,35 @@ test.describe('New chat', () => {
     for (const [name, change] of Object.entries(nestings)) {
       await claude.open('new');
       await expectScene(claude);
-      await page.locator('[data-below-box]').evaluate(change);
-      for (const { text, color, behind } of await textIn(page, '[data-below-box] > *')) expect(contrast(rgb(color), rgb(behind)), `${text} ${name}`).toBeGreaterThanOrEqual(4.5);
+      await page.locator(BELOW).evaluate(change);
+      const parts = await textIn(page, `${BELOW} > *`);
+      expect(parts.length, name).toBeGreaterThanOrEqual(5);
+      for (const { text, color, behind } of parts) expect(contrast(rgb(color), rgb(behind)), `${text} ${name}`).toBeGreaterThanOrEqual(4.5);
     }
   });
+
+  for (const theme of THEME_IDS) {
+    test(`the note in a private chat is on a surface with room around it in ${theme}`, async ({ claude }) => {
+      const { page } = claude;
+      const NOTE = '[data-incognito-note]';
+      await claude.save(look(theme, { motion: 0 }));
+      for (const width of [1500, 700]) {
+        await page.setViewportSize({ width, height: 900 });
+        await claude.open('new', { privateChat: true });
+        await expectScene(claude);
+        expect(await claude.style(NOTE, 'padding')).toBe('12px 16px');
+        const note = await boxOf(page, NOTE);
+        const box = await boxOf(page, BOX);
+        expect(note.y - box.y - box.height).toBeCloseTo(40, 0);
+        expect(note.x + note.width / 2).toBeCloseTo(box.x + box.width / 2, 0);
+        const { sheet, side } = themes[theme].colors;
+        for (const { text, color, behind } of await textIn(page, NOTE)) {
+          expect(contrast(rgb(color), rgb(behind)), text).toBeGreaterThanOrEqual(4.5);
+          expect(behind, text).toBe(css(sheet ?? side));
+        }
+      }
+    });
+  }
 });
 
 test('other pages are solid, without a scene, and keep their own layout', async ({ claude }) => {

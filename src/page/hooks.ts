@@ -102,14 +102,21 @@ export const REPLY_LIST_MARKS = `${inReply('li')}::marker`;
 export const NEW_PAGE_BAR = { bar: `${h.newPage} > header`, layer: `${h.newPage} > header::before`, buttons: `${h.newPage} > header :is(a, button, [role=button])` };
 /** Around the greeting. What reaches out of it is cut off. */
 export const GREETING_AREA = '[data-greets]';
-/** The part of the greeting that has its font size. The icon in there is sized by it. */
-export const GREETING_LINE = `${h.greeting} > * > *`;
+/** In the greeting: what holds its line, and the line, which has the font size. The icon in there is sized by it. */
+export const GREETING_BLOCK = `${h.greeting} > *`;
+export const GREETING_LINE = `${GREETING_BLOCK} > *`;
 /** Send, + and the others in the message box. */
 export const BOX_BUTTONS = `${h.composerCard} :is(button, [role=button])`;
 /** Notices right above the message box. It is always there, and without a notice it is 0px high. */
 export const BOX_NOTICES = '[data-testid=notice-region-slot-shift]';
-/** What the section below the message box holds: the one part in its wrapper, or the wrapper if there are more or none. The wrapper starts with an empty gap. */
-export const BELOW_BOX_CONTENT = [`${h.belowBox} > * > :only-child`, `${h.belowBox} > :not(:has(> :only-child))`];
+/** The section below the message box, without the gap above it. Its wrapper has no box of its own in a narrow window, and empty parts next to it. */
+export const BELOW_BOX_CONTENT = `${h.belowBox} > * > :not(:empty)`;
+/** The same while there is something in it. Without a section, an empty part stays in there. */
+export const BELOW_BOX_FILLED = `${BELOW_BOX_CONTENT}:has(> :not(:empty))`;
+/** What a private chat says below the message box. */
+export const PRIVATE_NOTE = '[data-incognito-note]';
+/** The files of a sent message, above its bubble. */
+export const ATTACHMENTS = '[data-cds=MessageAttachments]';
 /** A message or a part of it, whichever of these the page still has. */
 export const MESSAGE = [h.messageRow, h.userMessage, h.assistantMessage, h.userText, h.replyText].join();
 /** claude.ai's own class names on a code block and on what it is inside of. */
