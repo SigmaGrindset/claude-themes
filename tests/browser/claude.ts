@@ -55,6 +55,8 @@ export interface ClaudePage {
   /** Writes chrome.storage.local `settings`. */
   save(settings: unknown): Promise<void>;
   clickToolbarIcon(): Promise<void>;
+  /** Asks the content script for the page report, which it saves as a download. */
+  saveReport(): Promise<void>;
   /** The browser's own zoom. Chrome remembers it for the site, but only in this test's own profile. */
   zoomTo(zoom: number): Promise<void>;
   /** Runs `fn` in the content script's own world, whose globals the page can't see. */
@@ -564,6 +566,13 @@ export const test = base.extend<{ claude: ClaudePage }>({
           const [tab] = await chrome.tabs.query({ url: 'https://claude.ai/*' });
           if (!tab) throw new Error('clickToolbarIcon: no claude.ai tab is open, call open() first');
           (chrome.action.onClicked as unknown as { dispatch(tab?: chrome.tabs.Tab): void }).dispatch(tab);
+        });
+      },
+      async saveReport() {
+        const sw = await serviceWorker(context);
+        await sw.evaluate(async () => {
+          const [tab] = await chrome.tabs.query({ url: 'https://claude.ai/*' });
+          await chrome.tabs.sendMessage(tab!.id!, 'save-report');
         });
       },
       async zoomTo(zoom) {

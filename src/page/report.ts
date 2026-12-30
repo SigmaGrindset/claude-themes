@@ -1,4 +1,5 @@
 import { fontStates } from '../fonts';
+import { PANEL_ID } from '../panel/panel';
 import { CANVAS_ID, STARS_ID } from '../scenes/player';
 import { CODE_CLASS, h, hooks, MAIN_AREA, MESSAGE, MESSAGE_EDITORS, REPORTED_VALUES } from './hooks';
 
@@ -142,7 +143,7 @@ export function pageReport(withoutTheme: WithoutTheme): string {
     '',
     `Themes: ${root.hasAttribute('data-ct') ? 'on' : 'off'}`,
     `Window: ${innerWidth} x ${innerHeight}, pixel ratio ${devicePixelRatio}`,
-    `Inside html: ${[...root.children].map((el) => tagName(el) + ([CANVAS_ID, STARS_ID].includes(el.id) ? `#${el.id}` : '')).join(', ')}`,
+    `Inside html: ${[...root.children].map((el) => tagName(el) + ([CANVAS_ID, STARS_ID, PANEL_ID].includes(el.id) ? `#${el.id}` : '')).join(', ')}`,
     '',
     'Fonts',
     ...fontStates().map(([name, state]) => `  ${name}: ${state}`),

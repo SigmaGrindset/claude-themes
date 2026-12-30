@@ -59,7 +59,7 @@ In Dunes, a message over 200 characters or with more than one paragraph uses nor
 
 ## The panel
 
-A small "Theme" button sits on the page at the bottom right. The mockup's top right spot is taken on the real page by Share, Activity and the side panel button. When the window is too narrow for the button to sit beside the message box, it is hidden and the toolbar icon is the way in. **(my call)** The button and the extension's toolbar icon both open and close the panel. Escape closes it.
+A small "Theme" button sits on the page at the bottom right. The mockup's top right spot is taken on the real page by Share, Activity and the side panel button. Where it can't sit beside the message box, it goes right above it, and where it would cover messages there, it is hidden and the toolbar icon is the way in. It is also hidden while a side pane is open. **(my call)** The button and the extension's toolbar icon both open and close the panel. Escape closes it.
 
 | Control | Behavior |
 |---|---|

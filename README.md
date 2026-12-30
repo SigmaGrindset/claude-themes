@@ -4,6 +4,10 @@ A Chrome extension that gives claude.ai a different look: colors, fonts and a dr
 
 It runs only on claude.ai, and never saves or sends anything from your conversations.
 
+## Use
+
+A **Theme** button sits at the bottom right of claude.ai. It opens a panel with the four themes and their settings, and so does the extension's icon in Chrome's toolbar. The button hides where it would cover messages, and the icon always works.
+
 ## Install
 
 You need [Node.js](https://nodejs.org) 22 or newer.
@@ -14,7 +18,7 @@ You need [Node.js](https://nodejs.org) 22 or newer.
 
 After a change, build again and press the reload button on the extension's card, then refresh claude.ai.
 
-The extension's toolbar icon saves a report of how the page is built, to help fix the themes when claude.ai changes. It holds no text from the page.
+If something goes wrong on a page, the themes turn themselves off there. The toolbar icon then saves a report of how the page is built, to help fix it. It holds no text from the page.
 
 ## Development
 

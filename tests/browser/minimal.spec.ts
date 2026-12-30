@@ -225,6 +225,8 @@ test.describe('the message box', () => {
     const { page } = claude;
     const FADE = 24;
     await open(claude, 'chat', { messages: [reply('<div style="height:3000px;margin:0 -400px;background:rgb(255, 0, 0)"></div>')] });
+    // It lies over the end of the fade, and is no part of the page.
+    await page.locator('#ct-panel .open').evaluate((button) => (button.style.opacity = '0'));
     for (const width of [1500, 500]) {
       await claude.resize(width);
       await scrollTo(page, 0.5);
