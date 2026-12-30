@@ -44,12 +44,22 @@ html.cds-root[data-mode][data-theme=claude]
 ```
 main[data-page=true][data-new-page-scroll-column=true]
  header[role=toolbar]
- div[data-greets=true] > div > div[data-testid=greeting]
+  a[data-cds=Button][role=button]                 private chat, at the right
+ div[data-greets=true] > div > div[data-testid=greeting] > div.flex.items-end.justify-center
+  div.text-balance.text-center.font-voice         has the font size
+   div.inline-block                               the spark icon
+   span                                           the text
  div[data-log=true]
   div[data-chat-input-container=true]
+   div[data-testid=notice-region-slot-shift]      always there
+    div[data-cds=ChatComposerNotices] > div[role=status]
    form[data-composer-card-holder=true] > fieldset[data-cds=ChatComposer][data-form=new]
-   div[data-below-box=true]
-    section[data-cds=Collapsible][data-home-artifacts=true]     heading, link, [data-cds=Card] tiles
+    div[data-cds-part=composer-card]
+    div[data-cds=ChatComposerChin]                project, model and mode, below the card
+   span > div[data-below-box=true] > div > div
+    section[data-cds=Collapsible][data-home-artifacts=true]
+     div > h3 > button, a[data-cds=Button]        heading and link
+     div > ul[role=list] > li > div[data-cds=Card]
 ```
 
 ## Computed layout
@@ -77,7 +87,7 @@ Measured 2026-12-30 in a 1277 x 1262 window with the sidebar open, which leaves 
 | Row | `max-width: var(--transcript-width, 48rem)`, centered with margins | flow-root |
 | Article, yours | same `max-width`, padding 24px 16px 0 | flow-root |
 | Article, Claude's | same `max-width`, padding 8px 16px 0 | flow-root |
-| Your bubble | `max-width: 85%`, padding 12px 16px, gap 8px | flex, relative, at the right edge |
+| Your bubble | `max-width: 85%`, padding 12px 16px, gap 8px, radius 6px | flex, relative, at the right edge |
 | Reply text | full width of the article | grid. The text of a paragraph starts 4px in and ends 53px before the right edge. Tables and code take the full width |
 | `[data-not-prose]` | margin of 1.5em on top | `contain: layout paint` |
 | Code card, `div[role=group]` in there | full width, 33px higher than the code for its header | relative, half see-through background |
@@ -87,9 +97,43 @@ Measured 2026-12-30 in a 1277 x 1262 window with the sidebar open, which leaves 
 | Message box card | 44px high with one line, padding 8px | relative, background of `--cds-surface-popover` |
 | Message box footer | 40px high, padding 0 8px | flex |
 
+- The round button that scrolls to the end reaches 4px into the message box holder.
+- The bubble and the message box card don't take their radius from `--cds-message-bubble-radius` and `--cds-radius-composer`, because claude.ai sets both again further in. Sidebar rows, code cards and the cards on New chat don't follow `--cds-radius` on the root either (seen in screenshots, not measured).
 - The gutters of the scrolling area are 10px on each side. What is inside can still paint into them, such as a shadow. Only a visible scrollbar cuts it off.
 - Activity panel: 280px, `position: absolute` at the right edge of the stage below the title bar, z-index 30. The scrolling area makes room for it, but the chat page and the title bar keep their width.
 - Side pane: `position: relative` with `overflow: hidden`. It takes half of the stage, and the chat page gets narrower.
+
+### Your message
+
+```
+article[data-perf-row=human]
+ h3.sr-only                                                    margin 0 0 -1px
+ div[data-cds=UserMessage]                                     flex column, align-items flex-end, gap 8px
+  div.cds-message-bubble > div.cds-message-foldable > div.cds-user-message-body
+   div[data-testid=user-message]                               grid
+    p.whitespace-pre-wrap
+  div[data-testid=user-message-actions][role=toolbar]          24px high: time, Edit, Copy. Shown on hover
+```
+
+The bubble sets its own font size (16px), line height (26.88px), weight (400) and color, from `--cds-font-size-prose`, `--cds-leading-prose` and `--cds-text-primary`. It breaks long words. What a message with an attachment looks like was not captured.
+
+### A reply
+
+```
+article[data-perf-row=assistant]
+ div[data-testid=assistant-message]                            flex column, gap 8px
+  div                                                          flex column, gap 20px
+   div[data-testid=TurnStatus]                                 one line above the reply, margin -6px 0
+   div[data-reply-words] > div > div[data-cds=Prose] > div.standard-markdown
+    p                                                          padding 0 55px 0 4px
+    h3                                                         16px/26.88px, weight 600, margin 24px 0 0, padding as p
+    ul                                                         padding 0 55px 0 32px
+    div.md-table-scroll > table                                full width, scrolls sideways itself
+    blockquote                                                 margin 12px 0 0 8px, padding 0 0 0 16px, muted text
+  div > div[data-testid=message-actions][role=toolbar]         24px high, shown on hover
+```
+
+Paragraphs, headings and tables have `contain: layout paint`, which cuts off what reaches out of them, such as a shadow.
 
 ### Editor for a sent message
 
@@ -97,11 +141,17 @@ The article then holds a nested `.cds-root` with the account's mode, `display: c
 
 ### New chat page
 
-- `main` is the scrolling area here, with the same gutters. `[data-log]` is `display: contents`, so it can't have a background.
-- `[data-greets]`: flex, `overflow: hidden`, margin 0 0 21px, padding 0 0 3px. What it holds has 424.94px margin on top (a third of the window) and a `max-width` of 672px.
-- Message box holder: a grid with 404.94px padding on top and the same margin up, and 64px padding on the sides. It covers nearly the whole page and has no background.
-- Message box card: 656px wide, 103px high. Footer: 44px high.
-- `[data-below-box]`: 656px wide and 0px high, and its content overflows it.
+Measured 2026-12-30 in a 1500 x 900 window. The two margins above the box are about a third of the window's height.
+
+- `main` is the scrolling area here, with the same gutters. It is a flex column and relative.
+- Title bar: 45px high, padding 8px 8px 9px, margin 0 -8px 0 -10px, sticky, z-index 6, with the page color as its background. Whether it has a `::before` layer as in a chat is unknown. The button in it is 28px in size.
+- `[data-greets]`: flex, 350px high, `overflow: hidden`, margin 0 0 21px, padding 0 0 3px. The `div` in it has margin 309px 64px 0, a `max-width` of 672px, and is as wide as the text.
+- Greeting line: 32px font size, padding 0 18px 0 0. The spark icon is 0.72em.
+- `[data-log]` is `display: contents`. It has the page color but paints nothing.
+- Message box holder: a grid with one column of `minmax(0, 41rem)`, padding 289px 64px 0 and margin -289px 0 0. It lies over the greeting and has no background, and one would hide the greeting.
+- Notice slot: as wide as the box, and 0px high while it is empty.
+- `fieldset`: 656 x 147. The card in it is 103px high with 8px padding, the footer 44px high with padding 0 6px and muted text.
+- `[data-below-box]`: 656px wide and 0px high, and its content overflows it. The first `div` in it is a flow-root 16px below the box, the second has margin 32px 0 0 and padding 0 4px. The row with the heading is 28px high, with muted text. The list is a grid of three with 8px padding on top, and its cards are 205 x 143 and solid.
 
 ## Code tokens
 

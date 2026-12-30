@@ -1,8 +1,9 @@
 import type { Page } from '@playwright/test';
-import { contrast, type Rgb } from '../../src/color';
-import { test, expect, longChat, pixels, type ClaudePage } from './claude';
+import { contrast } from '../../src/color';
+import { test, expect, longChat, pixels, rgb, type ClaudePage } from './claude';
 
 const SHEET = 'rgb(250, 251, 251)';
+const SOLID = [250, 251, 251];
 /** The sheet at 88% over the plain page color, and the 1px line on the sheet. */
 const SHEET_NARROW = [245, 247, 248];
 const LINE = [219, 223, 226];
@@ -12,8 +13,12 @@ const FIELD = 'rgb(255, 255, 255)';
 test.describe.configure({ timeout: 90_000 });
 
 const SIDEBAR = 260;
+/** The messages fade out over this much of the message box's area. */
+const FADE = 24;
 /** Between the title bar and the first message, so the sheet has no text on it here. */
 const FREE_ROW = 54;
+/** High enough that the chat needs no scrollbar, which would lie over the edge of the sheet. */
+const HIGH = 1100;
 const MESSAGES_AND_BOX = ['[data-testid=transcript-list]', '[data-testid=transcript-row]', '[data-perf-row=human]', '[data-perf-row=assistant]', '[data-cds-part=composer-card]'];
 const paper = (tweaks: object = {}) => ({ on: true, theme: 'paper', tweaks: { paper: tweaks } });
 
@@ -109,20 +114,20 @@ test('Paper has a shadow on both sides of the sheet, fading into the page color'
 });
 
 test('with less than 80px of scene on each side, the sheet turns 88% solid', async ({ claude }) => {
-  await open(claude, { width: 1252 }, {}, { scene: 'none' });
+  await open(claude, { width: 1252, height: HIGH }, {}, { scene: 'none' });
   expect(sheetIn(await row(claude.page, FREE_ROW, 1252))).toEqual({ left: 80, width: 832 });
-  await claude.page.setViewportSize({ width: 1251, height: 800 });
+  await claude.page.setViewportSize({ width: 1251, height: HIGH });
   expectBlend((await row(claude.page, FREE_ROW, 1251)).slice(100, 890), SHEET_NARROW);
-  await claude.page.setViewportSize({ width: 900, height: 800 });
+  await claude.page.setViewportSize({ width: 900, height: HIGH });
   expectBlend(await row(claude.page, FREE_ROW, 900), SHEET_NARROW);
 });
 
 test('with the activity pane open, the sheet turns 88% solid by the room that is left', async ({ claude }) => {
-  await open(claude, { width: 1532 }, { activity: true }, { scene: 'none' });
+  await open(claude, { width: 1532, height: HIGH }, { activity: true }, { scene: 'none' });
   expect(sheetIn((await row(claude.page, FREE_ROW, 1532)).slice(0, 992))).toEqual({ left: 80, width: 832 });
-  await claude.page.setViewportSize({ width: 1531, height: 800 });
+  await claude.page.setViewportSize({ width: 1531, height: HIGH });
   expectBlend((await row(claude.page, FREE_ROW, 1531)).slice(100, 890), SHEET_NARROW);
-  await claude.page.setViewportSize({ width: 1300, height: 800 });
+  await claude.page.setViewportSize({ width: 1300, height: HIGH });
   expectBlend((await row(claude.page, FREE_ROW, 1300)).slice(0, 760), SHEET_NARROW);
 });
 
@@ -140,7 +145,7 @@ test('in a zoomed page the sheet is never solid and 88% solid at once', async ({
 });
 
 test('in a narrow window the scene shows faintly through the sheet, and the text keeps a margin', async ({ claude }) => {
-  await open(claude, { width: 900 });
+  await open(claude, { width: 900, height: HIGH });
   const colors = await row(claude.page, FREE_ROW, 900);
   expect(new Set(colors).size).toBeGreaterThan(5);
   for (const color of colors) for (const value of color.match(/\d+/g)!) expect(Number(value)).toBeGreaterThan(220);
@@ -200,18 +205,37 @@ for (const width of [1400, 900]) {
     const { page } = claude;
     const holder = (await page.locator('[data-chat-input-container]').boundingBox())!;
     const card = (await page.locator('[data-cds-part=composer-card]').boundingBox())!;
-    const area = { x: SIDEBAR, y: holder.y, width: width - SIDEBAR, height: holder.height };
+    const area = { x: SIDEBAR, y: holder.y + FADE, width: width - SIDEBAR, height: holder.height - FADE };
     expect(area.y + area.height).toBe(800);
     const sheet = { left: Math.max(0, card.x - 56 - SIDEBAR), right: Math.min(area.width - (await sidesOf(page)).scrollbar, card.x + card.width + 56 - SIDEBAR) };
-    const looks: string[] = [];
+    let first: string[][] | null = null;
     for (const where of [0, 0.31, 0.62, 1]) {
       await scrollTo(page, where);
-      const seen = await pixels(page, area);
-      looks.push(seen.map((colors) => colors.slice(sheet.left, sheet.right).join()).join('\n'));
-      const beside = seen.flatMap((colors) => [...colors.slice(sheet.left, card.x - 2 - SIDEBAR), ...colors.slice(card.x + card.width + 2 - SIDEBAR, sheet.right)]);
-      expect(new Set(beside)).toEqual(new Set([SHEET]));
+      const seen = (await pixels(page, area)).map((colors) => colors.slice(sheet.left, sheet.right));
+      first ??= seen;
+      // The shadow of the box may come out 1 off.
+      const changed = seen.flatMap((colors, y) => colors.filter((color, x) => color !== first![y]![x] && rgb(color).some((value, i) => Math.abs(value - rgb(first![y]![x]!)[i]!) > 1)));
+      expect(changed, `${where} of the way down`).toEqual([]);
+      // As far from the box as its shadow is gone.
+      expectBlend(seen.flatMap((colors) => colors.slice(0, card.x - 20 - SIDEBAR - sheet.left)), SOLID);
     }
-    expect(new Set(looks).size).toBe(1);
+  });
+
+  test(`messages fade out right above the message box, as far as the sheet reaches, at ${width}px`, async ({ claude }) => {
+    const { page } = claude;
+    const red = '<div style="height:3000px;margin:0 -400px;background:rgb(255, 0, 0)"></div>';
+    await open(claude, { width }, { messages: [{ from: 'claude', html: red }] }, { scene: 'none' });
+    await scrollTo(page, 0.5);
+    const { y } = (await page.locator('[data-chat-input-container]').boundingBox())!;
+    const seen = await pixels(page, { x: SIDEBAR, y, width: width - SIDEBAR, height: FADE + 1 });
+    const sheet = width === 1400 ? { left: 154, right: 154 + 832 } : { left: 0, right: 640 - (await sidesOf(page)).scrollbar };
+    for (const x of [sheet.left, sheet.left + 10, sheet.right - 1]) {
+      const greens = seen.map((colors) => Number(colors[x]!.match(/\d+/g)![1]));
+      expect(greens[0], `top row at ${x}`).toBeLessThan(20);
+      expect(greens, `going down at ${x}`).toEqual([...greens].sort((a, b) => a - b));
+      expect(seen.at(-1)![x], `where the solid part starts at ${x}`).toBe(SHEET);
+    }
+    if (width === 1400) for (const x of [sheet.left - 1, sheet.right]) expect(new Set(seen.map((colors) => colors[x])), `beside the sheet at ${x}`).toEqual(new Set(['rgb(255, 0, 0)']));
   });
 }
 
@@ -222,9 +246,8 @@ for (const long of [true, false]) {
     const { gutter, scrollbar } = await sidesOf(page);
     expect(gutter).toBeGreaterThan(0);
     expect(scrollbar).toBe(long ? gutter : 0);
-    const { y } = (await page.locator('[data-chat-input-container]').boundingBox())!;
-    // Above the box and below its footer, where there is no text.
-    for (const at of [Math.ceil(y) + 2, 798]) expect(new Set((await row(page, at, 900)).slice(0, 640 - scrollbar)), `row ${at}`).toEqual(new Set([SHEET]));
+    // Below the footer, where there is no text.
+    expectBlend((await row(page, 798, 900)).slice(0, 640 - scrollbar), SOLID);
   });
 }
 
@@ -268,7 +291,6 @@ test('an open editor for a sent message has the color of a field, and its text i
   const box = (await claude.page.locator('.cds-message-bubble').boundingBox())!;
   const [below] = await pixels(claude.page, { x: box.x + 20, y: box.y + box.height - 8, width: box.width - 40, height: 1 });
   expect(new Set(below)).toEqual(new Set([FIELD]));
-  const rgb = (color: string) => color.match(/\d+/g)!.map(Number) as unknown as Rgb;
   expect(contrast(rgb(await claude.style('[data-cds=TextArea]', 'color')), rgb(FIELD))).toBeGreaterThanOrEqual(7);
 });
 
@@ -278,8 +300,8 @@ test('a scrolling area or a message box inside a message is left as the page has
   await claude.open('chat', { messages: [{ from: 'you', html: editor }, { from: 'claude', html: '<div data-autoscroll-container="true" id="log">Log</div>' }] });
   expect(await claude.style('[data-claude-chat-column]', 'background-image')).toContain('gradient');
   expect(await claude.style('#log', 'background-image')).toBe('none');
-  expect(await claude.style('main > [data-log] > [data-chat-input-container]', 'box-shadow')).toContain('56px');
-  expect(await claude.style('#editor', 'box-shadow')).toBe('none');
+  expect(await claude.style('main > [data-log] > [data-chat-input-container]', 'border-image-source')).toContain('gradient');
+  expect(await claude.style('#editor', 'border-image-source')).toBe('none');
   expect(await claude.style('#editor', 'background-image')).toContain('gradient');
   expect(await claude.style('#editor', 'padding-left')).toBe('12px');
 });
