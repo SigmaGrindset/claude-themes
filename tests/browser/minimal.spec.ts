@@ -31,8 +31,8 @@ const TEXT_START = 4;
 const LINE_HEIGHT = 24.75;
 
 const css = (hex: Hex) => `rgb(${parseHex(hex).join(', ')})`;
-/** The theme's line over a solid color. */
-const lineOn = (hex: Hex) => mix(parseHex(hex), [214, 220, 216], 0.13);
+/** The theme's line over a solid color, in whole numbers like the colors on the screen. */
+const lineOn = (hex: Hex) => mix(parseHex(hex), [214, 220, 216], 0.13).map(Math.round);
 const you = (html: string, more: Partial<Message> = {}): Message => ({ from: 'you', html, ...more });
 const reply = (html: string, more: Partial<Message> = {}): Message => ({ from: 'claude', html, ...more });
 const SHORT_CHAT = [you('<p>A question</p>'), reply('<p>An answer.</p>')];
