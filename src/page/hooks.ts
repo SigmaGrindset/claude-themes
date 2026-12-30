@@ -2,7 +2,7 @@ export type HookName =
   | 'sidebar' | 'chatPage' | 'scroller' | 'messageList' | 'messageRow'
   | 'userMessage' | 'userBubble' | 'userText' | 'assistantMessage' | 'replyText' | 'codeBlock'
   | 'composer' | 'composerCard' | 'composerHolder' | 'composerChin'
-  | 'titleBar' | 'newPage' | 'greeting' | 'belowBox' | 'sidePanes'
+  | 'titleBar' | 'newPage' | 'greeting' | 'belowBox' | 'sidePanes' | 'notices'
   | 'wrappers' | 'frame' | 'frameParts' | 'codePage';
 
 export interface Hook {
@@ -52,7 +52,8 @@ export const hooks: Record<HookName, Hook> = {
   greeting: { selector: '[data-testid=greeting]', label: 'greeting', on: 'new' },
   belowBox: { selector: '[data-below-box]', label: 'section below the message box', on: 'new' },
   sidePanes: { selector: any('[data-testid=chat-side-pane]', '[data-testid=activity-panel]'), label: 'side panes', on: 'any' },
-  wrappers: { selector: any('body', '[data-app-frame]', '[data-stage]', '[data-column]', 'main[data-page]'), label: 'page background', on: 'any' },
+  notices: { selector: '[data-shows=banners] > :not(.dframe-root)', label: 'notices', on: 'any' },
+  wrappers: { selector: any('body', '[data-app-frame]', '[data-stage]', '[data-column]', '[data-shows=banners]', 'main[data-page]'), label: 'page background', on: 'any' },
   frame: { selector: '.dframe-root', label: 'sidebar frame', on: 'any' },
   frameParts: { selector: any('.dframe-sidebar', '.dframe-card'), label: 'sidebar frame', on: 'any' },
   codePage: { selector: '.epitaxy-root', label: 'Code page', on: 'any' },
@@ -62,3 +63,10 @@ export const h = Object.fromEntries(Object.entries(hooks).map(([name, hook]) => 
 
 /** The root element while the page is one that shows the scene. */
 export const ROOT_WITH_SCENE = `${ROOT}:has(${h.chatPage},${h.newPage})`;
+
+/** The area right of the sidebar, best match first. */
+export const MAIN_AREA = [h.chatPage, h.newPage, '[data-stage]'];
+/** The editor that opens in place of a sent message. */
+export const MESSAGE_EDITORS = `${h.messageList} :is(textarea, [contenteditable]:not([contenteditable=false]))`;
+/** The only attributes whose values the page report may show. Others can hold a chat title. */
+export const REPORTED_VALUES = ['role', 'data-testid', 'data-cds', 'data-cds-part', 'data-form', MODE_ATTRIBUTE, 'data-theme', 'data-perf-row', 'data-perf-region', 'data-control', 'data-cds-contrast'];

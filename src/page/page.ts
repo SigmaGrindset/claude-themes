@@ -1,4 +1,5 @@
 import { parseHex } from '../color';
+import { familiesFor, loadFonts } from '../fonts';
 import type { Guard } from '../guard';
 import { createPlayer } from '../scenes/player';
 import type { SceneView } from '../scenes/types';
@@ -31,6 +32,7 @@ export function createPage(guard: Guard) {
     show(look: Look | null) {
       if (disposed) return;
       if (!look) return detach();
+      void loadFonts(familiesFor(look));
       const next = styleSheet(look);
       if (next !== text) {
         sheet.replaceSync(next);
