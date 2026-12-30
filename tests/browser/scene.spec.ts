@@ -472,6 +472,8 @@ test('draws a still scene once when it appears', async ({ claude }) => {
   await claude.open('chat');
   await expectPaper(claude.page);
   await claude.goTo('other');
+  // Hidden and shown again within one frame, the canvas would still have its picture and not be drawn again.
+  await expectFlat(claude.page);
   await count(claude);
   await claude.goTo('new');
   await expectPaper(claude.page);
