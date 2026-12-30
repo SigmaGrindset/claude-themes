@@ -25,13 +25,15 @@ export interface ClaudePage {
   open(kind: Kind, options?: PageOptions): Promise<void>;
   /** In-page navigation, no reload. A reload afterwards serves the page that was opened, not the one navigated to. */
   goTo(kind: Kind): Promise<void>;
-  /** A second tab in the same browser, on the same kind of page. */
+  /** A second tab in the same browser, serving the page that was opened last. Like a second `open`, it doesn't wait for the saved settings. */
   openTab(kind: Kind): Promise<Page>;
   /** A page built the same way in a browser without the extension, to compare with. */
   withoutExtension(kind: Kind, options?: PageOptions): Promise<Page>;
   /** Writes chrome.storage.local `settings`. */
   save(settings: unknown): Promise<void>;
   clickToolbarIcon(): Promise<void>;
+  /** Runs `fn` in the content script's own world, whose globals the page can't see. */
+  inExtension<T>(fn: () => T): Promise<T>;
   /** Computed style. */
   style(selector: string, property: string): Promise<string>;
 }
@@ -151,7 +153,7 @@ function menu(): string {
 }
 
 function sidePane(): string {
-  return `<span data-control="Panel"><aside data-testid="activity-panel">Activity</aside><div class="bg-surface-1" data-testid="chat-side-pane" data-cds="Panel">Side pane</div></span>`;
+  return `<span data-control="Panel"><aside data-testid="activity-panel">Activity</aside><div class="bg-surface-1" data-testid="chat-side-pane" data-cds="Panel">Side pane <iframe title="Artifact" srcdoc="<input>"></iframe></div></span>`;
 }
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -192,7 +194,10 @@ export async function serviceWorker(context: BrowserContext): Promise<Worker> {
   return context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
 }
 
-/** The content script has read chrome.storage.local and written the page's copy of the settings. */
+/**
+ * The page has its copy of the settings. On a first visit the content script writes it after reading chrome.storage.local.
+ * On later visits and in more tabs it is there from the start, so this says nothing about chrome.storage.local having been read.
+ */
 export const copyIsWritten = () => {
   try {
     JSON.parse(localStorage.getItem('claude-themes') ?? '');
@@ -267,6 +272,19 @@ export const test = base.extend<{ claude: ClaudePage }>({
           if (!tab) throw new Error('clickToolbarIcon: no claude.ai tab is open, call open() first');
           (chrome.action.onClicked as unknown as { dispatch(tab?: chrome.tabs.Tab): void }).dispatch(tab);
         });
+      },
+      async inExtension<T>(fn: () => T) {
+        const cdp = await context.newCDPSession(page);
+        const world = new Promise<number>((resolve) => {
+          cdp.on('Runtime.executionContextCreated', ({ context: c }) => {
+            if (c.origin.startsWith('chrome-extension://')) resolve(c.id);
+          });
+        });
+        await cdp.send('Runtime.enable');
+        const { result, exceptionDetails } = await cdp.send('Runtime.evaluate', { expression: `(${fn})()`, contextId: await world, returnByValue: true, awaitPromise: true });
+        await cdp.detach();
+        if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+        return result.value as T;
       },
       async style(selector, property) {
         return page.locator(selector).first().evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), property);

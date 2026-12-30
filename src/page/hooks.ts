@@ -19,6 +19,8 @@ const SIDEBAR = '[data-testid=sidebar]';
 
 /** Where the page keeps its mode: dark, light or system. */
 export const MODE_ATTRIBUTE = 'data-mode';
+/** The root element alone, which holds the page color behind the scene. */
+export const ROOT = 'html';
 /** The root element and every nested root, as a selector list for a rule's start. */
 export const ROOTS = ':root,.cds-root';
 const CONTRAST_MORE = '[data-cds-contrast=more]';
@@ -57,3 +59,6 @@ export const hooks: Record<HookName, Hook> = {
 };
 
 export const h = Object.fromEntries(Object.entries(hooks).map(([name, hook]) => [name, hook.selector])) as Record<HookName, string>;
+
+/** The root element while the page is one that shows the scene. */
+export const ROOT_WITH_SCENE = `${ROOT}:has(${h.chatPage},${h.newPage})`;
