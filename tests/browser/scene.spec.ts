@@ -375,15 +375,21 @@ test('shows the plain color while a shader compiles, then the newest settings', 
   const { page } = claude;
   await claude.save(paper());
   await claude.open('other');
+  // Software rendering lacks this WebGL extension, so the test brings its own.
   await claude.inExtension(() => {
     const COMPLETION_STATUS_KHR = 0x91b1;
-    const { getProgramParameter } = WebGL2RenderingContext.prototype;
+    const webgl: { getExtension(name: string): unknown; getProgramParameter(program: WebGLProgram, name: number): unknown } = WebGL2RenderingContext.prototype;
+    const { getExtension, getProgramParameter } = webgl;
     const world = globalThis as unknown as { compiled: boolean; asked: number };
     world.compiled = false;
     world.asked = 0;
-    WebGL2RenderingContext.prototype.getProgramParameter = function (program, name) {
-      if (name === COMPLETION_STATUS_KHR) world.asked++;
-      return name === COMPLETION_STATUS_KHR && !world.compiled ? false : getProgramParameter.call(this, program, name);
+    webgl.getExtension = function (name) {
+      return name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR } : getExtension.call(this, name);
+    };
+    webgl.getProgramParameter = function (program, name) {
+      if (name !== COMPLETION_STATUS_KHR) return getProgramParameter.call(this, program, name);
+      world.asked++;
+      return world.compiled;
     };
   });
   const asked = () => claude.inExtension(() => (globalThis as unknown as { asked: number }).asked);
@@ -400,6 +406,22 @@ test('shows the plain color while a shader compiles, then the newest settings', 
   const colors = await colorsOf(page);
   expect(colors.count).toBeGreaterThan(1);
   expect(colors.brightest - colors.darkest).toBeLessThan(45);
+});
+
+test('draws the scene where shaders can not compile in the background', async ({ claude }) => {
+  const errors = errorsOf(claude.page);
+  await claude.save(paper());
+  await claude.open('other');
+  await claude.inExtension(() => {
+    const webgl: { getExtension(name: string): unknown } = WebGL2RenderingContext.prototype;
+    const { getExtension } = webgl;
+    webgl.getExtension = function (name) {
+      return name === 'KHR_parallel_shader_compile' ? null : getExtension.call(this, name);
+    };
+  });
+  await claude.goTo('chat');
+  await expectPaper(claude.page);
+  expect(errors).toEqual([]);
 });
 
 test('page styles do not reach the canvas, and it takes no clicks', async ({ claude }) => {
