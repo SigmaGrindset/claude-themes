@@ -43,11 +43,7 @@ export const hooks: Record<HookName, Hook> = {
   messageArticle: { selector: 'article[data-perf-row]', label: 'chat width', on: 'chat' },
   userMessage: { selector: '[data-cds=UserMessage]', label: 'your messages', on: 'chat' },
   userBubble: { selector: '.cds-message-bubble', label: 'your message bubbles', on: 'chat' },
-  userText: {
-    selector: any('[data-testid=user-message]', '[data-cds=UserMessage]:not(:has([data-testid=user-message]))'),
-    label: 'your message text',
-    on: 'chat',
-  },
+  userText: { selector: '[data-testid=user-message]', label: 'your message text', on: 'chat' },
   assistantMessage: { selector: any('[data-testid=assistant-message]', '[data-cds=AssistantMessage]'), label: "Claude's messages", on: 'chat' },
   replyText: { selector: any('[data-cds=Prose]', '.standard-markdown:not([data-cds=Prose] *)'), label: 'reply text', on: 'chat' },
   codeCard: { selector: `[data-not-prose] > [role=group]:has(${CODE_BLOCK})`, label: 'code blocks', on: 'chat' },
@@ -119,19 +115,27 @@ export const ATTACHMENTS = '[data-cds=MessageAttachments]';
 /** The bubble of a sent message, while the message isn't open for editing. */
 export const SENT_BUBBLE = `${h.userBubble}:not(${EDITED} *)`;
 const SENT = `${h.userMessage}:not(${EDITED})`;
+const YOURS = 'article[data-perf-row=human]';
+const REPLY = 'article[data-perf-row=assistant]';
+/** Such a message has no bubble to begin with. */
+const FILES_ONLY = `:has(${ATTACHMENTS}):not(:has(${h.userBubble}, ${h.userText}))`;
 /**
- * A sent message that is shown without its bubble, for which both have to be found: all of the message, the bubble, and the text in there. One with nothing but files has no bubble.
+ * A sent message that is shown without its bubble, and the bubble. Only where the part is found that tells the message from a reply instead: the article for a label, or the text for a heading.
  * A `:has` in front of another selector would double the time for each streamed word on a long chat. At the end of one it costs nothing.
  */
 export const UNWRAPPED = {
-  message: `${SENT}:is(:has(${h.userBubble}), :has(${ATTACHMENTS}):not(:has([data-testid=user-message])))`,
-  bubble: `${SENT} ${h.userBubble}`,
-  text: `${SENT} ${h.userBubble} ${h.userText}`,
+  labeled: {
+    message: `${YOURS} ${SENT}:is(:has(${h.userBubble}), ${FILES_ONLY})`,
+    bubble: `${YOURS} ${SENT} ${h.userBubble}`,
+  },
+  heading: {
+    message: `${SENT}:is(:has(${h.userBubble} ${h.userText}), ${FILES_ONLY})`,
+    bubble: `${SENT} ${h.userBubble}:has(${h.userText})`,
+    text: `${SENT} ${h.userBubble} ${h.userText}`,
+  },
 };
 /** The columns that hold the parts of a message. Without a limit, a long word makes them wider than the chat. */
 export const TEXT_GRIDS = [h.userText, '.standard-markdown'];
-const YOURS = 'article[data-perf-row=human]';
-const REPLY = 'article[data-perf-row=assistant]';
 /** Your message and a reply in the list, each with the space around it. Most replies start with a line that says what Claude did. It can also come after some text. */
 export const ARTICLES = { yours: YOURS, reply: REPLY, replyWithStatus: `${REPLY}:has([data-testid=TurnStatus]:first-child)` };
 const inReply = (tags: string) => `${h.replyText} :is(${tags}):not([data-not-prose] *)`;
@@ -159,8 +163,8 @@ export const BELOW_BOX_FILLED = `${BELOW_BOX_CONTENT}:has(> :not(:empty))`;
 export const BELOW_BOX_CARDS = `${h.belowBox} [data-cds=Card]`;
 /** What a private chat says below the message box. */
 export const PRIVATE_NOTE = '[data-incognito-note]';
-/** Your message with text for sure. One with files may have nothing else, and then it has no bubble. */
-export const YOURS_WITH_TEXT = `${YOURS}:not(:has(${ATTACHMENTS}))`;
+/** Your message with text for sure. One with files may have nothing else, and one that is open for editing has an editor instead. */
+export const YOURS_WITH_TEXT = `${YOURS}:not(:has(${ATTACHMENTS}, ${EDITOR}))`;
 /** A message or a part of it, whichever of these the page still has. */
 export const MESSAGE = [h.messageRow, h.userMessage, h.assistantMessage, h.userText, h.replyText].join();
 /** claude.ai's own class names on a code block and on what it is inside of. */

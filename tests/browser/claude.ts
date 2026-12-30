@@ -79,7 +79,7 @@ export const RENAMED = {
   messageRow: ['data-testid=transcript-row'],
   userMessage: ['data-cds=UserMessage'],
   userBubble: ['.cds-message-bubble'],
-  userText: ['data-testid=user-message', 'data-cds=UserMessage'],
+  userText: ['data-testid=user-message'],
   assistantMessage: ['data-testid=assistant-message', 'data-cds=AssistantMessage'],
   newPage: ['data-new-page-scroll-column'],
   greeting: ['data-testid=greeting'],
@@ -240,7 +240,7 @@ article button{padding:0;border:0;background:none;color:inherit;font:inherit}
 .standard-markdown :is(h1,h2,h3){margin-top:24px;font-size:var(--cds-font-size-prose);line-height:var(--cds-leading-prose);font-weight:600;font-variation-settings:var(--cds-font-wght-semibold)}
 .standard-markdown :is(ul,ol){padding:0 55px 0 32px}
 .standard-markdown li+li{margin-top:4px}
-.standard-markdown :is(p,li) code{padding:.1em .35em;border-radius:5px;background:rgb(128 128 128/.12);color:var(--cds-prose-code-color);font-size:.87em}
+.standard-markdown :is(p,li) code{padding:.1em .35em;border-radius:5px;background:color-mix(in srgb, var(--cds-text-primary) 7.5%, transparent);color:var(--cds-prose-code-color);font-size:.87em}
 .standard-markdown blockquote{margin:12px 0 0 8px;padding:0 0 0 16px;border-left:2px solid var(--cds-border);color:var(--cds-text-secondary)}
 .standard-markdown blockquote p{margin:0}
 .md-table-scroll{overflow:auto;contain:layout paint}

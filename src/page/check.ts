@@ -1,5 +1,5 @@
 import { runAll, type Guard } from '../guard';
-import { ANY_MESSAGE, ARTICLES, h, hooks, LOST, PAGE_EDITOR, SIDEBAR_PLACE, YOURS_WITH_TEXT, type HookName } from './hooks';
+import { ANY_MESSAGE, ARTICLES, h, hooks, LOST, PAGE_EDITOR, SIDEBAR_PLACE, YOURS_WITH_TEXT, type Hook, type HookName } from './hooks';
 
 /** Narrower, claude.ai may leave the sidebar out. */
 const SIDEBAR_FROM = 1024;
@@ -47,6 +47,8 @@ const EXPECTED: Record<HookName, Expected | null> = {
   codePage: null,
 };
 const HOOK_NAMES = Object.keys(EXPECTED) as HookName[];
+/** What a part is on. While that is missing, no part of it is expected. */
+const PAGES: Record<Hook['on'], HookName[]> = { chat: ['chatPage'], new: ['newPage'], any: ['chatPage', 'newPage'] };
 
 /** The hooks that match nothing where they should. It only asks whether elements are there, never what is in them. */
 export function missingHooks(doc: ParentNode, path: string, width: number): HookName[] {
@@ -96,7 +98,9 @@ export function createCheck(guard: Guard, { keepSheet, report }: { keepSheet(): 
     const missing = missingHooks(document, location.pathname, innerWidth);
     // Rounded, because a timer can end a part of a millisecond early.
     const age = Math.round(performance.now() - since);
-    setLost(age < REPORT_MS ? lost.filter((name) => missing.includes(name)) : missing);
+    // The next chat may still be loading, and its parts are lost too.
+    const stays = (name: HookName) => [name, ...PAGES[hooks[name].on]].some((part) => missing.includes(part));
+    setLost(age < REPORT_MS ? lost.filter(stays) : missing);
     if (age < FIRST_MS) timer = window.setTimeout(guard(run), FIRST_MS - age);
     else if (missing.length) timer = window.setTimeout(guard(run), age < REPORT_MS ? REPORT_MS - age : AGAIN_MS);
   };

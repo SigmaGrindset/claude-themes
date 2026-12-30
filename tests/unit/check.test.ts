@@ -39,10 +39,8 @@ describe('a page that has everything', () => {
 
 describe('a part that claude.ai has renamed', () => {
   const ON_NEW: HookName[] = ['newPage', 'greeting'];
-  /** What can't be looked for anymore when a part is lost, or is lost with it. */
-  const TOGETHER: Partial<Record<HookName, HookName[]>> = { userText: ['userMessage', 'userText'] };
   it.each(Object.keys(RENAMED) as (keyof typeof RENAMED)[])('misses %s, and nothing else', (name) => {
-    expect(missing(ON_NEW.includes(name) ? 'new' : 'chat', { without: RENAMED[name] })).toEqual(TOGETHER[name] ?? [name]);
+    expect(missing(ON_NEW.includes(name) ? 'new' : 'chat', { without: RENAMED[name] })).toEqual([name]);
   });
 
   it.each(['composer', 'composerCard', 'composerHolder', 'composerChin'] as const)('misses %s on New chat too', (name) => {
@@ -57,7 +55,6 @@ describe('a part that claude.ai has renamed', () => {
     for (const name of ['sidebar', 'chatPage', 'scroller', 'assistantMessage'] as const) {
       for (const one of RENAMED[name]) expect(missing('chat', { without: [one] }), one).toEqual([]);
     }
-    expect(missing('chat', { without: ['data-testid=user-message'] })).toEqual([]);
   });
 
   it('does not count when only some of them are gone', () => {
@@ -104,10 +101,10 @@ describe('where a part is expected', () => {
     expect(missing('chat', { without: RENAMED.userMessage, messages: [REPLY] })).toEqual([]);
   });
 
-  it('a bubble only for a message with text', () => {
-    const without = [...RENAMED.userBubble, 'data-testid=user-message'];
-    expect(missing('chat', { without, messages: [FILE_ONLY] })).toEqual([]);
-    expect(missing('chat', { without, messages: [FILE_ONLY, YOURS] })).toEqual(['userBubble']);
+  it('a bubble and its text only for a message with text that is not open for editing', () => {
+    const without = [...RENAMED.userBubble, ...RENAMED.userText];
+    expect(missing('chat', { without, messages: [FILE_ONLY, EDITING] })).toEqual([]);
+    expect(missing('chat', { without, messages: [FILE_ONLY, EDITING, YOURS] })).toEqual(['userBubble', 'userText']);
   });
 
   it('the message box only where there is something to type in, other than in a message', () => {

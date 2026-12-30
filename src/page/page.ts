@@ -24,6 +24,11 @@ export function createPage(guard: Guard) {
   const detach = () =>
     runAll(
       () => (document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet)),
+      // Also when it could not be taken out of the list.
+      () => {
+        sheet.replaceSync('');
+        text = '';
+      },
       () => document.documentElement.removeAttribute('data-ct'),
       () => mode.set(null),
       () => messages.watch(false),

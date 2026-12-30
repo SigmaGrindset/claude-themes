@@ -228,10 +228,10 @@ function newChat(look: Look): string[] {
 }
 
 /** Your message as plain text at the left, where the text of a reply starts too, with its files and buttons. The files follow the message with a variable. */
-const NO_BUBBLE = [
-  `${inChat(UNWRAPPED.message)}{${important({ 'align-items': 'flex-start', 'padding-left': `${TEXT_START}px` })};--ct-files:flex-start}`,
+const noBubble = ({ message, bubble }: { message: string; bubble: string }) => [
+  `${inChat(message)}{${important({ 'align-items': 'flex-start', 'padding-left': `${TEXT_START}px` })};--ct-files:flex-start}`,
   `${inChat(ATTACHMENTS)}{justify-content:var(--ct-files, flex-end) !important}`,
-  `${inChat(UNWRAPPED.bubble)}{${important({ width: '100%', 'max-width': 'none', padding: '0', background: 'none', 'box-shadow': 'none', 'border-radius': '0' })}}`,
+  `${inChat(bubble)}{${important({ width: '100%', 'max-width': 'none', padding: '0', background: 'none', 'box-shadow': 'none', 'border-radius': '0' })}}`,
 ];
 
 /** What a message looks like in each layout. */
@@ -247,7 +247,7 @@ const messageStyles: Record<Layout, (look: Look) => string[]> = {
       label(article, { content: `"${name}" / ""`, top: `${top}px`, color }),
     ];
     return [
-      ...NO_BUBBLE,
+      ...noBubble(UNWRAPPED.labeled),
       `${inChat(h.messageArticle)}{${important({ position: 'relative', 'padding-left': fromWidth(LABELS.from, `${LABELS.width}px`) })}}`,
       label(h.messageArticle, { position: 'absolute', left: `${TEXT_START}px`, font: `400 13px/${px(line)} ${stacksFor(look).code}` }),
       ...signed(ARTICLES.yours, 'you', 24, shades(look).accentText),
@@ -273,9 +273,9 @@ const messageStyles: Record<Layout, (look: Look) => string[]> = {
       `${inChat(ARTICLES.yours)}{padding-top:46px !important}`,
       // The buttons below your message keep enough room, also while they are hidden.
       `${inChat(ARTICLES.reply)}{padding-top:0 !important}`,
-      ...NO_BUBBLE,
-      `${inChat(UNWRAPPED.text)}{${important({ color: shades(look).accentText })}}`,
-      `${inChat(`${UNWRAPPED.text}:not([${LONG}])`)}{${important({ 'font-family': stacksFor(look).display, 'font-size': px(size), 'line-height': '1.32', 'letter-spacing': '-.01em', 'text-wrap': 'pretty' })};${weight(400)}}`,
+      ...noBubble(UNWRAPPED.heading),
+      `${inChat(UNWRAPPED.heading.text)}{${important({ color: shades(look).accentText })}}`,
+      `${inChat(`${UNWRAPPED.heading.text}:not([${LONG}])`)}{${important({ 'font-family': stacksFor(look).display, 'font-size': px(size), 'line-height': '1.32', 'letter-spacing': '-.01em', 'text-wrap': 'pretty' })};${weight(400)}}`,
     ];
   },
 };

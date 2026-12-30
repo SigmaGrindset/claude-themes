@@ -19,8 +19,8 @@ export interface Shades {
   greetingSolid: number;
 }
 type CodeToken = keyof typeof CODE_TOKENS;
-/** claude.ai puts a little of a neutral color behind code in the text. How much is not known, and this is more than its other tints have. */
-const CODE_TINT = '#808080';
+/** How much of the text color claude.ai puts behind code in the text. */
+const CODE_TINT = 0.075;
 type Vars = Record<string, string>;
 
 export function shades(look: Look): Shades {
@@ -38,7 +38,7 @@ export function shades(look: Look): Shades {
     accentText,
     onAccent: textOn(look.accent, colors.onAccent),
     code: { keyword: onCode(colors.keyword), string: onCode(colors.string), number: onCode(colors.number), comment: onCode(colors.comment) },
-    inlineCode: readable(colors.keyword, [colors.bg, colors.sheet ?? colors.bg].map((surface) => blend(surface, CODE_TINT, 0.12))),
+    inlineCode: readable(colors.keyword, [colors.bg, colors.sheet ?? colors.bg].map((surface) => blend(surface, colors.text, CODE_TINT))),
     surfaces,
     narrowSheetSolid: solidity(chat, colors.sheet ?? colors.bg, scene, 0.88),
     paneSolid: solidity(chat, colors.bg, scene, 0.55),

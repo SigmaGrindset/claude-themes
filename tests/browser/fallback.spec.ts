@@ -29,6 +29,18 @@ const expectLost = (page: Page, ...names: HookName[]) => expect(html(page)).toHa
 const expectNothingLost = (page: Page) => expect(html(page)).not.toHaveAttribute(LOST, /.*/, SLOW);
 const boxOf = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
 
+/** What tells who wrote each message: the label next to it, and the font, the color and the backgrounds of its text. */
+const looksOf = (page: Page) =>
+  page.locator('article').evaluateAll((articles) =>
+    articles.map((article) => {
+      const text = article.querySelector('p')!;
+      const { font, color } = getComputedStyle(text);
+      const behind = [];
+      for (let el: Element = text; el !== article; el = el.parentElement!) behind.push(getComputedStyle(el).backgroundColor);
+      return { label: getComputedStyle(article, '::before').content, font, color, behind: behind.filter((background) => background !== 'rgba(0, 0, 0, 0)') };
+    }),
+  );
+
 const openPanel = async (claude: ClaudePage) => {
   await claude.clickToolbarIcon();
   await expect(panel(claude.page)).toBeVisible();
@@ -81,13 +93,12 @@ test.describe('a part that claude.ai has renamed', () => {
   for (const [kind, name] of cases) {
     test(`${name} on ${kind === 'chat' ? 'a chat' : 'New chat'}: the panel says so, and the rest of every theme stays, and stays readable`, async ({ claude }) => {
       const { page } = claude;
-      const lost: HookName[] = name === 'userText' ? ['userMessage', 'userText'] : [name];
       await page.setViewportSize({ width: 1500, height: 900 });
       await claude.save(look('minimal'));
       await claude.open(kind, { messages: CHAT, without: RENAMED[name] });
-      await expectLost(page, ...lost);
+      await expectLost(page, name);
       await openPanel(claude);
-      await expect(line(page)).toHaveText(`Not themed on this page: ${lost.map((hook) => hooks[hook].label).join(', ')}.`);
+      await expect(line(page)).toHaveText(`Not themed on this page: ${hooks[name].label}.`);
       await claude.clickToolbarIcon();
       await expect(panel(page)).toBeHidden();
 
@@ -97,7 +108,11 @@ test.describe('a part that claude.ai has renamed', () => {
         await expect(html(page)).toHaveAttribute('data-ct', theme);
         expect(await claude.style('html', 'background-color')).toBe(css(colors.bg));
         await (SOLID[kind].includes(name) ? expect(scene(page)).toBeHidden() : expect(scene(page)).toBeVisible(SLOW));
-        await expectLost(page, ...lost);
+        await expectLost(page, name);
+        if (kind === 'chat') {
+          const [yours, reply] = await looksOf(page);
+          expect(yours, `your message in ${theme}`).not.toEqual(reply);
+        }
         const parts = await textIn(page, 'body');
         expect(parts.length).toBeGreaterThan(10);
         for (const { text, color, behindAll } of parts) {
@@ -161,8 +176,10 @@ test.describe('what falls back by itself, before anything is reported', () => {
     for (const part of [ROW, 'article']) for (const row of await page.locator(part).all()) expect(await row.boundingBox(), part).toMatchObject({ x: box.x, width: box.width });
   });
 
+  /** The parts it takes to tell your message from a reply without its bubble. */
+  const NO_BUBBLE = { minimal: ['userMessage', 'userBubble', 'messageArticle'], dunes: ['userMessage', 'userBubble', 'userText'] } as const;
   for (const theme of ['minimal', 'dunes'] as const) {
-    for (const name of ['userMessage', 'userBubble'] as const) {
+    for (const name of NO_BUBBLE[theme]) {
       test(`without ${name}, your message in ${theme} is in a normal bubble at the right`, async ({ claude }) => {
         const { page } = claude;
         await claude.save(plain(theme));
@@ -171,12 +188,13 @@ test.describe('what falls back by itself, before anything is reported', () => {
         const bubble = name === 'userBubble' ? '.renamed-0' : '.cds-message-bubble';
         expect(await claude.style(bubble, 'background-color')).toBe(css(themes[theme].colors.field));
         expect(await claude.style(bubble, 'padding')).toBe('12px 16px');
-        expect(await claude.style('[data-testid=user-message]', 'font-size')).toBe(`${themes[theme].textSize}px`);
-        expect(await claude.style('[data-testid=user-message]', 'color')).toBe(css(themes[theme].colors.text));
+        expect(await claude.style('.cds-user-message-body p', 'font-size')).toBe(`${themes[theme].textSize}px`);
+        expect(await claude.style('.cds-user-message-body p', 'color')).toBe(css(themes[theme].colors.text));
         const article = await boxOf(page, 'article');
+        const right = article.x + article.width - parseFloat(await claude.style('article', 'padding-right'));
         for (const part of [bubble, '.attachment', '[data-testid=user-message-actions]']) {
           const { x, width } = await boxOf(page, part);
-          expect(x + width, part).toBeCloseTo(article.x + article.width, 1);
+          expect(x + width, part).toBeCloseTo(right, 1);
           expect(width, part).toBeLessThan(article.width / 2);
         }
       });
@@ -283,6 +301,38 @@ test.describe('when the page is checked', () => {
     expect((await seen(page)).at(-1)!.at - returned).toBeGreaterThan(EARLY);
     await claude.goTo('other');
     await expectNothingLost(page);
+  });
+
+  /** To another page that is still loading: at first there is nothing next to the sidebar. */
+  const goToLoading = (page: Page, path: string) =>
+    page.evaluate((url) => {
+      history.pushState({}, '', url);
+      const column = document.querySelector('[data-column]')!;
+      const old = [...column.childNodes];
+      column.replaceChildren();
+      Object.assign(window, { bring: () => column.replaceChildren(...old) });
+    }, path);
+
+  test('a lost part of a chat stays lost while the next chat loads', async ({ claude }) => {
+    const { page } = claude;
+    await claude.open('chat', { script: RECORD, without: RENAMED.scroller });
+    await expectLost(page, 'scroller');
+    await countLooks(claude);
+    await goToLoading(page, '/chat/7b1d');
+    // After the first check, and well before the one that reports.
+    await page.evaluate(() => void setTimeout((window as unknown as { bring(): void }).bring, 2500));
+    await page.waitForTimeout(6000);
+    expect(await looks(claude)).toBeGreaterThanOrEqual(2);
+    expect((await seen(page)).map(({ value }) => value)).toEqual(['scroller']);
+  });
+
+  test('a lost part of a chat is taken back while New chat loads', async ({ claude }) => {
+    const { page } = claude;
+    await claude.open('chat', { script: RECORD, without: RENAMED.scroller });
+    await expectLost(page, 'scroller');
+    await goToLoading(page, '/new');
+    await expectLost(page, 'newPage');
+    expect((await seen(page)).map(({ value }) => value)).toEqual(['scroller', null, 'newPage']);
   });
 
   const setHidden = (claude: ClaudePage, hidden: boolean) =>
@@ -424,7 +474,7 @@ test.describe('when something of ours throws', () => {
     page.evaluate(() => ({
       root: Object.fromEntries([...document.documentElement.attributes].map(({ name, value }) => [name, value])),
       inRoot: [...document.documentElement.children].map((el) => el.tagName),
-      sheets: document.adoptedStyleSheets.length,
+      rules: document.adoptedStyleSheets.flatMap((sheet) => [...sheet.cssRules]).length,
       marks: [...document.querySelectorAll('body, body *')].flatMap((el) => el.getAttributeNames()).filter((name) => name.startsWith('data-ct')),
       background: getComputedStyle(document.body).backgroundColor,
     }));
@@ -462,7 +512,7 @@ test.describe('when something of ours throws', () => {
       const { page } = claude;
       const errors = errorsOf(page);
       await claude.save(OFF);
-      await claude.open('chat', { messages: LONG_CHAT, without: RENAMED.scroller, script: 'window.sheets = 0' });
+      await claude.open('chat', { messages: LONG_CHAT, without: RENAMED.scroller });
       const off = await stateOf(page);
       // Dunes marks long messages, and it takes the scene and the panel to have everything of ours on the page.
       await claude.save(look('dunes'));
@@ -481,10 +531,9 @@ test.describe('when something of ours throws', () => {
       });
       await claude.inExtension(breakIt);
       await expect(html(page)).not.toHaveAttribute('data-ct');
-      const expected = what === 'the list of styles' ? { ...off, sheets: 1, background: expect.any(String) } : off;
-      expect(await stateOf(page)).toEqual(expected);
+      expect(await stateOf(page)).toEqual(off);
       await page.waitForTimeout(6000);
-      expect(await stateOf(page)).toEqual(expected);
+      expect(await stateOf(page)).toEqual(off);
       expect(errors).toHaveLength(1);
       expect(errors[0]).toMatch(/^Claude themes turned itself off/);
       expect(errors[0]).not.toContain('while stopping');

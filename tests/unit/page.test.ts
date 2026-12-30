@@ -12,8 +12,10 @@ vi.mock('../../src/fonts', async (original) => ({ ...(await original<object>()),
 
 class FakeSheet {
   static replaced = 0;
-  replaceSync() {
+  text = '';
+  replaceSync(text: string) {
     FakeSheet.replaced++;
+    this.text = text;
   }
 }
 
@@ -26,7 +28,7 @@ class FakeObserver {
 }
 
 let attributes: Map<string, string>;
-let doc: { adoptedStyleSheets: unknown[]; documentElement: object };
+let doc: { adoptedStyleSheets: FakeSheet[]; documentElement: object };
 
 beforeEach(() => {
   attributes = new Map([['data-mode', 'dark']]);
@@ -64,11 +66,16 @@ describe('page', () => {
     page.show(look());
     expect(attributes.get('data-ct')).toBe('paper');
     expect(attributes.get('data-mode')).toBe('light');
+    const [sheet] = doc.adoptedStyleSheets;
+    const { text } = sheet!;
+    expect(text).not.toBe('');
     page.show(null);
     expect(doc.adoptedStyleSheets).toHaveLength(0);
+    expect(sheet!.text).toBe('');
     expect([...attributes]).toEqual([['data-mode', 'dark']]);
     page.show(look());
-    expect(doc.adoptedStyleSheets).toHaveLength(1);
+    expect(doc.adoptedStyleSheets).toEqual([sheet]);
+    expect(sheet!.text).toBe(text);
   });
 
   it('shows nothing after dispose', () => {
