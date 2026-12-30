@@ -43,11 +43,7 @@ export const hooks: Record<HookName, Hook> = {
   messageArticle: { selector: 'article[data-perf-row]', label: 'chat width', on: 'chat' },
   userMessage: { selector: '[data-cds=UserMessage]', label: 'your messages', on: 'chat' },
   userBubble: { selector: '.cds-message-bubble', label: 'your message bubbles', on: 'chat' },
-  userText: {
-    selector: any('[data-testid=user-message]', '[data-cds=UserMessage]:not(:has([data-testid=user-message]))'),
-    label: 'your message text',
-    on: 'chat',
-  },
+  userText: { selector: '[data-testid=user-message]', label: 'your message text', on: 'chat' },
   assistantMessage: { selector: any('[data-testid=assistant-message]', '[data-cds=AssistantMessage]'), label: "Claude's messages", on: 'chat' },
   replyText: { selector: any('[data-cds=Prose]', '.standard-markdown:not([data-cds=Prose] *)'), label: 'reply text', on: 'chat' },
   codeCard: { selector: `[data-not-prose] > [role=group]:has(${CODE_BLOCK})`, label: 'code blocks', on: 'chat' },
@@ -70,8 +66,11 @@ export const hooks: Record<HookName, Hook> = {
 
 export const h = Object.fromEntries(Object.entries(hooks).map(([name, hook]) => [name, hook.selector])) as Record<HookName, string>;
 
-/** The root element while the page is one that shows the scene. */
-export const ROOT_WITH_SCENE = `${ROOT}:has(${h.chatPage},${h.newPage})`;
+/** On the root element: the names of the hooks that match nothing on this page, although they should. */
+export const LOST = 'data-ct-lost';
+const lost = (name: HookName) => `[${LOST}~=${name}]`;
+/** The root element while the page is one that shows the scene. Without these parts, text would be on the bare scene. */
+export const ROOT_WITH_SCENE = `${ROOT}:is(:has(${h.chatPage}):not(${lost('scroller')}), :has(${h.newPage}):not(${lost('greeting')}, ${lost('composer')}))`;
 
 /** The area right of the sidebar, best match first. */
 export const MAIN_AREA = [h.chatPage, h.newPage, '[data-stage]'];
@@ -79,6 +78,8 @@ export const MAIN_AREA = [h.chatPage, h.newPage, '[data-stage]'];
 export const FRAMES = ['[data-app-frame]', '[data-stage]:not([data-app-frame] *)'];
 /** The room the sidebar takes in the app frame while it is open. Closed, it takes none, also while it shows over the page. */
 export const OPEN_SIDEBAR = '[data-app-frame]:not([data-shut]) > aside';
+/** What holds the sidebar. A private chat has neither. */
+export const SIDEBAR_PLACE = '[data-app-frame] > aside';
 /** The whole sidebar. On the Code page `h.sidebar` is only a part of it. */
 export const SIDEBAR_BOX = '.dframe-sidebar';
 /** What can be clicked in the sidebar: pages and chats. */
@@ -99,18 +100,44 @@ export const CODE_TOKENS = {
   number: colored('94, 237, 237'),
   comment: colored('129, 136, 152'),
 };
+const EDITOR = ':is(textarea, [contenteditable]:not([contenteditable=false]))';
 /** The editor that opens in place of a sent message. */
-export const MESSAGE_EDITORS = `${h.messageList} :is(textarea, [contenteditable]:not([contenteditable=false]))`;
+export const MESSAGE_EDITORS = `${h.messageList} ${EDITOR}`;
+/** Every message, whatever else claude.ai changes about it. */
+export const ANY_MESSAGE = 'article';
+/** What a new message is typed in. A chat that can't be continued may have none. */
+export const PAGE_EDITOR = `:is(${h.chatPage}, ${h.newPage}) ${EDITOR}:not(${h.messageList} *, ${ANY_MESSAGE} *)`;
 const EDITED = '[data-testid=message-edit-box]';
 /** The box around that editor. */
 export const EDITOR_BOX = `${EDITED} ${h.userBubble}`;
-/** A sent message while it isn't open for editing: all of it with its buttons, its bubble, and the text in there. */
-export const SENT = { message: `${h.userMessage}:not(${EDITED})`, bubble: `${h.userBubble}:not(${EDITED} *)`, text: `${h.userBubble} ${h.userText}` };
+/** The files of a sent message, above its bubble. */
+export const ATTACHMENTS = '[data-cds=MessageAttachments]';
+/** The bubble of a sent message, while the message isn't open for editing. */
+export const SENT_BUBBLE = `${h.userBubble}:not(${EDITED} *)`;
+const SENT = `${h.userMessage}:not(${EDITED})`;
+const YOURS = 'article[data-perf-row=human]';
+const REPLY = 'article[data-perf-row=assistant]';
+/** Such a message has no bubble to begin with. */
+const FILES_ONLY = `:has(${ATTACHMENTS}):not(:has(${h.userBubble}, ${h.userText}))`;
+/**
+ * A sent message that is shown without its bubble, and the bubble. Only where the part is found that tells the message from a reply instead: the article for a label, or the text for a heading.
+ * A `:has` in front of another selector would double the time for each streamed word on a long chat. At the end of one it costs nothing.
+ */
+export const UNWRAPPED = {
+  labeled: {
+    message: `${YOURS} ${SENT}:is(:has(${h.userBubble}), ${FILES_ONLY})`,
+    bubble: `${YOURS} ${SENT} ${h.userBubble}`,
+  },
+  heading: {
+    message: `${SENT}:is(:has(${h.userBubble} ${h.userText}), ${FILES_ONLY})`,
+    bubble: `${SENT} ${h.userBubble}:has(${h.userText})`,
+    text: `${SENT} ${h.userBubble} ${h.userText}`,
+  },
+};
 /** The columns that hold the parts of a message. Without a limit, a long word makes them wider than the chat. */
 export const TEXT_GRIDS = [h.userText, '.standard-markdown'];
-const REPLY = 'article[data-perf-row=assistant]';
 /** Your message and a reply in the list, each with the space around it. Most replies start with a line that says what Claude did. It can also come after some text. */
-export const ARTICLES = { yours: 'article[data-perf-row=human]', reply: REPLY, replyWithStatus: `${REPLY}:has([data-testid=TurnStatus]:first-child)` };
+export const ARTICLES = { yours: YOURS, reply: REPLY, replyWithStatus: `${REPLY}:has([data-testid=TurnStatus]:first-child)` };
 const inReply = (tags: string) => `${h.replyText} :is(${tags}):not([data-not-prose] *)`;
 /** Headings that belong to the text of a reply, not to a card or a widget in it. */
 export const REPLY_HEADINGS = { large: inReply('h1, h2'), small: inReply('h3, h4, h5, h6') };
@@ -122,6 +149,8 @@ export const GREETING_AREA = '[data-greets]';
 /** In the greeting: what holds its line, and the line, which has the font size. The icon in there is sized by it. */
 export const GREETING_BLOCK = `${h.greeting} > *`;
 export const GREETING_LINE = `${GREETING_BLOCK} > *`;
+/** The message box, best match first. The holder has room around the box, and on New chat it reaches up behind the greeting. */
+export const MESSAGE_BOX = [h.composer, `${h.composerHolder} form`, h.composerCard, h.composerHolder];
 /** Send, + and the others in the message box. */
 export const BOX_BUTTONS = `${h.composerCard} :is(button, [role=button])`;
 /** Notices right above the message box. It is always there, and without a notice it is 0px high. */
@@ -134,8 +163,8 @@ export const BELOW_BOX_FILLED = `${BELOW_BOX_CONTENT}:has(> :not(:empty))`;
 export const BELOW_BOX_CARDS = `${h.belowBox} [data-cds=Card]`;
 /** What a private chat says below the message box. */
 export const PRIVATE_NOTE = '[data-incognito-note]';
-/** The files of a sent message, above its bubble. */
-export const ATTACHMENTS = '[data-cds=MessageAttachments]';
+/** Your message with text for sure. One with files may have nothing else, and one that is open for editing has an editor instead. */
+export const YOURS_WITH_TEXT = `${YOURS}:not(:has(${ATTACHMENTS}, ${EDITOR}))`;
 /** A message or a part of it, whichever of these the page still has. */
 export const MESSAGE = [h.messageRow, h.userMessage, h.assistantMessage, h.userText, h.replyText].join();
 /** claude.ai's own class names on a code block and on what it is inside of. */

@@ -3,7 +3,7 @@ import type { Look } from '../settings';
 import type { Theme } from '../themes/types';
 import {
   ACTIVITY_COLUMN, ARTICLES, ATTACHMENTS, BELOW_BOX_CARDS, BELOW_BOX_CONTENT, BELOW_BOX_FILLED, BOX_BUTTONS, BOX_NOTICES, CURRENT_ROW, EDITOR_BOX, FRAMES, GREETING_AREA, GREETING_BLOCK,
-  GREETING_LINE, h, MESSAGE_WIDTH, NEW_PAGE_BAR, OPEN_SIDEBAR, PRIVATE_NOTE, REPLY_HEADINGS, REPLY_LIST_MARKS, SENT, SIDE_PANE, SIDEBAR_BOX, SIDEBAR_ROWS, TEXT_GRIDS, TITLE_BAR_LAYER,
+  GREETING_LINE, h, MESSAGE_WIDTH, NEW_PAGE_BAR, OPEN_SIDEBAR, PRIVATE_NOTE, REPLY_HEADINGS, REPLY_LIST_MARKS, SENT_BUBBLE, SIDE_PANE, SIDEBAR_BOX, SIDEBAR_ROWS, TEXT_GRIDS, TITLE_BAR_LAYER, UNWRAPPED,
 } from './hooks';
 import { LONG } from './messages';
 import { boxRadius, shades } from './variables';
@@ -85,13 +85,17 @@ const seeThrough = (color: string, solid: number) => `color-mix(in srgb, ${color
  */
 const fadesInto = (color: string, reach: number) => `background:none !important;border-image:linear-gradient(transparent, ${color} ${FADE}px) 0 fill / 0 / 0 ${reach}px !important`;
 
-/** The edge of the message box: a line, or in Paper a shadow and no line. It is drawn inside, so it takes no room. */
-function boxEdge(theme: Theme) {
+/**
+ * The edge of the message box: a line, or in Paper a shadow and no line. It is drawn inside, so it takes no room.
+ * Text right on the page color is too hard to read in that shadow, so next to such text it is a line in Paper too.
+ */
+function boxEdge(theme: Theme, { textBeside = false } = {}) {
   const { layout, colors } = theme;
   const cards = layout === 'cards';
-  const shadow = cards ? `,0 1px 2px ${ink(0.24)},0 12px 26px -10px ${ink(0.4)}` : '';
+  const shadows = cards && !textBeside;
+  const shadow = shadows ? `,0 1px 2px ${ink(0.24)},0 12px 26px -10px ${ink(0.4)}` : '';
   const line = (color: string) => important({ 'box-shadow': `inset 0 0 0 1px ${color}${shadow}` });
-  return { plain: `${line(cards ? 'transparent' : colors.line)};${corners(cards ? 6 : boxRadius(theme))}`, focused: line };
+  return { plain: `${line(shadows ? 'transparent' : colors.line)};${corners(cards ? 6 : boxRadius(theme))}`, focused: line };
 }
 
 /** One box around the card of the message box and the row below it. */
@@ -112,7 +116,7 @@ function oneBox({ theme, accent }: Look, on: (...parts: string[]) => string): st
 function shared(look: Look): string[] {
   const { theme, width, accent } = look;
   const { field } = theme.colors;
-  const edge = boxEdge(theme);
+  const edge = boxEdge(theme, { textBeside: true });
   const headings = (size: number) => `${important({ 'font-family': stacksFor(look).display, 'font-size': px(theme.textSize * size), 'line-height': '1.3' })};${weight(theme.headingWeight)}`;
   const [large, small] = theme.layout === 'headings' ? [1.5, 1.36] : [1.36, 1.22];
   return [
@@ -124,7 +128,8 @@ function shared(look: Look): string[] {
     `${h.chatPage}{${MESSAGE_WIDTH}:${width}px !important}`,
     // The scrolling area can be narrower than the chat page, so the width comes from there.
     `${inChat(h.messageList, h.composerHolder)}{box-sizing:border-box !important;width:min(${width}px, 100% - ${2 * (MARGIN - GUTTER)}px) !important;max-width:none !important;margin-inline:auto !important;padding-inline:0 !important}`,
-    `${inChat(h.messageRow, h.messageArticle)}{max-width:none !important;padding-inline:0 !important}`,
+    // The list has the width then. Without it, claude.ai's own limit stays. The `:where` keeps this weaker than the rules for the messages below.
+    `${inChat(...[h.messageRow, h.messageArticle].map((part) => `:where(${h.messageList}) ${part}`))}{max-width:none !important;padding-inline:0 !important}`,
     // Messages scroll under the title bar, so it is solid in every theme.
     `${inChat(h.titleBar)}{${solid(raised(theme))}}`,
     `${inChat(TITLE_BAR_LAYER)}{display:none !important}`,
@@ -139,8 +144,10 @@ function shared(look: Look): string[] {
 
 /** The strip behind the messages, and the solid area around the message box in it. */
 function onSheet(look: Look, sheet: string): string[] {
-  const { theme, width } = look;
+  const { theme, width, accent } = look;
   const { stops, reach } = edges(theme);
+  const edge = boxEdge(theme);
+  const box = `${h.scroller} ${h.composerCard}`;
   const sheetWidth = `min(100%, ${width + SHEET_EXTRA}px)`;
   const strip = (color: string, size: string) => `linear-gradient(${color}, ${color}) center / ${size} 100% no-repeat`;
   const solidWidth = fromWidth(width + SHEET_EXTRA + 2 * SCENE_BESIDE, sheetWidth);
@@ -153,9 +160,11 @@ function onSheet(look: Look, sheet: string): string[] {
   return [
     `${inChat(h.scroller)}{background:${background} !important;${pageColor(sheet)}}`,
     `${inChat(h.titleBar)}{border-bottom:1px solid ${theme.colors.line} !important}`,
-    // Solid as far as the sheet reaches, also where the sheet is not.
-    `${inChat(h.composerHolder)}{${fadesInto(sheet, SHEET_EXTRA / 2)}}`,
+    // Solid as far as the sheet reaches, also where the sheet is not. Without the scrolling area there is no sheet at all.
+    `${inChat(`${h.scroller} ${h.composerHolder}`)}{${fadesInto(sheet, SHEET_EXTRA / 2)}}`,
     `${inChat(h.composerChin)}{background:transparent !important}`,
+    `${inChat(box)}{${edge.plain}}`,
+    `${inChat(box)}:focus-within{${edge.focused(accent)}}`,
   ];
 }
 
@@ -218,11 +227,11 @@ function newChat(look: Look): string[] {
   ];
 }
 
-/** Your message as plain text at the left, where the text of a reply starts too, with its files and buttons. */
-const NO_BUBBLE = [
-  `${inChat(SENT.message)}{${important({ 'align-items': 'flex-start', 'padding-left': `${TEXT_START}px` })}}`,
-  `${inChat(ATTACHMENTS)}{justify-content:flex-start !important}`,
-  `${inChat(SENT.bubble)}{${important({ width: '100%', 'max-width': 'none', padding: '0', background: 'none', 'box-shadow': 'none', 'border-radius': '0' })}}`,
+/** Your message as plain text at the left, where the text of a reply starts too, with its files and buttons. The files follow the message with a variable. */
+const noBubble = ({ message, bubble }: { message: string; bubble: string }) => [
+  `${inChat(message)}{${important({ 'align-items': 'flex-start', 'padding-left': `${TEXT_START}px` })};--ct-files:flex-start}`,
+  `${inChat(ATTACHMENTS)}{justify-content:var(--ct-files, flex-end) !important}`,
+  `${inChat(bubble)}{${important({ width: '100%', 'max-width': 'none', padding: '0', background: 'none', 'box-shadow': 'none', 'border-radius': '0' })}}`,
 ];
 
 /** What a message looks like in each layout. */
@@ -238,7 +247,7 @@ const messageStyles: Record<Layout, (look: Look) => string[]> = {
       label(article, { content: `"${name}" / ""`, top: `${top}px`, color }),
     ];
     return [
-      ...NO_BUBBLE,
+      ...noBubble(UNWRAPPED.labeled),
       `${inChat(h.messageArticle)}{${important({ position: 'relative', 'padding-left': fromWidth(LABELS.from, `${LABELS.width}px`) })}}`,
       label(h.messageArticle, { position: 'absolute', left: `${TEXT_START}px`, font: `400 13px/${px(line)} ${stacksFor(look).code}` }),
       ...signed(ARTICLES.yours, 'you', 24, shades(look).accentText),
@@ -249,10 +258,12 @@ const messageStyles: Record<Layout, (look: Look) => string[]> = {
     ];
   },
 
-  bubbles: ({ theme }) => [`${inChat(SENT.bubble)}{${important({ 'max-width': '82%', padding: '11px 17px', 'border-radius': px(theme.radius) })}}`],
+  bubbles: ({ theme }) => [`${inChat(SENT_BUBBLE)}{${important({ 'max-width': '82%', padding: '11px 17px', 'border-radius': px(theme.radius) })}}`],
 
   cards: () => [
-    `${inChat(SENT.bubble)}{${important({ 'max-width': '82%', padding: '11px 17px', 'border-radius': '4px', 'box-shadow': `0 1px 2px ${ink(0.22)},0 8px 18px -8px ${ink(0.34)}` })}}`,
+    `${inChat(SENT_BUBBLE)}{${important({ 'max-width': '82%', padding: '11px 17px', 'border-radius': '4px' })}}`,
+    // Only on the sheet, where the time below the bubble can still be read in it.
+    `${inChat(`${h.scroller} ${SENT_BUBBLE}`)}{box-shadow:0 1px 2px ${ink(0.22)},0 8px 18px -8px ${ink(0.34)} !important}`,
   ],
 
   // Your message is the heading, the reply is the text. Long ones keep the normal size.
@@ -262,9 +273,9 @@ const messageStyles: Record<Layout, (look: Look) => string[]> = {
       `${inChat(ARTICLES.yours)}{padding-top:46px !important}`,
       // The buttons below your message keep enough room, also while they are hidden.
       `${inChat(ARTICLES.reply)}{padding-top:0 !important}`,
-      ...NO_BUBBLE,
-      `${inChat(SENT.text)}{${important({ color: shades(look).accentText })}}`,
-      `${inChat(`${SENT.text}:not([${LONG}])`)}{${important({ 'font-family': stacksFor(look).display, 'font-size': px(size), 'line-height': '1.32', 'letter-spacing': '-.01em', 'text-wrap': 'pretty' })};${weight(400)}}`,
+      ...noBubble(UNWRAPPED.heading),
+      `${inChat(UNWRAPPED.heading.text)}{${important({ color: shades(look).accentText })}}`,
+      `${inChat(`${UNWRAPPED.heading.text}:not([${LONG}])`)}{${important({ 'font-family': stacksFor(look).display, 'font-size': px(size), 'line-height': '1.32', 'letter-spacing': '-.01em', 'text-wrap': 'pretty' })};${weight(400)}}`,
     ];
   },
 };

@@ -6,6 +6,8 @@ import type { CODE_TOKENS } from './hooks';
 
 export interface Shades {
   muted: Hex; accentText: Hex; onAccent: Hex; code: Record<CodeToken, Hex>;
+  /** For code in the text of a reply. */
+  inlineCode: Hex;
   /** The solid ones. */
   surfaces: Hex[];
   // How solid the see-through ones are, from 0 to 1.
@@ -17,6 +19,8 @@ export interface Shades {
   greetingSolid: number;
 }
 type CodeToken = keyof typeof CODE_TOKENS;
+/** How much of the text color claude.ai puts behind code in the text. */
+const CODE_TINT = 0.075;
 type Vars = Record<string, string>;
 
 export function shades(look: Look): Shades {
@@ -34,6 +38,7 @@ export function shades(look: Look): Shades {
     accentText,
     onAccent: textOn(look.accent, colors.onAccent),
     code: { keyword: onCode(colors.keyword), string: onCode(colors.string), number: onCode(colors.number), comment: onCode(colors.comment) },
+    inlineCode: readable(colors.keyword, [colors.bg, colors.sheet ?? colors.bg].map((surface) => blend(surface, colors.text, CODE_TINT))),
     surfaces,
     narrowSheetSolid: solidity(chat, colors.sheet ?? colors.bg, scene, 0.88),
     paneSolid: solidity(chat, colors.bg, scene, 0.55),
@@ -121,7 +126,7 @@ export function variables(look: Look): { root: Vars; frame: Vars; codePage: Vars
   const c = theme.colors;
   const T = c.text;
   const dark = theme.mode === 'dark';
-  const { muted: M, accentText: At, onAccent, surfaces } = shades(look);
+  const { muted: M, accentText: At, onAccent, inlineCode, surfaces } = shades(look);
   const accentHover = blend(A, T, 0.12);
   const raised = c.sheet ?? c.side;
   const root: Vars = {};
@@ -149,7 +154,8 @@ export function variables(look: Look): { root: Vars; frame: Vars; codePage: Vars
 
   for (const [name, n] of Object.entries(TEXT_PERCENT)) set([name], a(T, n));
   for (const [name, n] of Object.entries(TEXT_MIX)) set([`${name}--mix`], `${T} ${n}%`);
-  set(['bg-user-message'], c.user ?? 'transparent');
+  // A theme without a bubble needs its color only where the rules that take the bubble away find no message.
+  set(['bg-user-message'], c.user ?? c.field);
 
   set(['border', 'border-line', 'border-line-muted', 'composer-ring'], c.line);
   set(['border-strong'], a(T, 20));
@@ -162,7 +168,7 @@ export function variables(look: Look): { root: Vars; frame: Vars; codePage: Vars
   set(['message-bubble-radius'], `${theme.radius}px`);
   set(['font-size-prose'], `${theme.textSize}px`);
   set(['leading-prose'], `${+(theme.textSize * theme.lineHeight).toFixed(2)}px`);
-  set(['prose-code-color'], c.keyword);
+  set(['prose-code-color'], inlineCode);
 
   const stacks = stacksFor(look);
   for (const [use, names] of Object.entries(FONTS)) for (const name of names) root[name] = stacks[use as keyof typeof stacks];

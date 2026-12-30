@@ -1,4 +1,4 @@
-import type { Guard } from '../guard';
+import { runAll, type Guard } from '../guard';
 import { sceneColors, scenes } from '../scenes';
 import { START_TIME } from '../scenes/loop';
 import { closeContext, createPainter, MAX_RATIO, openContext } from '../scenes/shared';
@@ -79,9 +79,6 @@ export function createThumbnails(guard: Guard) {
 
   return {
     canvases,
-    dispose() {
-      sizes.disconnect();
-      end();
-    },
+    dispose: () => runAll(() => sizes.disconnect(), end),
   };
 }

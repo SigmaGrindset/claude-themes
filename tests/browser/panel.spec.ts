@@ -1,10 +1,11 @@
 import type { Locator, Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { contrast, type Hex, parseHex } from '../../src/color';
 import { shades } from '../../src/page/variables';
 import { LIMITS } from '../../src/settings';
 import { defaultLook, themes } from '../../src/themes';
 import { THEME_IDS, type ThemeId } from '../../src/themes/types';
-import { test, expect, fontsAreLoaded, pixels, rgb, rowHtml, type ClaudePage } from './claude';
+import { test, expect, fontsAreLoaded, pixels, RENAMED, rgb, rowHtml, type ClaudePage } from './claude';
 
 const SLOW = { timeout: 15_000 };
 test.describe.configure({ timeout: 90_000 });
@@ -115,6 +116,32 @@ test.describe('opening and closing', () => {
     await expect(messageBox(page)).toBeFocused();
   });
 
+  test('the focus goes to the first theme when another tab turns themes off and the control that has it is gone', async ({ claude }) => {
+    const { page } = claude;
+    await claude.save(settings('paper'));
+    await claude.open('chat');
+    await openPanel(claude);
+    for (const label of ['Chat width', 'Font', 'Custom accent']) {
+      await control(page, label).focus();
+      await claude.save(OFF);
+      await expect(control(page, label)).toBeHidden();
+      expect(await focused(page), label).toBe('Minimal');
+      await claude.save(settings('paper'));
+      await expect(control(page, label)).toBeVisible();
+    }
+    // A control that stays keeps it, and so does the page.
+    await close(page).focus();
+    await claude.save(OFF);
+    await expect(control(page, 'Font')).toBeHidden();
+    expect(await focused(page)).toBe('Close');
+    await claude.save(settings('paper'));
+    await expect(control(page, 'Font')).toBeVisible();
+    await messageBox(page).focus();
+    await claude.save(OFF);
+    await expect(control(page, 'Font')).toBeHidden();
+    await expect(messageBox(page)).toBeFocused();
+  });
+
   test('it opens while the page has no body yet', async ({ claude }) => {
     const { page } = claude;
     const errors = errorsOf(page);
@@ -135,7 +162,7 @@ test.describe('opening and closing', () => {
     await openPanel(claude);
     expect(await focused(page)).toBe('Paper');
     deliver();
-    await expect(page.getByText('Page')).toBeVisible();
+    await expect(page.getByText('Page', { exact: true })).toBeVisible();
     await expect(panelOf(page)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(buttonOf(page)).toBeVisible();
@@ -351,7 +378,7 @@ test.describe('controls', () => {
     await claude.save(settings('paper'));
     await claude.open('chat');
     await openPanel(claude);
-    const controls = panelOf(page).locator('button, select, input');
+    const controls = panelOf(page).locator('button, select, input').filter({ visible: true });
     const names = [
       'Minimal', 'Aurora', 'Paper', 'Dunes', 'Off', 'Background',
       ...themes.paper.defaults.accents.map((color, i) => `Accent ${i + 1}, ${color}`), 'Custom accent',
@@ -485,6 +512,22 @@ test.describe('keys', () => {
       await page.keyboard.press('Escape');
       expect(await heard(page), start).toEqual(['keydown Escape', 'keyup Escape']);
     }
+  });
+
+  test('Escape leaves the panel open while it ends the writing of a letter in the message box', async ({ claude }) => {
+    const { page } = claude;
+    await claude.open('chat', { script: LISTENERS });
+    await openPanel(claude);
+    await messageBox(page).focus();
+    await heard(page);
+    const devtools = await page.context().newCDPSession(page);
+    await devtools.send('Input.imeSetComposition', { text: 'か', selectionStart: 1, selectionEnd: 1 });
+    await page.keyboard.press('Escape');
+    expect(await heard(page)).toEqual(expect.arrayContaining(['keydown Escape', 'keyup Escape']));
+    await expect(panelOf(page)).toBeVisible();
+    await devtools.send('Input.insertText', { text: 'か' });
+    await page.keyboard.press('Escape');
+    await expect(panelOf(page)).toBeHidden();
   });
 
   test('Escape works again after a key release that never came', async ({ claude }) => {
@@ -811,6 +854,132 @@ test.describe('thumbnails', () => {
   });
 });
 
+test.describe('what is not themed on this page', () => {
+  const line = (page: Page) => panelOf(page).getByRole('status');
+  const saveReport = (page: Page) => panelOf(page).getByRole('button', { name: 'Save page report' });
+  const TEXT = 'Not themed on this page: greeting.';
+  /** Takes the greeting away, and changes the address, so the page is checked again. */
+  const lose = (page: Page) =>
+    page.evaluate(() => {
+      document.querySelector('[data-testid=greeting]')!.setAttribute('data-testid', 'renamed');
+      history.pushState({}, '', '/new?again');
+    });
+  const bring = (page: Page) => page.evaluate(() => document.querySelector('[data-testid=renamed]')!.setAttribute('data-testid', 'greeting'));
+  /** Where every part of the panel is that can be used, and the panel itself. */
+  const places = (page: Page) =>
+    panelOf(page).evaluate((panel) =>
+      [panel, ...panel.querySelectorAll<HTMLElement>('button:not(.report), select, input, .foot')].map((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return { x, y, width, height };
+      }),
+    );
+  // Without it nothing slides in, so what is measured is where the panel stays.
+  test.beforeEach(({ claude }) => claude.page.emulateMedia({ reducedMotion: 'reduce' }));
+
+  test('one line says it above Reset and Close, and nothing else moves by more than its height', async ({ claude }) => {
+    const { page } = claude;
+    await claude.save(settings('paper'));
+    await claude.open('new');
+    await openPanel(claude);
+    await fontsAreLoaded(page);
+    const before = await places(page);
+    await expect(saveReport(page)).toBeHidden();
+    // Screen readers only say what comes into a part that was there before.
+    await expect(line(page)).toHaveText('');
+
+    await lose(page);
+    await expect(line(page)).toHaveText(TEXT, SLOW);
+    const problem = (await line(page).boundingBox())!;
+    const report = (await saveReport(page).boundingBox())!;
+    const { colors } = themes.paper;
+    for (const part of [line(page), saveReport(page)]) await expect(part).toHaveCSS('color', css(shades(defaultLook('paper')).muted));
+    expect(contrast(parseHex(shades(defaultLook('paper')).muted), parseHex(colors.menu))).toBeGreaterThanOrEqual(4.5);
+    await expect(saveReport(page)).toHaveCSS('text-decoration-line', 'underline');
+    expect(report.y).toBeGreaterThanOrEqual(problem.y);
+    expect(report.y + report.height).toBeLessThanOrEqual((await reset(page).boundingBox())!.y);
+
+    const during = await places(page);
+    const added = during[0]!.height - before[0]!.height;
+    expect(added).toBeGreaterThan(20);
+    expect(added).toBeLessThan(90);
+    // The panel hangs from its bottom, so the row with Reset and Close stays, and the parts above move up together.
+    const foot = (await reset(page).boundingBox())!.y - 30;
+    expect(during.slice(1)).toEqual(before.slice(1).map((place) => (place.y > foot ? place : { ...place, y: expect.closeTo(place.y - added, 2) })));
+
+    await bring(page);
+    await expect(line(page)).toHaveText('', SLOW);
+    await expect(saveReport(page)).toBeHidden();
+    expect(await places(page)).toEqual(before);
+  });
+
+  test('a panel that opens with a problem has the line from the start, and screen readers hear it', async ({ claude }) => {
+    const { page } = claude;
+    await claude.open('new');
+    await lose(page);
+    await expect(html(page)).toHaveAttribute('data-ct-lost', 'greeting', SLOW);
+    await openPanel(claude);
+    const height = (await panelOf(page).boundingBox())!.height;
+    // The text comes into the part a moment later for them only, so it is something new in there.
+    await expect(line(page)).toMatchAriaSnapshot(`- status: "${TEXT}"`);
+    expect((await panelOf(page).boundingBox())!.height).toBe(height);
+    await close(page).click();
+    await claude.inExtension(() => {
+      const world = globalThis as unknown as { said: string[] };
+      const status = document.querySelector('#ct-panel')!.shadowRoot!.querySelector('[role=status]')!;
+      world.said = [];
+      const say = () => {
+        const next = [...status.querySelectorAll('*')].some((el) => el.ariaHidden === 'true') ? '' : status.textContent;
+        if (status.checkVisibility() && next !== world.said.at(-1)) world.said.push(next);
+      };
+      new MutationObserver(say).observe(status.closest('aside')!, { subtree: true, childList: true, attributes: true, characterData: true });
+    });
+    await openPanel(claude);
+    await expect.poll(() => claude.inExtension(() => (globalThis as unknown as { said: string[] }).said)).toEqual(['', TEXT]);
+  });
+
+  test('it saves the same report as the toolbar icon without a panel, and an error there turns nothing off', async ({ claude }) => {
+    const { page } = claude;
+    const errors = errorsOf(page);
+    await claude.save(settings('paper'));
+    await claude.open('new');
+    await openPanel(claude);
+    await lose(page);
+    await expect(line(page)).toHaveText(TEXT, SLOW);
+    const saved = async (save: () => Promise<void>) => {
+      const [download] = await Promise.all([page.waitForEvent('download'), save()]);
+      expect(download.suggestedFilename()).toBe('claude-themes-report.txt');
+      return readFile(await download.path(), 'utf8');
+    };
+    expect(await saved(() => saveReport(page).click())).toBe(await saved(() => claude.saveReport()));
+    await expect(panelOf(page)).toBeVisible();
+
+    await claude.inExtension(() => {
+      URL.createObjectURL = () => {
+        throw new Error('made up');
+      };
+    });
+    await saveReport(page).click();
+    await expect.poll(() => errors).toEqual([expect.stringMatching(/^Claude themes could not save the page report/)]);
+    await expect(panelOf(page)).toBeVisible();
+    await expect(html(page)).toHaveAttribute('data-ct', 'paper');
+  });
+
+  test('the focus stays in the panel when the line goes away', async ({ claude }) => {
+    const { page } = claude;
+    await claude.save(settings('paper'));
+    await claude.open('new');
+    await openPanel(claude);
+    await lose(page);
+    await expect(saveReport(page)).toBeVisible(SLOW);
+    await control(page, 'Motion').focus();
+    await page.keyboard.press('Tab');
+    expect(await focused(page)).toBe('Save page report');
+    await bring(page);
+    await expect(saveReport(page)).toBeHidden(SLOW);
+    expect(await focused(page)).toBe('Paper');
+  });
+});
+
 test.describe('the place of the Theme button', () => {
   const ROOM = 8;
   const box = async (locator: Locator) => (await locator.boundingBox())!;
@@ -835,7 +1004,6 @@ test.describe('the place of the Theme button', () => {
 
   test('it has the look of the mockup', async ({ claude }) => {
     const { page } = claude;
-    await claude.resize(1500);
     for (const id of THEME_IDS) {
       const { colors, radiusSmall } = themes[id];
       await claude.save(settings(id));
@@ -906,7 +1074,7 @@ test.describe('the place of the Theme button', () => {
     await expectHidden(page);
   });
 
-  test('on New chat it leaves the corner while the cards below the message box reach it', async ({ claude }) => {
+  test('on New chat it leaves the corner only where the cards below the message box would really be under it', async ({ claude }) => {
     const { page } = claude;
     await claude.save(settings('paper'));
     await claude.resize(900);
@@ -915,10 +1083,15 @@ test.describe('the place of the Theme button', () => {
     await expectCorner(page);
     const { height } = await box(buttonOf(page));
     const roomLeft = async () => {
-      const cards = await box(page.locator('[data-home-artifacts]'));
+      // With the surface they are on.
+      const cards = await box(page.locator('[data-below-box] > div > :has([data-home-artifacts])'));
       return page.viewportSize()!.height - 16 - height - cards.y - cards.height;
     };
-    expect(await roomLeft()).toBeGreaterThanOrEqual(ROOM);
+    let windowHeight = 900;
+    while ((await roomLeft()) >= ROOM) await claude.resize(900, (windowHeight -= 8));
+    expect(await roomLeft()).toBeGreaterThanOrEqual(0);
+    await page.waitForTimeout(1100);
+    await expectCorner(page);
     await claude.resize(900, 640);
     expect(await roomLeft()).toBeLessThan(0);
     await expectAbove(page);
@@ -995,6 +1168,35 @@ test.describe('the place of the Theme button', () => {
     await expectAbove(page);
   });
 
+  for (const lost of [['composer'], ['composerCard'], ['composer', 'composerCard']] as const) {
+    test(`it finds the message box without ${lost.join(' and ')}`, async ({ claude }) => {
+      const { page } = claude;
+      const without = lost.flatMap((name) => RENAMED[name]);
+      const form = page.locator('[data-composer-card-holder]');
+      const gap = async () => (await box(form)).y - (await box(buttonOf(page))).y - (await box(buttonOf(page))).height;
+      await claude.resize(1500);
+      await claude.open('chat', { without });
+      await expect(buttonOf(page)).toBeVisible();
+      await expect.poll(gap, SLOW).toBeCloseTo(ROOM, 1);
+      await page.locator('.composer-row').evaluate((row) => (row.style.height = '200px'));
+      await expect.poll(gap).toBeCloseTo(ROOM, 1);
+      await claude.resize(900);
+      await expectHidden(page);
+      // Where the cards reach the corner.
+      await claude.resize(900, 640);
+      await claude.open('new', { without });
+      await expect(buttonOf(page)).toBeVisible();
+      await expect.poll(gap, SLOW).toBeCloseTo(ROOM, 1);
+    });
+  }
+
+  test('it never lies over the messages, also when their list is not found', async ({ claude }) => {
+    const { page } = claude;
+    await claude.resize(900);
+    await claude.open('chat', { without: RENAMED.messageList });
+    await expectHidden(page);
+  });
+
   test('it follows the page to another page, and a change of the width', async ({ claude }) => {
     const { page } = claude;
     await claude.resize(1500);
@@ -1045,6 +1247,8 @@ test.describe('the place of the Theme button', () => {
     await claude.resize(1500);
     await claude.open('chat');
     await expectAbove(page);
+    // By then the page has been checked for missing parts, which asks for the message box too.
+    await page.waitForTimeout(3000);
     const row = rowHtml({ from: 'claude', html: '<p>A streamed line.</p>' }, 9);
     await page.evaluate((markup) => {
       const list = document.querySelector('[data-rocksteady-sizer]')!;
@@ -1055,7 +1259,7 @@ test.describe('the place of the Theme button', () => {
       world.looked = 0;
       const { querySelector } = Document.prototype;
       Document.prototype.querySelector = function (this: Document, selector: string) {
-        if (selector.includes('ChatComposer')) world.looked++;
+        if (selector === '[data-cds=ChatComposer]') world.looked++;
         return querySelector.call(this, selector);
       } as typeof querySelector;
     });

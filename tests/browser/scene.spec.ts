@@ -407,6 +407,28 @@ for (const [what, breakIt] of Object.entries(BREAK)) {
   });
 }
 
+test('draws again without a reload when WebGL is back, and says only once that it was missing', async ({ claude }) => {
+  const errors = errorsOf(claude.page);
+  await claude.save(paper());
+  await claude.open('other');
+  await claude.inExtension(() => {
+    const world = globalThis as unknown as { back: boolean };
+    const { getContext } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
+      return world.back ? (getContext as (...a: unknown[]) => unknown).apply(this, args) : null;
+    } as typeof getContext;
+  });
+  await claude.goTo('chat');
+  await expect.poll(() => errors.length, SLOW).toBe(1);
+  await claude.save(paper({ dim: 0.1 }));
+  await claude.page.waitForTimeout(500);
+  await expectFlat(claude.page);
+  await claude.inExtension(() => void ((globalThis as unknown as { back: boolean }).back = true));
+  await claude.save(paper({ dim: 0 }));
+  await expectPaper(claude.page);
+  expect(errors).toHaveLength(1);
+});
+
 test('shows the plain color while a shader compiles, then the newest settings', async ({ claude }) => {
   const { page } = claude;
   await claude.save(paper());

@@ -1,4 +1,4 @@
-import type { Guard } from '../guard';
+import { runAll, type Guard } from '../guard';
 import { h } from './hooks';
 
 /** On the text of your messages that are too long for a heading. */
@@ -29,12 +29,14 @@ export function createMessages(guard: Guard) {
 
   return {
     watch(on: boolean) {
-      if (on === (observer !== null)) return;
-      if (!on) {
-        observer?.disconnect();
+      const old = observer;
+      if (on === (old !== null)) return;
+      if (old) {
         observer = null;
-        for (const text of document.querySelectorAll(`[${LONG}]`)) text.removeAttribute(LONG);
-        return;
+        return runAll(
+          () => old.disconnect(),
+          () => document.querySelectorAll(`[${LONG}]`).forEach((text) => text.removeAttribute(LONG)),
+        );
       }
       observer = new MutationObserver(onChange);
       // The root element stays when claude.ai changes pages.

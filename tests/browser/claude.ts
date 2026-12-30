@@ -3,9 +3,10 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Rgb } from '../../src/color';
+import type { HookName } from '../../src/page/hooks';
 
-/** `code` is claude.ai/code, which has a frame of its own. The others share one. */
-type Kind = 'chat' | 'new' | 'other' | 'code';
+/** `code` is claude.ai/code, which has a frame of its own, and `login` has none. The others share one. */
+export type Kind = 'chat' | 'new' | 'other' | 'code' | 'login';
 
 export interface Message {
   from: 'you' | 'claude';
@@ -21,7 +22,7 @@ export interface Message {
 export interface PageOptions {
   mode?: 'dark' | 'light';
   messages?: Message[];
-  /** Single attributes or classes to leave out, such as "data-testid=sidebar" or ".cds-message-bubble". */
+  /** Attributes or classes that claude.ai calls something else now, such as "data-testid=sidebar" or ".cds-message-bubble". Its own styles and scripts know the new names. */
   without?: string[];
   /** The chat's title, in the title bar and the sidebar. */
   title?: string;
@@ -44,8 +45,8 @@ export interface PageOptions {
 export interface ClaudePage {
   page: Page;
   open(kind: Kind, options?: PageOptions): Promise<void>;
-  /** In-page navigation, no reload. A reload afterwards serves the page that was opened, not the one navigated to. */
-  goTo(kind: Exclude<Kind, 'code'>): Promise<void>;
+  /** In-page navigation, no reload. A reload afterwards serves the page that was opened, not the one navigated to. Another page of the same kind needs a path of its own. */
+  goTo(kind: Exclude<Kind, 'code' | 'login'>, path?: string): Promise<void>;
   /** Changes the size of the window, and waits until the page has opened or closed its sidebar for it. */
   resize(width: number, height?: number): Promise<void>;
   /** A second tab in the same browser, serving the page that was opened last. Like a second `open`, it doesn't wait for the saved settings. */
@@ -65,7 +66,28 @@ export interface ClaudePage {
   style(selector: string, property: string): Promise<string>;
 }
 
-const PATHS: Record<Kind, string> = { chat: '/chat/3f2a9c1e', new: '/new', other: '/projects', code: '/code' };
+export const PATHS: Record<Kind, string> = { chat: '/chat/3f2a9c1e', new: '/new', other: '/projects', code: '/code', login: '/login' };
+
+/** What claude.ai has to rename until we don't find a part of the page anymore. The parts that nobody would be told about are left out. */
+export const RENAMED = {
+  sidebar: ['data-testid=sidebar', 'data-app-frame-sidebar'],
+  chatPage: ['data-testid=chat-column', 'data-holds-transcript'],
+  scroller: ['data-claude-chat-column', 'data-autoscroll-container'],
+  titleBar: ['data-testid=chat-header'],
+  messageList: ['data-testid=transcript-list'],
+  messageArticle: ['data-perf-row'],
+  messageRow: ['data-testid=transcript-row'],
+  userMessage: ['data-cds=UserMessage'],
+  userBubble: ['.cds-message-bubble'],
+  userText: ['data-testid=user-message'],
+  assistantMessage: ['data-testid=assistant-message', 'data-cds=AssistantMessage'],
+  newPage: ['data-new-page-scroll-column'],
+  greeting: ['data-testid=greeting'],
+  composer: ['data-cds=ChatComposer'],
+  composerCard: ['data-cds-part=composer-card'],
+  composerHolder: ['data-chat-input-container'],
+  composerChin: ['data-cds=ChatComposerChin'],
+} satisfies Partial<Record<HookName, string[]>>;
 
 const CSP =
   "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'";
@@ -218,7 +240,7 @@ article button{padding:0;border:0;background:none;color:inherit;font:inherit}
 .standard-markdown :is(h1,h2,h3){margin-top:24px;font-size:var(--cds-font-size-prose);line-height:var(--cds-leading-prose);font-weight:600;font-variation-settings:var(--cds-font-wght-semibold)}
 .standard-markdown :is(ul,ol){padding:0 55px 0 32px}
 .standard-markdown li+li{margin-top:4px}
-.standard-markdown :is(p,li) code{padding:.1em .35em;border-radius:5px;background:rgb(128 128 128/.12);color:var(--cds-prose-code-color);font-size:.87em}
+.standard-markdown :is(p,li) code{padding:.1em .35em;border-radius:5px;background:color-mix(in srgb, var(--cds-text-primary) 7.5%, transparent);color:var(--cds-prose-code-color);font-size:.87em}
 .standard-markdown blockquote{margin:12px 0 0 8px;padding:0 0 0 16px;border-left:2px solid var(--cds-border);color:var(--cds-text-secondary)}
 .standard-markdown blockquote p{margin:0}
 .md-table-scroll{overflow:auto;contain:layout paint}
@@ -377,23 +399,20 @@ const sizeScript = (closed = false) => `{
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** Removes `attr`, `attr=value` or `.class` entries from the generated markup. */
+/** Gives each `attr`, `attr=value` or `.class` a name we don't know, everywhere on the page. */
 function applyWithout(html: string, without: string[]): string {
-  let out = html;
-  for (const item of without) {
+  return without.reduce((out, item, i) => {
     if (item.startsWith('.')) {
       const name = item.slice(1);
-      out = out.replace(/\sclass="([^"]*)"/g, (_, list: string) => {
-        const rest = list.split(/\s+/).filter((c) => c && c !== name).join(' ');
-        return rest ? ` class="${rest}"` : '';
-      });
-      continue;
+      return out
+        .replace(/\sclass="([^"]*)"/g, (_, list: string) => ` class="${list.split(/\s+/).map((c) => (c === name ? `renamed-${i}` : c)).join(' ')}"`)
+        .replace(new RegExp(`\\.${escapeRegExp(name)}(?![\\w-])`, 'g'), `.renamed-${i}`);
     }
-    const [name = '', value] = item.split('=');
-    const attr = value === undefined ? `${escapeRegExp(name)}(?:="[^"]*")?(?=[\\s>])` : `${escapeRegExp(name)}="${escapeRegExp(value)}"`;
-    out = out.replace(new RegExp(`\\s${attr}`, 'g'), '');
-  }
-  return out;
+    const [name, value] = item.split('=').map(escapeRegExp);
+    const inMarkup = value === undefined ? '(?=[=\\s>])' : `(?=="${value}")`;
+    const inSelectors = value === undefined ? '(?=[\\]=~^*])' : `(?==${value}\\])`;
+    return out.replace(new RegExp(`(?<=\\s)${name}${inMarkup}|(?<=\\[)${name}${inSelectors}`, 'g'), `data-renamed-${i}`);
+  }, html);
 }
 
 export function buildColumn(kind: Kind, options: PageOptions = {}): string {
@@ -404,27 +423,33 @@ export function buildPage(kind: Kind, options: PageOptions = {}): string {
   const mode = options.mode ?? 'dark';
   const stage = `<div data-stage="true" data-perf-region="main"><div data-column="true">${column(kind, options)}</div>${panes(options)}</div>`;
   const frame = kind === 'code' ? `<div>${stage}</div>` : `<div data-app-frame="true">${options.privateChat ? '' : sidebar(options.title)}${stage}</div>`;
-  const body = `<div id="root"><div data-frame-hosted="true">${frame}</div></div>`;
+  const login = '<main><h1>Sign in</h1><form><label>Email <input type="email"></label><button>Continue</button></form></main>';
+  const body = `<div id="root">${kind === 'login' ? login : `<div data-frame-hosted="true">${frame}</div>`}</div>`;
   const script = [sizeScript(options.closed), options.script ?? ''].map((code) => `<script>${code}</script>`).join('');
   const doc = `<!doctype html><html class="cds-root" data-mode="${mode}" data-theme="claude"><head><meta charset="utf-8"><title>Claude</title><style>${CSS}</style></head><body class="bg-surface-1 text-primary font-sans">${body}${options.menu ? menu() : ''}${script}</body></html>`;
   return applyWithout(doc, options.without ?? []);
 }
 
-/** What the screen shows in this part of the window, row by row, as `rgb(r, g, b)`. */
-export async function pixels(page: Page, clip: { x: number; y: number; width: number; height: number }): Promise<string[][]> {
+interface Area { x: number; y: number; width: number; height: number }
+
+/** What the screen shows in this part of the window, as data in the page. */
+async function picture(page: Page, clip: Area) {
   const source = `data:image/png;base64,${(await page.screenshot({ clip })).toString('base64')}`;
-  return page.evaluate(async (src) => {
+  return page.evaluateHandle(async (src) => {
     const image = new Image();
     image.src = src;
     await image.decode();
     const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
     context.drawImage(image, 0, 0);
-    const { data } = context.getImageData(0, 0, image.width, image.height);
-    return Array.from({ length: image.height }, (_, y) =>
-      Array.from({ length: image.width }, (_, x) => `rgb(${data.slice((y * image.width + x) * 4, (y * image.width + x) * 4 + 3).join(', ')})`),
-    );
+    return context.getImageData(0, 0, image.width, image.height);
   }, source);
 }
+
+/** The same row by row, as `rgb(r, g, b)`. */
+export const pixels = async (page: Page, clip: Area): Promise<string[][]> =>
+  (await picture(page, clip)).evaluate(({ data, width, height }) =>
+    Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) => `rgb(${data.slice((y * width + x) * 4, (y * width + x) * 4 + 3).join(', ')})`)),
+  );
 
 /** A computed color as numbers. */
 export const rgb = (color: string) => color.match(/[\d.]+/g)!.map(Number) as unknown as Rgb;
@@ -438,7 +463,7 @@ export const expectBlend = (colors: string[], blend: readonly number[], layers =
 export const fontsAreLoaded = (page: Page) =>
   expect.poll(() => page.evaluate(() => [...document.fonts].filter((font) => font.family.includes('CT ')).length), { timeout: 15_000 }).toBeGreaterThanOrEqual(8);
 
-/** Every piece of text in there, with its color and what the screen shows behind it. The text of the page is see-through afterwards. */
+/** Every piece of text in there, with its color, what the screen shows behind the middle of it, and every color behind all of it. The text of the page is see-through afterwards. */
 export async function textIn(page: Page, selector: string) {
   await fontsAreLoaded(page);
   const box = page.locator(selector).first();
@@ -453,13 +478,24 @@ export async function textIn(page: Page, selector: string) {
       range.selectNodeContents(walker.currentNode);
       const at = range.getBoundingClientRect();
       const text = walker.currentNode.textContent!.trim();
-      if (text) found.push({ text, color: getComputedStyle(walker.currentNode.parentElement!).color, x: Math.floor(at.x + at.width / 2 - area.x), y: Math.floor(at.y + at.height / 2 - area.y) });
+      if (!text || !at.width) continue;
+      found.push({ text, color: getComputedStyle(walker.currentNode.parentElement!).color, x: at.x - area.x, y: at.y - area.y, width: at.width, height: at.height });
     }
     return found;
   });
   await page.addStyleTag({ content: '*{-webkit-text-fill-color:transparent !important}' });
-  const behind = await pixels(page, { x, y, width, height });
-  return parts.map(({ text, color, ...at }) => ({ text, color, behind: behind[at.y]![at.x]! }));
+  return (await picture(page, { x, y, width, height })).evaluate(
+    (image, texts) =>
+      texts.map(({ text, color, ...at }) => {
+        const colorAt = (column: number, row: number) => `rgb(${image.data.slice((row * image.width + column) * 4, (row * image.width + column) * 4 + 3).join(', ')})`;
+        const all = new Set<string>();
+        for (let row = Math.max(0, Math.ceil(at.y)); row < Math.min(image.height, at.y + at.height); row++) {
+          for (let column = Math.max(0, Math.ceil(at.x)); column < Math.min(image.width, at.x + at.width); column++) all.add(colorAt(column, row));
+        }
+        return { text, color, behind: colorAt(Math.floor(at.x + at.width / 2), Math.floor(at.y + at.height / 2)), behindAll: [...all] };
+      }),
+    parts,
+  );
 }
 
 export async function serviceWorker(context: BrowserContext): Promise<Worker> {
@@ -540,7 +576,7 @@ export const test = base.extend<{ claude: ClaudePage }>({
         await tab.goto(`https://claude.ai${PATHS[kind]}`);
         return tab;
       },
-      async goTo(kind) {
+      async goTo(kind, path = PATHS[kind]) {
         const next = buildColumn(kind, current);
         await page.evaluate(
           ([url, markup]) => {
@@ -548,7 +584,7 @@ export const test = base.extend<{ claude: ClaudePage }>({
             const col = document.querySelector('[data-column]');
             if (col) col.innerHTML = markup as string;
           },
-          [PATHS[kind], next],
+          [path, next],
         );
       },
       async resize(width, height = 900) {

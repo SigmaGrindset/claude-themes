@@ -18,3 +18,16 @@ export function createGuard(onError: (error: unknown) => void): Guard {
       }
     };
 }
+
+/** Runs every step, also after one that throws, and then throws the first error. */
+export function runAll(...steps: (() => void)[]): void {
+  const errors: unknown[] = [];
+  for (const step of steps) {
+    try {
+      step();
+    } catch (error) {
+      errors.push(error);
+    }
+  }
+  if (errors.length) throw errors[0];
+}

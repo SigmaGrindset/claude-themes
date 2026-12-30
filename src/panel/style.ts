@@ -63,8 +63,11 @@ select{appearance:none;display:block;width:100%;padding:4px 26px 4px 9px;border:
 .accents [aria-pressed=true]:focus-visible{box-shadow:0 0 0 4px ${colors.menu},0 0 0 5px ${accent}}
 
 .note{margin-bottom:14px}
+.problem{color:${muted}}
+.problem:has(>.report:not([hidden])){margin-top:10px}
 .foot{display:flex;justify-content:space-between;margin-top:10px;padding-top:11px;border-top:${line}}
 .quiet{padding:3px 0;color:${muted}}
+.report{padding:0;text-decoration:underline}
 .quiet:hover{color:${colors.text}}
 .quiet[aria-disabled=true]{opacity:.5;cursor:default;color:${muted}}
 
