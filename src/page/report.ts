@@ -1,10 +1,16 @@
 import { fontStates } from '../fonts';
 import { CANVAS_ID } from '../scenes/player';
-import { h, hooks, MAIN_AREA, MESSAGE_EDITORS, REPORTED_VALUES } from './hooks';
+import { CODE_CLASS, h, hooks, MAIN_AREA, MESSAGE, MESSAGE_EDITORS, REPORTED_VALUES } from './hooks';
 
 const FILE_NAME = 'claude-themes-report.txt';
-const STYLES = ['background-color', 'background-image', 'position', 'overflow', 'width', 'max-width', 'padding', 'margin', 'gap', 'z-index', 'isolation', 'contain', 'backdrop-filter'];
+const STYLES = [
+  'background-color', 'background-image', 'display', 'position', 'overflow', 'width', 'height', 'max-width', 'padding', 'margin', 'gap', 'z-index',
+  'isolation', 'contain', 'container-type', 'container-name', 'backdrop-filter', 'mask-image', 'box-shadow',
+];
 const HIDDEN = '(hidden)';
+
+/** Runs `read` on the page without our styles, or returns null if they aren't on it. */
+type WithoutTheme = <T>(read: () => T) => T | null;
 
 // The report never reads text. What it does read can still carry a title, a file name or an address, so everything
 // goes through one of these, and what doesn't look like claude.ai's own code is left out.
@@ -18,6 +24,23 @@ const className = (name: string) => {
   return /^@?[\w:/.%!*()[\]-]{1,60}$/.test(short) && !/[0-9a-f]{8}-|\d{6}/i.test(short) ? short : HIDDEN;
 };
 
+// The names highlight.js and Prism give the parts of code.
+const TOKEN_CLASS = new RegExp(
+  `^(token|hljs|hljs-[a-z_-]+|${[
+    'comment prolog doctype cdata punctuation namespace property tag boolean number constant symbol deleted inserted selector attr-name attr-value',
+    'string char builtin operator entity url atrule keyword function class-name regex important variable bold italic parameter template-string',
+    'interpolation template-punctuation decorator annotation function_ class_ inherited__ invoke__ language_ constant_',
+  ].join(' ').replaceAll(' ', '|')})$`,
+);
+
+/** In and around a code block any other class can be the language, so only known ones are shown there. */
+const inOrAroundCode = (el: Element) => el.closest(h.codeBlock) !== null || (el.closest(MESSAGE) !== null && el.querySelector(h.codeBlock) !== null);
+const classNames = (el: Element): string[] => {
+  const names = [...el.classList].map(className);
+  const shown = inOrAroundCode(el) ? names.map((name) => (CODE_CLASS.test(name) || TOKEN_CLASS.test(name) || /^lang(uage)?-\*$/.test(name) ? name : HIDDEN)) : names;
+  return [...new Set(shown)];
+};
+
 const attributeName = (name: string) => (/^data-[a-z0-9-]{1,40}$/.test(name) ? name : HIDDEN);
 
 /** claude.ai's own values are plain words. A file name or an id has a dot, a space or a digit. */
@@ -25,13 +48,15 @@ const attributeValue = (value: string) => (/^[a-z_-]{1,40}$/i.test(value) ? valu
 
 /** Text and addresses in a computed style always come in quotes. */
 const styleValue = (value: string) => (/["']/.test(value) ? HIDDEN : value);
+/** A page can make these up, so they are held to the same rule as attributes. */
+const containerName = (value: string) => value.split(' ').map(attributeValue).join(' ');
 
 /** The browser only keeps a real color, but accepts any words inside a function such as `var()`. */
 const PLAIN_COLOR = /^([a-z]*|(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([\w\s.,%/+-]+\)|var\(--[\w-]{1,40}\))$/i;
 const inlineColor = (value: string) => (PLAIN_COLOR.test(value) ? value : HIDDEN);
 
 function describe(el: Element): string {
-  const classes = [...el.classList].map((name) => `.${className(name)}`).join('');
+  const classes = classNames(el).map((name) => `.${name}`).join('');
   const attributes = el
     .getAttributeNames()
     .filter((name) => name.startsWith('data-') || REPORTED_VALUES.includes(name))
@@ -40,13 +65,23 @@ function describe(el: Element): string {
   return `${tagName(el)}${classes}${attributes.length ? ` [${attributes.join(' ')}]` : ''}`;
 }
 
-const styles = (el: Element) => {
-  const computed = getComputedStyle(el);
-  return STYLES.map((name) => `${name}: ${styleValue(computed.getPropertyValue(name))}`).join('; ');
-};
+/** The value of each of `STYLES`, in that order. */
+type Values = Map<Element, string[]>;
+
+function readValues(elements: Iterable<Element>): Values {
+  return new Map(
+    [...elements].map((el) => {
+      const computed = getComputedStyle(el);
+      return [el, STYLES.map((name) => computed.getPropertyValue(name))];
+    }),
+  );
+}
+
+const list = (values: string[], shown: (i: number) => boolean = () => true) =>
+  STYLES.flatMap((name, i) => (shown(i) ? [`${name}: ${(name === 'container-name' ? containerName : styleValue)(values[i]!)}`] : [])).join('; ');
 
 /** Describes an element and everything it is inside of, up to `<html>`. What was described before is only named by its number. */
-function createDescriber() {
+function createDescriber(now: Values, withoutTheme: Values | null) {
   const numbers = new Map<Element, number>();
   return (el: Element): string[] => {
     const lines: string[] = [];
@@ -54,7 +89,10 @@ function createDescriber() {
       const known = numbers.get(at);
       if (known) return [...lines, `  ${known}. ${tagName(at)}, above`];
       numbers.set(at, numbers.size + 1);
-      lines.push(`  ${numbers.size}. ${describe(at)}`, `     ${styles(at)}`);
+      const values = now.get(at)!;
+      const own = withoutTheme?.get(at) ?? values;
+      lines.push(`  ${numbers.size}. ${describe(at)}`, `     ${list(values)}`);
+      if (own.some((value, i) => value !== values[i])) lines.push(`     without the theme: ${list(own, (i) => own[i] !== values[i])}`);
     }
     return lines;
   };
@@ -77,26 +115,30 @@ function covers(): Element[] {
 
 function codeTokens(): string[] {
   const tokens = [...(document.querySelector(h.codeBlock)?.querySelectorAll<HTMLElement>('span') ?? [])];
-  const classes = new Set(tokens.flatMap((token) => [...token.classList].map(className)));
+  const classes = new Set(tokens.flatMap(classNames));
   const colors = new Set(tokens.map((token) => inlineColor(token.style.color)).filter(Boolean));
   return [`  classes: ${[...classes].join(', ') || 'none'}`, `  colors: ${[...colors].join(', ') || 'none'}`];
 }
 
 /** The page's structure and layout as text, so claude.ai's changes can be followed. It holds no page text, names or addresses. */
-export function pageReport(): string {
+export function pageReport(withoutTheme: WithoutTheme): string {
   const root = document.documentElement;
-  const describeOnce = createDescriber();
+  const found = Object.entries(hooks).map(([name, { selector }]) => ({ name, elements: [...document.querySelectorAll(selector)] }));
   const editors = [...document.querySelectorAll(MESSAGE_EDITORS)];
-  const matches = (count: number) => `${count} ${count === 1 ? 'match' : 'matches'}`;
-
-  const found = Object.entries(hooks).map(([name, { selector }]) => {
-    const elements = document.querySelectorAll(selector);
-    return [`${name}: ${matches(elements.length)}`, ...(elements[0] ? describeOnce(elements[0]) : []), ''];
-  });
   const covering = covers();
+
+  const described = new Set<Element>();
+  for (const el of [...found.flatMap(({ elements }) => elements.slice(0, 1)), ...editors, ...covering]) {
+    for (let at: Element | null = el; at; at = at.parentElement) described.add(at);
+  }
+  const now = readValues(described);
+  const own = withoutTheme(() => readValues(described));
+  const describeOnce = createDescriber(now, own);
+
   return [
     'Claude themes page report',
     'The structure and layout of the page, without its text.',
+    ...(own ? ['"without the theme" gives claude.ai\'s own values where they differ, in the light or dark mode the theme has set.'] : []),
     '',
     `Themes: ${root.hasAttribute('data-ct') ? 'on' : 'off'}`,
     `Window: ${innerWidth} x ${innerHeight}, pixel ratio ${devicePixelRatio}`,
@@ -105,7 +147,7 @@ export function pageReport(): string {
     'Fonts',
     ...fontStates().map(([name, state]) => `  ${name}: ${state}`),
     '',
-    ...found.flat(),
+    ...found.flatMap(({ name, elements }) => [`${name}: ${elements.length} ${elements.length === 1 ? 'match' : 'matches'}`, ...elements.slice(0, 1).flatMap(describeOnce), '']),
     `Text editors in messages: ${editors.length}`,
     ...editors.flatMap(describeOnce),
     '',
@@ -118,8 +160,8 @@ export function pageReport(): string {
   ].join('\n');
 }
 
-export function saveReport() {
-  const url = URL.createObjectURL(new Blob([pageReport()], { type: 'text/plain' }));
+export function saveReport(withoutTheme: WithoutTheme) {
+  const url = URL.createObjectURL(new Blob([pageReport(withoutTheme)], { type: 'text/plain' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = FILE_NAME;

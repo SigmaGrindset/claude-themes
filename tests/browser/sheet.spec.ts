@@ -85,6 +85,17 @@ test('with less than 80px of scene on each side, the sheet turns 88% solid', asy
   expectBlend(await row(claude.page, FREE_ROW, 900), SHEET_NARROW);
 });
 
+test("the page's own container rules still apply, and the sheet switches at the same width with them", async ({ claude }) => {
+  const { page } = claude;
+  await open(claude, { width: 1252 }, {}, { scene: 'none' });
+  await page.addStyleTag({ content: 'main{container:chat-col / inline-size}@container chat-col (width > 100px){[data-testid=transcript-row]{order:3}}' });
+  expect(await claude.style('main', 'container-name')).toBe('chat-col');
+  expect(await claude.style('[data-testid=transcript-row]', 'order')).toBe('3');
+  expect(sheetIn(await row(page, FREE_ROW, 1252))).toEqual({ left: 80, width: 832 });
+  await page.setViewportSize({ width: 1251, height: 800 });
+  expectBlend((await row(page, FREE_ROW, 1251)).slice(100, 890), SHEET_NARROW);
+});
+
 test('in a narrow window the scene shows faintly through the sheet, and the text keeps a margin', async ({ claude }) => {
   await open(claude, { width: 900 });
   const colors = await row(claude.page, FREE_ROW, 900);
@@ -126,6 +137,24 @@ test('the messages and the message box are 720px wide and start at the same left
   for (const part of ['[data-testid=transcript-list]', '[data-testid=assistant-message]', '[data-chat-input-container]', '[data-cds-part=composer-card]']) {
     expect(await claude.page.locator(part).first().boundingBox(), part).toMatchObject({ x: 470, width: 720 });
   }
+});
+
+test('a scrolling area or a message box inside a message is left as the page has it', async ({ claude }) => {
+  await claude.save(paper());
+  const editor = '<div data-chat-input-container="true" id="editor"><form data-composer-card-holder="true">Edit</form></div>';
+  await claude.open('chat', { messages: [{ from: 'you', html: editor }, { from: 'claude', html: '<div data-autoscroll-container="true" id="log">Log</div>' }] });
+  expect(await claude.style('[data-claude-chat-column]', 'background-image')).toContain('gradient');
+  expect(await claude.style('#log', 'background-image')).toBe('none');
+  expect(await claude.style('main > [data-log] > [data-chat-input-container]', 'box-shadow')).toContain('56px');
+  expect(await claude.style('#editor', 'box-shadow')).toBe('none');
+  expect(await claude.style('#editor', 'max-width')).toBe('768px');
+  expect(await claude.style('#editor', 'padding-left')).toBe('24px');
+});
+
+test('the scrolling area is still found by its second name', async ({ claude }) => {
+  await claude.save(paper());
+  await claude.open('chat', { without: ['data-claude-chat-column'] });
+  expect(await claude.style('[data-autoscroll-container]', 'background-image')).toContain('gradient');
 });
 
 test('panes and notices are solid on chat and new chat, and New chat has no sheet', async ({ claude }) => {

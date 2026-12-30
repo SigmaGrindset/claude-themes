@@ -22,7 +22,7 @@ export default defineContentScript({
     browser.runtime.onMessage.addListener((message) => {
       if (message !== 'toggle-panel') return;
       try {
-        saveReport();
+        saveReport(page.withoutTheme);
       } catch (error) {
         console.error('Claude themes could not save the page report', error);
       }

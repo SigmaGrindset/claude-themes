@@ -14,7 +14,12 @@ describe('layout', () => {
     expect(SHEET_EXTRA).toBe(112);
     const css = layout({ ...paper, width: 600 });
     expect(css).toContain('min(100%, 712px)');
-    expect(css).toContain('@container ct-chat (width < 872px)');
+    expect(css).toContain('@container (width < 872px)');
+  });
+
+  it("leaves the chat page's own container name alone", () => {
+    expect(layout(paper)).toContain('container-type:inline-size !important');
+    expect(layout(paper)).not.toMatch(/container(-name)?:/);
   });
 
   it('gives cards side shadows, and every other sheet a 1px line on each side', () => {

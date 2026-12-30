@@ -36,7 +36,8 @@ export function layout(look: Look): string {
 
   const rules = [
     `${h.sidePanes},${h.notices}{${solid(sheet ?? side)}}`,
-    `${h.chatPage}{container:ct-chat / inline-size !important}`,
+    // The name stays the page's own, or its rules for that name would stop working.
+    `${h.chatPage}{container-type:inline-size !important}`,
     `${inChat(h.messageList, h.composerHolder)}{box-sizing:border-box !important;width:min(100%, ${width}px, 100cqi - ${2 * MARGIN}px) !important;max-width:none !important;margin-inline:auto !important;padding-inline:0 !important}`,
   ];
   if (!sheet) return rules.join('\n');
@@ -51,7 +52,7 @@ export function layout(look: Look): string {
     ...rules,
     `${inChat(h.titleBar)}{${solid(sheet)};border-bottom:1px solid ${line} !important}`,
     `${inChat(h.scroller)}{${strip(sheet)};${pageColor(sheet)}}`,
-    `@container ct-chat (width < ${width + SHEET_EXTRA + 2 * SCENE_BESIDE}px){${inChat(h.scroller)}{${strip(`color-mix(in srgb, ${sheet} ${NARROW_SOLID}%, transparent)`)}}}`,
+    `@container (width < ${width + SHEET_EXTRA + 2 * SCENE_BESIDE}px){${inChat(h.scroller)}{${strip(`color-mix(in srgb, ${sheet} ${NARROW_SOLID}%, transparent)`)}}}`,
     // Messages scroll under the message box, so it is solid as far as the sheet reaches, also where the sheet is not.
     `${inChat(h.composerHolder)}{background:${sheet} !important;box-shadow:-${toSheetEdge}px 0 ${sheet},${toSheetEdge}px 0 ${sheet} !important}`,
     `${inChat(h.composerChin)}{background:transparent !important}`,

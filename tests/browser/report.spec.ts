@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { hooks } from '../../src/page/hooks';
-import { test, expect, type ClaudePage, type Message, type PageOptions } from './claude';
+import { test, expect, longChat, type ClaudePage, type Message, type PageOptions } from './claude';
 
 const PAPER = { on: true, theme: 'paper', tweaks: {} };
 const OFF = { on: false, theme: 'paper', tweaks: {} };
@@ -21,6 +21,19 @@ const section = (text: string, heading: string) => {
   return lines.slice(start + 1, lines.indexOf('', start));
 };
 
+const THEMELESS = '     without the theme: ';
+const valuesIn = (line: string) => Object.fromEntries(line.trim().split('; ').map((pair) => [pair.slice(0, pair.indexOf(': ')), pair.slice(pair.indexOf(': ') + 2)]));
+/** The described elements: how each is named, its values, and the ones it has without the theme where those differ. */
+const described = (text: string) => {
+  const lines = text.split('\n');
+  return lines.flatMap((line, i) => {
+    if (!/^ {2}\d+\. (?!.*, above$)/.test(line)) return [];
+    const third = lines[i + 2]!;
+    return [{ name: line.replace(/^ {2}\d+\. /, ''), now: valuesIn(lines[i + 1]!), without: third.startsWith(THEMELESS) ? valuesIn(third.slice(THEMELESS.length)) : null }];
+  });
+};
+const describedAs = (text: string, part: string) => described(text).find(({ name }) => name.includes(part))!;
+
 // Every word is made up, so finding one in the report means that page content got into it.
 const TITLE = 'Quibbledorf marzipanov';
 const MESSAGES: Message[] = [
@@ -28,7 +41,7 @@ const MESSAGES: Message[] = [
   {
     from: 'claude',
     html: `<p>wobblethorpe</p><x-flumadiddle>flumadiddle</x-flumadiddle>
-<div data-not-prose="true"><div role="group"><pre class="code-block__code language-kerfuffleton.txt"><code class="lang-kerfuffleton"><span class="token keyword" style="color:rgb(198, 120, 221)">gobsmackery</span> <span class="token string" style="color:rgb(152, 195, 121);--word:'gobsmackery'">gobsmackery</span> <span class="token keyword" style="color:rgb(198, 120, 221)">gobsmackery</span> <span class="lang-gobsmackery" style="color:var(--word, 'gobsmackery')">x</span><span style="color:var(--word, gobsmackery too)">x</span><span style="color:var(--shiki-token-comment)">x</span></code></pre></div></div>`,
+<div data-not-prose="true" class="kerfuffleton"><div role="group" class="flex language_kerfuffleton"><pre class="code-block__code hljs kerfuffleton language-kerfuffleton.txt"><code class="lang-kerfuffleton"><span class="token keyword" style="color:rgb(198, 120, 221)">gobsmackery</span> <span class="token string hljs-string language_gobsmackery gobsmackery" style="color:rgb(152, 195, 121);--word:'gobsmackery'">gobsmackery</span> <span class="token keyword" style="color:rgb(198, 120, 221)">gobsmackery</span> <span class="lang-gobsmackery" style="color:var(--word, 'gobsmackery')">x</span><span style="color:var(--word, gobsmackery too)">x</span><span style="color:var(--shiki-token-comment)">x</span></code></pre></div></div>`,
   },
 ];
 /** Names and content in every place an element can carry them. */
@@ -40,11 +53,12 @@ const SCRIPT = `
     for (const name of ['data-title', 'id', 'title', 'aria-label', 'name', 'data-message-id']) el.setAttribute(name, 'snickerdoodlez');
     el.classList.add('bg-[url(snickerdoodlez.png)]', 'snickerdoodlez@example.com', '3f2a9c1e-snickerdoodlez');
     el.style.setProperty('--title', '"snickerdoodlez"');
+    el.style.setProperty('container-name', 'chat-3f2a9c1e');
   }
   document.querySelector('[data-testid=transcript-row]')?.setAttribute('role', 'snickerdoodlez.pdf');
   document.querySelector('[data-perf-row=human]')?.setAttribute('data-testid', 'my snickerdoodlez');
   const cover = document.createElement('x-snickerdoodlez');
-  cover.setAttribute('style', 'position:absolute;inset:0;pointer-events:none;background:rgb(1, 2, 3) url("blob:snickerdoodlez")');
+  cover.setAttribute('style', 'position:absolute;inset:0;pointer-events:none;background:rgb(1, 2, 3) url("blob:snickerdoodlez");mask-image:url("snickerdoodlez.png")');
   document.querySelector('main')?.append(cover);`;
 const WORDS = ['quibbledorf', 'marzipanov', 'zanzibarov', 'draft', 'wobblethorpe', 'flumadiddle', 'kerfuffleton', 'gobsmackery', 'snickerdoodlez', 'example.com', '3f2a9c1e', 'http', 'blob'];
 const PRIVATE: PageOptions = { title: TITLE, messages: MESSAGES, script: SCRIPT };
@@ -69,12 +83,105 @@ test('the report describes a match and what it is inside of', async ({ claude })
   const text = await report(claude);
   const lines = section(text, 'chatPage: 1 match');
   expect(lines[0]).toMatch(/^ {2}\d+\. main \[data-holds-transcript data-page data-testid=chat-column\]$/);
-  expect(lines[1]).toContain('background-color: rgba(0, 0, 0, 0); background-image: none; position: static; overflow: visible; width: 1020px; max-width: none; padding: 0px;');
-  for (const name of ['margin', 'gap', 'z-index', 'isolation', 'contain', 'backdrop-filter']) expect(lines[1]).toContain(`; ${name}: `);
+  const { now } = describedAs(text, 'data-testid=chat-column');
+  expect(now).toMatchObject({ 'background-color': 'rgba(0, 0, 0, 0)', 'background-image': 'none', display: 'flex', position: 'static', overflow: 'visible', width: '1020px', height: '720px', 'max-width': 'none', padding: '0px', 'container-type': 'inline-size', 'container-name': 'none' });
+  for (const name of ['margin', 'gap', 'z-index', 'isolation', 'contain', 'backdrop-filter', 'mask-image', 'box-shadow']) expect(now).toHaveProperty(name);
   // The sidebar comes first in the report, so what they share is described there.
   expect(text).toMatch(/\n {2}\d+\. html\.cds-root \[data-ct data-mode=light data-theme=claude\]\n/);
   expect(section(text, 'sidebar: 1 match').filter((line) => /^ {2}\d+\. /.test(line)).map((line) => /\d+\. ([a-z]+)/.exec(line)![1])).toEqual(['div', 'aside', 'div', 'body', 'html']);
   expect(lines.at(-1)).toMatch(/^ {2}\d+\. [a-z]+, above$/);
+});
+
+test("the report also gives the page's own values, where the theme changes them", async ({ claude }) => {
+  await claude.save(PAPER);
+  await claude.open('chat', { mode: 'dark', notice: true });
+  const text = await report(claude);
+  expect(describedAs(text, 'data-testid=transcript-list')).toMatchObject({
+    now: { width: '720px', 'max-width': 'none', padding: '0px' },
+    without: { width: '768px', 'max-width': '768px', padding: '0px 24px' },
+  });
+  for (const { name, now, without } of described(text)) {
+    for (const [property, value] of Object.entries(without ?? {})) expect(now[property], `${property} of ${name}`).not.toBe(value);
+  }
+  // The theme switches the page to light, so that is what its own values are read in.
+  const untouched = await claude.withoutExtension('chat', { mode: 'light', notice: true });
+  for (const part of ['[data-testid=chat-column]', '[data-claude-chat-column]', '[data-testid=chat-header]', '[data-testid=transcript-list]', '[data-chat-input-container]', '[data-shows]', '[data-notice]', '.cds-message-bubble', '[data-reply-words]']) {
+    const { now, without } = describedAs(text, part.replace(/[[\]]/g, ''));
+    const own = await untouched.locator(part).first().evaluate((el, names) => Object.fromEntries(names.map((property) => [property, getComputedStyle(el).getPropertyValue(property)])), Object.keys(now));
+    expect({ ...now, ...without }, part).toEqual(own);
+  }
+});
+
+test('making the report changes nothing on the page', async ({ claude }) => {
+  const { page } = claude;
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await claude.save({ ...PAPER, tweaks: { paper: { width: 560 } } });
+  const long = '<p>' + 'Some more words to fill a few lines. '.repeat(20) + '</p>';
+  await claude.open('chat', { messages: longChat.map((message) => ({ ...message, html: message.html + long })) });
+  await expect(page.locator('#ct-scene')).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => page.evaluate(() => [...document.fonts].filter((font) => font.family.includes('CT ')).length), { timeout: 15_000 }).toBe(8);
+  await page.addStyleTag({ content: '[data-log]{scroll-behavior:smooth}*{transition:all 4s}[data-testid=transcript-list]{transition:all 4s !important}' });
+  await page.evaluate(() => {
+    const world = window as unknown as { started: string[] };
+    world.started = [];
+    document.addEventListener('transitionrun', (event) => world.started.push(event.propertyName), true);
+    const own = new CSSStyleSheet();
+    own.replaceSync('.own{color:red}');
+    document.adoptedStyleSheets = [own, ...document.adoptedStyleSheets];
+  });
+  const state = () =>
+    page.evaluate(async () => {
+      for (let i = 0; i < 3; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
+      const scroller = document.querySelector('[data-claude-chat-column]')!;
+      const sheets = document.adoptedStyleSheets.map((sheet) => sheet.cssRules[0]!.cssText.slice(0, 20));
+      return { top: scroller.scrollTop, sheets, transition: getComputedStyle(scroller).transitionDuration, running: document.getAnimations().length, started: (window as unknown as { started: string[] }).started };
+    });
+  // At the top there is no scroll position to put back, which would apply the theme along the way.
+  for (const share of [0, 0.4, 1]) {
+    await page.locator('[data-claude-chat-column]').evaluate((el, at) => el.scrollTo({ top: at * (el.scrollHeight - el.clientHeight), behavior: 'instant' }), share);
+    const before = await state();
+    expect(before).toMatchObject({ transition: '4s', running: 0, started: [] });
+    const picture = await page.screenshot();
+    await page.evaluate(() => {
+      const world = window as unknown as { tops: Set<number> };
+      const tops = (world.tops = new Set());
+      const scroller = document.querySelector('[data-claude-chat-column]')!;
+      const watch = () => {
+        tops.add(scroller.scrollTop);
+        if (world.tops === tops) requestAnimationFrame(watch);
+      };
+      watch();
+    });
+    const text = await report(claude);
+    expect(await page.evaluate(() => [...(window as unknown as { tops: Set<number> }).tops]), 'scroll position in every frame').toEqual([before.top]);
+    expect(await state()).toEqual(before);
+    expect(picture.equals(await page.screenshot())).toBe(true);
+    // With transitions on, these would still have the theme's values.
+    expect(describedAs(text, 'data-testid=transcript-list').without).toMatchObject({ width: '768px', padding: '0px 24px' });
+    expect(describedAs(text, 'data-testid=chat-header').without).toHaveProperty('background-color');
+  }
+});
+
+test('the theme stays when making the report fails', async ({ claude }) => {
+  const { page } = claude;
+  await claude.save(PAPER);
+  await claude.open('chat', { messages: longChat });
+  await page.locator('[data-claude-chat-column]').evaluate((el) => el.scrollTo(0, 300));
+  await claude.inExtension(() => {
+    const real = window.getComputedStyle;
+    const themed = document.adoptedStyleSheets[0]!;
+    window.getComputedStyle = (...args) => {
+      if (!document.adoptedStyleSheets.includes(themed)) throw new Error('made up');
+      return real(...args);
+    };
+  });
+  const failed = page.waitForEvent('console', (message) => message.text().startsWith('Claude themes could not save the page report'));
+  await claude.clickToolbarIcon();
+  await failed;
+  await expect(page.locator('html')).toHaveAttribute('data-ct', 'paper');
+  expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(1);
+  expect(await claude.style('[data-testid=transcript-list]', 'max-width')).toBe('none');
+  expect(await page.locator('[data-claude-chat-column]').evaluate((el) => el.scrollTop)).toBe(300);
 });
 
 test('the report shows no page content, whatever carries it', async ({ claude }) => {
@@ -85,7 +192,7 @@ test('the report shows no page content, whatever carries it', async ({ claude })
   for (const word of WORDS) expect(text.toLowerCase(), word).not.toContain(word);
   expect(text).toContain('data-title');
   expect(text).not.toContain('data-title=');
-  expect(text).toContain('language-*');
+  expect(text).toContain('pre.code-block__code.hljs.(hidden).language-*');
   expect(text).toContain('(custom element)');
 });
 
@@ -118,7 +225,7 @@ test('the report shows an open message editor, and the colors of the code', asyn
   const editors = section(text, 'Text editors in messages: 1');
   expect(editors[0]).toMatch(/^ {2}\d+\. textarea\.bg-surface-1\.editorish/);
   expect(editors[1]).toContain('background-color: ');
-  expect(section(text, 'Code tokens in the first code block')).toEqual(['  classes: token, keyword, string, lang-*', '  colors: rgb(198, 120, 221), rgb(152, 195, 121), (hidden), var(--shiki-token-comment)']);
+  expect(section(text, 'Code tokens in the first code block')).toEqual(['  classes: token, keyword, string, hljs-string, (hidden), lang-*', '  colors: rgb(198, 120, 221), rgb(152, 195, 121), (hidden), var(--shiki-token-comment)']);
 });
 
 test('the report names what could cover the scene', async ({ claude }) => {
@@ -148,7 +255,7 @@ test('the report shows where the canvas is, and the state of the fonts', async (
   await claude.open('chat');
   // From the second visit on, the canvas is added before the page has a head.
   await claude.open('chat');
-  await expect.poll(() => claude.page.evaluate(() => [...document.fonts].filter((font) => font.family.includes('CT ')).length)).toBe(8);
+  await expect.poll(() => claude.page.evaluate(() => [...document.fonts].filter((font) => font.family.includes('CT ')).length), { timeout: 15_000 }).toBe(8);
   const text = await report(claude);
   expect(text).toContain('Inside html: canvas#ct-scene, head, body');
   expect(section(text, 'Fonts')).toEqual(expect.arrayContaining(['  CT Figtree: loaded', '  CT Plex Mono: loaded', '  CT Newsreader: not used']));
@@ -160,6 +267,7 @@ test('the report works while themes are off, also after an error, and on a page 
   const off = await report(claude);
   expect(off).toContain('Themes: off');
   expect(off).toContain('chatPage: 1 match');
+  expect(off).not.toContain('without the theme');
   expect(section(off, 'Opaque over more than a quarter of the main area: 5').map((line) => line.replace(/\d+/, 'N'))).toEqual(['  N. body, above', ...Array<string>(3).fill('  N. div, above'), '  N. main, above']);
 
   await claude.page.evaluate(() => document.body.replaceChildren());
@@ -176,5 +284,7 @@ test('the report works while themes are off, also after an error, and on a page 
   const turnedOff = claude.page.waitForEvent('console', (message) => message.text().startsWith('Claude themes turned itself off'));
   await claude.save(PAPER);
   await turnedOff;
-  expect(await report(claude)).toContain('Themes: off');
+  const afterError = await report(claude);
+  expect(afterError).toContain('Themes: off');
+  expect(afterError).not.toContain('without the theme');
 });
