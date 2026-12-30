@@ -10,8 +10,8 @@ type Kind = 'chat' | 'new' | 'other' | 'code';
 export interface Message {
   from: 'you' | 'claude';
   html: string;
-  /** Whether a reply has claude.ai's line above it that says what Claude did. It has one if this is left out. */
-  status?: boolean;
+  /** Where a reply has claude.ai's line that says what Claude did. It is above the text if this is left out. */
+  status?: 'above' | 'below' | 'none';
   /** Open for editing. Only for your own messages, and the editor holds `html` as it is. */
   editing?: boolean;
   /** The name of an attached file. Only for your own messages. With an empty `html` there is no bubble. */
@@ -33,7 +33,7 @@ export interface PageOptions {
   activity?: boolean;
   /** A notice above the page, and one at the message box. */
   notice?: boolean;
-  /** New chat as a private one: no sidebar, and a note below the message box. */
+  /** New chat as a private one: no sidebar, a dashed line around the card of the message box, and a note below the box. */
   privateChat?: boolean;
   /** An open menu in a nested dark `.cds-root`, as claude.ai renders them. */
   menu?: boolean;
@@ -170,6 +170,9 @@ body{margin:0;overflow:hidden;color:var(--cds-text-primary);font-family:var(--cd
 [data-shut]:not([data-hovering]) .dframe-sidebar{visibility:hidden;translate:-4px}
 [data-phone-sheet] .dframe-sidebar{position:fixed;width:100vw;translate:-100vw}
 .sb-row{display:block;margin:0 8px;padding:6px 12px;border-radius:8px}
+.sb-row:is(:focus-visible,:has(:focus-visible)){box-shadow:inset 0 0 0 1px #257de0,inset 0 0 24px -2px rgb(37 125 224/.2)}
+.sb-row,.sb-row a{outline:0}
+[data-nav-list] ul{margin:0;padding:0;list-style:none}
 [data-stage]{display:flex;position:relative;height:100%;contain:size layout}
 [data-column]{flex:1;display:flex;flex-direction:column;min-width:0}
 [data-shows=banners]:has(>.dframe-root){flex:1;min-height:0}
@@ -209,7 +212,6 @@ article button{padding:0;border:0;background:none;color:inherit;font:inherit}
 [data-cds=Prose]{font-size:var(--cds-font-size-prose);line-height:var(--cds-leading-prose)}
 .standard-markdown{display:grid}
 .standard-markdown>*{margin:12px 0 0}
-.standard-markdown>:first-child{margin-top:0}
 .standard-markdown :is(p,h1,h2,h3){padding:0 55px 0 4px;contain:layout paint}
 .standard-markdown :is(h1,h2,h3){margin-top:24px;font-size:var(--cds-font-size-prose);line-height:var(--cds-leading-prose);font-weight:600;font-variation-settings:var(--cds-font-wght-semibold)}
 .standard-markdown :is(ul,ol){padding:0 55px 0 32px}
@@ -221,12 +223,14 @@ article button{padding:0;border:0;background:none;color:inherit;font:inherit}
 table{width:100%;border-collapse:collapse;text-align:left}
 :is(th,td){padding:8px 16px 8px 4px;border-bottom:1px solid var(--cds-border)}
 .standard-markdown>[data-not-prose]{margin-top:24px;contain:layout paint}
+.standard-markdown>:first-child{margin-top:0}
 [data-not-prose]>[role=group]{position:relative;overflow:hidden;border:1px solid var(--cds-border);border-radius:8px;background:color-mix(in srgb, var(--cds-surface-1) 50%, transparent)}
 [data-not-prose]>[role=group]>div{overflow:auto}
 .code-head{display:flex;justify-content:space-between;padding:7px 14px;color:var(--cds-text-secondary);font-size:12px}
 .code-head button{padding:0;border:0;background:none;color:inherit;font:inherit}
 [data-chat-input-container]{width:100%;position:sticky;bottom:0;z-index:5;margin-top:auto;padding:24px max(12px, (100% - var(--transcript-width, 48rem)) / 2) 0;background:linear-gradient(transparent 23px, var(--cds-surface-1) 0)}
 [data-cds-part=composer-card]{position:relative;padding:8px;border-radius:16px;background:var(--cds-surface-popover);box-shadow:0 4px 20px rgb(0 0 0/.08),0 0 0 1px var(--cds-composer-ring)}
+[data-app-frame]:not(:has(>aside)) [data-cds-part=composer-card]{border:1px dashed color-mix(in srgb, var(--cds-text-primary) 30%, transparent)}
 .composer-row{display:flex;align-items:center;gap:8px;height:28px}
 .composer-row button{width:28px;height:28px;padding:0;border:0;border-radius:8px;background:none;color:inherit;font:inherit}
 .composer-row button:last-child{background:var(--cds-fill-brand);color:var(--cds-on-brand)}
@@ -290,10 +294,10 @@ span[data-control=Panel]{display:contents}
 /** claude.ai has two empty elements in front of a message, which are not shown. */
 const UNSEEN = '<i hidden></i><span hidden></span>';
 
-function messageHtml({ from, html, status = true, editing, attachment }: Message, mode: 'dark' | 'light'): string {
+function messageHtml({ from, html, status = 'above', editing, attachment }: Message, mode: 'dark' | 'light'): string {
   if (from === 'claude') {
-    const turnStatus = status ? '<div data-cds="TurnStatus" data-testid="TurnStatus">Thought for a moment</div>' : '';
-    return `<article data-perf-row="assistant">${UNSEEN}<div data-cds="AssistantMessage" data-testid="assistant-message" data-is-streaming="false"><div>${turnStatus}<div data-reply-words="true"><div><div data-cds="Prose"><div class="standard-markdown">${html}</div></div></div></div></div><div><div data-testid="message-actions" role="toolbar"><button>Copy</button><button>Retry</button></div></div></div></article>`;
+    const turnStatus = (place: Message['status']) => (status === place ? '<div data-cds="TurnStatus" data-testid="TurnStatus">Thought for a moment</div>' : '');
+    return `<article data-perf-row="assistant">${UNSEEN}<div data-cds="AssistantMessage" data-testid="assistant-message" data-is-streaming="false"><div>${turnStatus('above')}<div data-reply-words="true"><div><div data-cds="Prose"><div class="standard-markdown">${html}</div></div></div></div>${turnStatus('below')}</div><div><div data-testid="message-actions" role="toolbar"><button>Copy</button><button>Retry</button></div></div></div></article>`;
   }
   const start = `${UNSEEN}<h3 class="sr-only">You said</h3>`;
   if (editing) {
@@ -320,8 +324,9 @@ const belowBox = `<span style="display:contents"><div data-below-box="true"><div
 const privateNote = '<p data-incognito-note="true">A private chat is not kept, and a line or two of text here says so on every private chat. <a href="/private">Learn more</a></p>';
 const greeting = '<div data-greets="true"><div><div data-testid="greeting"><div><div class="greeting-line text-balance font-voice"><div></div><span>Good evening, Sample</span></div></div></div></div></div>';
 
+/** Some rows are links, others have one in them. */
 const rows = (title = 'Sample chat') =>
-  `<nav class="dframe-sidebar-body" data-nav-list="true"><a class="sb-row" data-row="true" data-selected="true" href="/chat/3f2a9c1e">${title}</a><a class="sb-row" data-row="true" href="/chat/7b1d">Another chat</a></nav>`;
+  `<nav class="dframe-sidebar-body" data-nav-list="true"><a class="sb-row" data-row="true" href="/new">New chat</a><ul><li class="sb-row" data-row="true" data-selected="true"><a href="/chat/3f2a9c1e">${title}</a></li><li class="sb-row" data-row="true"><a href="/chat/7b1d">Another chat</a></li></ul></nav>`;
 
 function column(kind: Kind, { messages = defaultMessages, mode = 'dark', title = 'Sample chat', notice, privateChat }: PageOptions): string {
   const banners = `<div data-shows="banners">${notice ? '<div data-notice="true" role="status">Sample notice</div>' : ''}</div>`;

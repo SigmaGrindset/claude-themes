@@ -97,14 +97,18 @@ function boxEdge(theme: Theme) {
 /** One box around the card of the message box and the row below it. */
 function oneBox({ theme, accent }: Look, on: (...parts: string[]) => string): string[] {
   const edge = boxEdge(theme);
+  // In a private chat claude.ai has a dashed border around the card. Only its bottom is not on the line of the box, so that one stays, as a straight line.
+  const card = {
+    background: 'none', 'box-shadow': 'none', 'border-top-color': 'transparent', 'border-inline-color': 'transparent', 'border-bottom-left-radius': '0', 'border-bottom-right-radius': '0',
+  };
   return [
     `${on(h.composer)}{${solid(theme.colors.field)};${edge.plain}}`,
     `${on(h.composer)}:focus-within{${edge.focused(accent)}}`,
-    `${on(`${h.composer} ${h.composerCard}`)}{${important({ background: 'none', 'box-shadow': 'none' })}}`,
+    `${on(`${h.composer} ${h.composerCard}`)}{${important(card)}}`,
   ];
 }
 
-/** Panes, the message box, and the width and text of a chat. */
+/** Panes, the message box, small corners, the title bar, and the width and text of a chat. */
 function shared(look: Look): string[] {
   const { theme, width, accent } = look;
   const { field } = theme.colors;
@@ -167,7 +171,7 @@ function tiles(look: Look): string[] {
 
     // claude.ai pulls the chat up under the title bar. The margin at its right is for the activity panel, so that one stays.
     `${inChat(h.scroller)}{${important({ 'margin-top': `${GAP}px`, 'padding-top': '0', background: seeThrough(bg, shades(look).paneSolid) })}}`,
-    // The gutters for the scrollbar are the room on both sides of the message box, so it gets as much below it.
+    // The room on both sides of the message box is the gutters for the scrollbar, so it is only there where scrollbars take room. Below the box it always is.
     `${inChat(h.composerHolder)}{${important({ width: '100%', 'padding-bottom': `${GUTTER}px` })};${fadesInto(bg, GUTTER)}}`,
     ...oneBox(look, inChat),
 

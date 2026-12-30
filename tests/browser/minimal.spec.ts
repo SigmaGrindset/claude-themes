@@ -131,6 +131,29 @@ test.describe('the sidebar', () => {
     }
     expect((await leftOf('.sb-row:not([data-selected])')).flat()).not.toContain(accent);
   });
+
+  test("shows claude.ai's focus ring on the current page while it has the keyboard focus", async ({ claude }) => {
+    const { page } = claude;
+    await open(claude, 'chat');
+    const line = await claude.style('.sb-row[data-selected]', 'box-shadow');
+    // In the order of the Tab key: a row that is a link, and one with a link in it.
+    for (const [name, tag] of [['New chat', 'A'], ['Sample chat', 'LI']] as const) {
+      const row = page.locator('.sb-row', { hasText: name });
+      expect(await row.evaluate((el) => el.tagName)).toBe(tag);
+      const setCurrent = (on: boolean) => row.evaluate((el, value) => el.toggleAttribute('data-selected', value), on);
+      const shadow = () => row.evaluate((el) => getComputedStyle(el).boxShadow);
+      await setCurrent(false);
+      expect(await shadow(), name).toBe('none');
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('link', { name })).toBeFocused();
+      const ring = await shadow();
+      expect(ring, name).toContain('inset');
+      await setCurrent(true);
+      expect(await shadow(), name).toBe(ring);
+      await page.getByRole('link', { name }).blur();
+      expect(await shadow(), name).toBe(line);
+    }
+  });
 });
 
 test.describe('the chat', () => {
@@ -247,8 +270,9 @@ test.describe('the labels', () => {
 
   const CASES: [what: string, message: Message, article: string, text: string, top: number][] = [
     ['your message', you('<p>A question</p>'), YOURS, YOUR_TEXT, 24],
-    ['a reply', reply('<p>An answer.</p>', { status: false }), REPLY, REPLY_TEXT, 8],
+    ['a reply', reply('<p>An answer.</p>', { status: 'none' }), REPLY, REPLY_TEXT, 8],
     ["a reply below claude.ai's status line", reply('<p>An answer.</p>'), REPLY, STATUS, 4],
+    ['a reply above a status line', reply('<p>An answer.</p>', { status: 'below' }), REPLY, REPLY_TEXT, 8],
   ];
 
   for (const [what, message, article, text, top] of CASES) {
@@ -322,12 +346,17 @@ test.describe('the labels', () => {
         rows.map((html) => {
           document.querySelector('[data-rocksteady-sizer]')!.insertAdjacentHTML('beforeend', html);
           const article = [...document.querySelectorAll('article')].at(-1)!;
-          const part = article.querySelector('.attachment, [data-not-prose]')!;
-          return { label: getComputedStyle(article, '::before').content, left: part.getBoundingClientRect().left - article.getBoundingClientRect().left };
+          const { left, top } = article.querySelector('.attachment, [data-not-prose]')!.getBoundingClientRect();
+          const row = article.getBoundingClientRect();
+          const label = getComputedStyle(article, '::before');
+          return { label: label.content, labelTop: label.top, left: left - row.left, top: `${top - row.top}px` };
         }),
-      [rowHtml(you('', { attachment: 'notes.txt' }), 98), rowHtml(reply(codeCard, { status: false }), 99)],
+      [rowHtml(you('', { attachment: 'notes.txt' }), 98), rowHtml(reply(codeCard, { status: 'none' }), 99)],
     );
-    expect(seen).toEqual([{ label: '"you" / ""', left: GUTTER + TEXT_START }, { label: '"claude" / ""', left: GUTTER }]);
+    expect(seen).toEqual([
+      { label: '"you" / ""', labelTop: '24px', left: GUTTER + TEXT_START, top: '24px' },
+      { label: '"claude" / ""', labelTop: '8px', left: GUTTER, top: '8px' },
+    ]);
   });
 });
 
@@ -342,11 +371,21 @@ test.describe('your message', () => {
     for (const [property, value] of [['background-color', CLEAR], ['box-shadow', 'none'], ['padding', '0px'], ['border-radius', '0px']] as const) await expect(page.locator(BUBBLE)).toHaveCSS(property, value);
   });
 
-  test('opens the normal editor next to its label, as wide as the messages', async ({ claude }) => {
+  test('opens the normal editor next to its label, or below it in a narrow chat, as wide as the messages', async ({ claude }) => {
     const { page } = claude;
     await open(claude, 'chat', { messages: [you('A question', { editing: true })] });
-    const { left, right } = await edgesOf(page, YOURS);
-    for (const part of [BUBBLE, '[data-cds=TextArea]']) expect(await edgesOf(page, part), part).toMatchObject({ left: left + GUTTER, right });
+    for (const [width, beside, above] of [[1500, GUTTER, 0], [500, 0, LINE_HEIGHT]] as const) {
+      await claude.resize(width);
+      const at = `at ${width}px`;
+      const { left, top, right } = await edgesOf(page, YOURS);
+      for (const part of [BUBBLE, '[data-cds=TextArea]']) expect(await edgesOf(page, part), `${part} ${at}`).toMatchObject({ left: left + beside, right });
+      expect((await edgesOf(page, BUBBLE)).top - top, at).toBeCloseTo(24 + above, 1);
+      const label = await page.locator(YOURS).evaluate((el) => {
+        const style = getComputedStyle(el, '::before');
+        return { content: style.content, left: style.left, top: style.top };
+      });
+      expect(label, at).toEqual({ content: '"you" / ""', left: `${TEXT_START}px`, top: '24px' });
+    }
     expect(await claude.style(BUBBLE, 'padding')).toBe('12px 16px');
     expect(await claude.style(BUBBLE, 'background-color')).toBe(css(colors.field));
     expect(await claude.style(BUBBLE, 'border-radius')).toBe('0px');

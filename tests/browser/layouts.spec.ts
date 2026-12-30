@@ -576,6 +576,24 @@ test.describe('New chat', () => {
   });
 
   for (const theme of THEME_IDS) {
+    test(`the message box of a private chat has nothing dashed around it in ${theme}, only above the row below the card`, async ({ claude }) => {
+      const { page } = claude;
+      await claude.save(plain(theme));
+      await claude.open('new', { privateChat: true });
+      await expectTheme(claude, theme);
+      // Between the corners, which are round in some themes.
+      const colorsAlong = async (edge: { x: number; y: number; width: number; height: number }) => new Set((await pixels(page, edge)).flat()).size;
+      const { x, y, width, height } = await boxOf(page, CARD);
+      const sides = { y: y + 20, width: 1, height: height - 40 };
+      expect(await colorsAlong({ x: x + 20, y, width: width - 40, height: 1 }), 'top').toBe(1);
+      expect(await colorsAlong({ x, ...sides }), 'left').toBe(1);
+      expect(await colorsAlong({ x: x + width - 1, ...sides }), 'right').toBe(1);
+      expect(await colorsAlong({ x: x + 20, y: y + height - 1, width: width - 40, height: 1 }), 'bottom').toBeGreaterThan(1);
+      expect(await colorsAlong({ x: x + 1, y: y + height - 2, width: width - 2, height: 1 }), 'right above the bottom, where bent ends would be').toBe(1);
+      const own = await claude.withoutExtension('new', { privateChat: true });
+      expect(height).toBe((await boxOf(own, CARD)).height);
+    });
+
     test(`the note in a private chat is on a surface with room around it in ${theme}`, async ({ claude }) => {
       const { page } = claude;
       const NOTE = '[data-incognito-note]';

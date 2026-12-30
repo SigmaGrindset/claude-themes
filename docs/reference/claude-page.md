@@ -95,6 +95,7 @@ Measured 2026-12-30 in a 1277 x 1262 window with the sidebar open, which leaves 
 - `[data-app-frame]`: flow-root, `position: relative`, as large as the window. In a private chat it has a margin of 50px 8px 8px, a radius of 16px and no `aside`.
 - The `aside` in it: floats at the left, relative, 288px wide, full height, see-through.
 - Sidebar: `position: absolute` in the `aside`, inset 0, 288px wide, z-index 20, container name `df-sidebar` (container type normal). Its rows, `.sb-row`, have a radius of 8px.
+- A row is a link, or an `li` with a link in it. While either has `:focus-visible`, the row has claude.ai's focus ring as a `box-shadow`: `0 0 0 1px inset` and a glow.
 - `body`: `overflow: hidden`. Nothing scrolls but the areas below.
 - `[data-stage]`: flex, `position: relative`, `contain: size layout`. It takes the room next to the `aside`.
 
@@ -122,7 +123,7 @@ Measured 2026-12-30 in a 1277 x 1262 window with the sidebar open, which leaves 
 | Article, Claude's | same `max-width`, padding 8px 16px 0 | flow-root |
 | Your bubble | `max-width: 85%`, padding 12px 16px, gap 8px, radius 6px | flex, relative, at the right edge |
 | Reply text | full width of the article | grid. The text of a paragraph starts 4px in and ends 53px before the right edge. Tables and code take the full width |
-| `[data-not-prose]` | margin of 1.5em on top | `contain: layout paint` |
+| `[data-not-prose]` | margin of 1.5em on top, none at the start of a reply | `contain: layout paint` |
 | Code card, `div[role=group]` in there | full width, 33px higher than the code for its header | relative, half see-through background |
 | Code block, `pre` | padding 14px | the element around it scrolls sideways |
 | Message box holder | full width, padding 24px on top, and on the sides what centers a box of 48rem | sticky at the bottom, z-index 5. The top 23px of its background are see-through |
@@ -178,7 +179,7 @@ article[data-perf-row=assistant]
   div > div[data-testid=message-actions][role=toolbar]         24px high, shown on hover
 ```
 
-Paragraphs, headings and tables have `contain: layout paint`, which cuts off what reaches out of them, such as a shadow.
+Paragraphs, headings and tables have `contain: layout paint`, which cuts off what reaches out of them, such as a shadow. The line with `TurnStatus` can also come after some text, and then it isn't the first child.
 
 ### Editor for a sent message
 
@@ -198,6 +199,7 @@ Measured 2026-12-30 in a 1500 x 900 window. From 900px up, the two margins above
 - `fieldset`: 656 x 147. The card in it is 103px high with 8px padding, the footer 44px high with padding 0 6px and muted text.
 - `[data-below-box]`: 656px wide and 0px high, and its content overflows it. The wrapper in it is a flow-root 16px below the box, the inner part has margin 32px 0 0 and padding 0 4px. The row with the heading is 28px high, with muted text. The list is a grid of three with 8px padding on top, and its cards are 205 x 143 and solid.
 - `[data-incognito-note]`: 592px wide, centered, margin 40px 0 0, padding 0 8px. Three centered lines of 20px in the muted color, with a link in the accent color.
+- In a private chat the card of the message box has a 1px dashed border in the text color at about 30%.
 
 What changes with the width of the window. Where between two measured widths it changes is unknown.
 

@@ -18,6 +18,9 @@ const any = (...selectors: string[]) => (selectors.length > 1 ? `:is(${selectors
 const SIDEBAR = '[data-testid=sidebar]';
 const CHAT_SCROLLER = '[data-claude-chat-column]';
 const MESSAGE_LIST = '[data-testid=transcript-list]';
+/** An open artifact or file, next to the chat page. */
+export const SIDE_PANE = '[data-testid=chat-side-pane]';
+const ACTIVITY_PANEL = '[data-testid=activity-panel]';
 const CODE_BLOCK = 'pre.code-block__code';
 
 /** Where the page keeps its mode: dark, light or system. */
@@ -57,7 +60,7 @@ export const hooks: Record<HookName, Hook> = {
   newPage: { selector: '[data-new-page-scroll-column]', label: 'new chat page', on: 'new' },
   greeting: { selector: '[data-testid=greeting]', label: 'greeting', on: 'new' },
   belowBox: { selector: '[data-below-box]', label: 'section below the message box', on: 'new' },
-  sidePanes: { selector: any('[data-testid=chat-side-pane]', '[data-testid=activity-panel]'), label: 'side panes', on: 'any' },
+  sidePanes: { selector: any(SIDE_PANE, ACTIVITY_PANEL), label: 'side panes', on: 'any' },
   notices: { selector: '[data-shows=banners] > :not(.dframe-root)', label: 'notices', on: 'any' },
   wrappers: { selector: any('body', '[data-app-frame]', '[data-stage]', '[data-column]', '[data-shows=banners]', 'main[data-page]'), label: 'page background', on: 'any' },
   frame: { selector: '.dframe-root', label: 'sidebar frame', on: 'any' },
@@ -80,11 +83,10 @@ export const OPEN_SIDEBAR = '[data-app-frame]:not([data-shut]) > aside';
 export const SIDEBAR_BOX = '.dframe-sidebar';
 /** What can be clicked in the sidebar: pages and chats. */
 export const SIDEBAR_ROWS = '.sb-row';
-export const CURRENT_ROW = `${SIDEBAR_ROWS}[data-selected]`;
-/** An open artifact or file, next to the chat page. */
-export const SIDE_PANE = '[data-testid=chat-side-pane]';
+/** The row of the current page. Not while it or the link in it has the keyboard focus, which claude.ai shows with a shadow on the row. */
+export const CURRENT_ROW = `${SIDEBAR_ROWS}[data-selected]:not(:focus-visible, :has(:focus-visible))`;
 /** The activity panel as a column next to the messages. With any other width it is a card over them, or on its way out. */
-export const ACTIVITY_COLUMN = '[data-testid=activity-panel][style*="width: 17.5rem"]';
+export const ACTIVITY_COLUMN = `${ACTIVITY_PANEL}[style*="width: 17.5rem"]`;
 /** A see-through, blurred layer that claude.ai puts over the title bar's own background. */
 export const TITLE_BAR_LAYER = `${h.titleBar}::before`;
 /** The variable that limits the width of the messages on claude.ai. */
@@ -107,8 +109,8 @@ export const SENT = { message: `${h.userMessage}:not(${EDITED})`, bubble: `${h.u
 /** The columns that hold the parts of a message. Without a limit, a long word makes them wider than the chat. */
 export const TEXT_GRIDS = [h.userText, '.standard-markdown'];
 const REPLY = 'article[data-perf-row=assistant]';
-/** Your message and a reply in the list, each with the space around it. Most replies start with a line that says what Claude did. */
-export const ARTICLES = { yours: 'article[data-perf-row=human]', reply: REPLY, replyWithStatus: `${REPLY}:has([data-testid=TurnStatus])` };
+/** Your message and a reply in the list, each with the space around it. Most replies start with a line that says what Claude did. It can also come after some text. */
+export const ARTICLES = { yours: 'article[data-perf-row=human]', reply: REPLY, replyWithStatus: `${REPLY}:has([data-testid=TurnStatus]:first-child)` };
 const inReply = (tags: string) => `${h.replyText} :is(${tags}):not([data-not-prose] *)`;
 /** Headings that belong to the text of a reply, not to a card or a widget in it. */
 export const REPLY_HEADINGS = { large: inReply('h1, h2'), small: inReply('h3, h4, h5, h6') };
