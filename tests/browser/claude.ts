@@ -15,7 +15,14 @@ export interface PageOptions {
   messages?: Message[];
   /** Single attributes or classes to leave out, such as "data-testid=sidebar" or ".cds-message-bubble". */
   without?: string[];
+  /** The chat's title, in the title bar and the sidebar. */
+  title?: string;
+  /** An artifact pane, 400px wide. */
   sidePane?: boolean;
+  /** The activity pane, 280px wide. */
+  activity?: boolean;
+  /** A notice above the page. */
+  notice?: boolean;
   /** An open menu in a nested dark `.cds-root`, as claude.ai renders them. */
   menu?: boolean;
   /** Runs as the page's own script, so after the content script. */
@@ -57,6 +64,9 @@ export const defaultMessages: Message[] = [
 <table><thead><tr><th>Name</th><th>Size</th></tr></thead><tbody><tr><td>Small</td><td>1</td></tr><tr><td>Large</td><td>3</td></tr></tbody></table>`,
   },
 ];
+
+/** Enough messages to scroll at any window height the tests use. */
+export const longChat: Message[] = Array.from({ length: 12 }, () => defaultMessages).flat();
 
 // Dark values come from docs/reference/claude-page.md. Light values are invented and only need to differ.
 const VARIABLES = {
@@ -105,7 +115,9 @@ function block(mode: 'dark' | 'light'): string {
 
 const CSS = `${block('dark')}
 ${block('light')}
-html,body,[data-app-frame],[data-stage],[data-column],main{background:var(--cds-surface-1)}
+html,body,[data-app-frame],[data-stage],[data-column],[data-shows=banners],main,[data-chat-input-container],[data-cds=ChatComposerChin]{background:var(--cds-surface-1)}
+*{box-sizing:border-box}
+fieldset{border:0;margin:0;padding:0;min-width:0}
 body{margin:0;color:var(--cds-text-primary);font-family:var(--cds-font-sans)}
 [data-app-frame]{display:flex;height:100vh}
 .dframe-root[data-app-frame-sidebar]{width:260px;flex:none;background:var(--cds-surface-sidebar)}
@@ -114,12 +126,22 @@ body{margin:0;color:var(--cds-text-primary);font-family:var(--cds-font-sans)}
 [data-stage]{flex:1;display:flex;min-width:0}
 [data-column]{flex:1;display:flex;flex-direction:column;min-width:0}
 [data-page]{flex:1;display:flex;flex-direction:column;min-height:0}
-[data-log]{flex:1;overflow:auto}
-.cds-message-bubble{background:var(--cds-bg-user-message);padding:8px 12px;border-radius:12px;width:fit-content}
-pre{font-family:var(--cds-font-mono)}
+[data-page]>header{display:flex;flex:none;align-items:center;justify-content:space-between;height:48px;padding:0 16px}
+[data-log]{flex:1;display:flex;flex-direction:column;overflow:auto}
+[data-testid=transcript-list],[data-chat-input-container]{width:100%;max-width:768px;margin:0 auto;padding:0 24px}
+[data-testid=transcript-row]{padding:12px 0}
+[data-greets]{padding:120px 0 24px;text-align:center;font-size:32px}
+[data-below-box]{width:100%;max-width:768px;margin:0 auto;padding:24px}
+.cds-message-bubble{background:var(--cds-bg-user-message);padding:8px 12px;border-radius:12px;width:fit-content;margin-left:auto}
+[data-chat-input-container]{position:sticky;bottom:0;z-index:1;margin-top:auto}
+[data-cds-part=composer-card]{height:96px;padding:12px;border-radius:var(--cds-radius-composer);background:var(--cds-surface-2);box-shadow:0 0 0 1px var(--cds-composer-ring)}
+[data-cds=ChatComposerChin]{padding:8px;color:var(--cds-text-secondary);font-size:12px;text-align:center}
+[data-notice]{padding:8px 16px}
+pre,code{font-family:var(--cds-font-mono)}
 [role=menu]{background:var(--cds-surface-popover);color:var(--cds-text-primary);padding:8px;width:160px}
 span[data-control=Panel]{display:flex}
-[data-testid=activity-panel],[data-testid=chat-side-pane]{width:280px;background:var(--cds-surface-panel)}
+[data-testid=activity-panel]{width:280px}
+[data-testid=chat-side-pane]{width:400px;background:var(--cds-surface-1)}
 `;
 
 function messageHtml(m: Message): string {
@@ -130,32 +152,35 @@ function messageHtml(m: Message): string {
 }
 
 function composer(form: 'reply' | 'new'): string {
-  return `<div data-chat-input-container="true"><form data-composer-card-holder="true"><fieldset data-cds="ChatComposer" data-form="${form}"><div data-cds-part="composer-card"><div contenteditable="true" role="textbox" aria-label="Message"></div></div><div data-cds="ChatComposerChin"></div></fieldset></form></div>`;
+  return `<div data-chat-input-container="true"><form data-composer-card-holder="true"><fieldset data-cds="ChatComposer" data-form="${form}"><div data-cds-part="composer-card"><div contenteditable="true" role="textbox" aria-label="Message"></div></div><div data-cds="ChatComposerChin">Claude can make mistakes.</div></fieldset></form></div>`;
 }
 
-function column(kind: Kind, messages: Message[], mode: string): string {
+function column(kind: Kind, { messages = defaultMessages, mode = 'dark', title = 'Sample chat', notice }: PageOptions): string {
+  const banners = `<div data-shows="banners">${notice ? '<div data-notice="true" role="status">Sample notice</div>' : ''}</div>`;
   if (kind === 'chat') {
     const turns = messages
       .map((m, i) => `<div class="shell-turn" data-testid="transcript-row" data-index="${i}">${messageHtml(m)}</div>`)
       .join('');
-    return `<div data-shows="banners"></div><main data-page="true" data-holds-transcript="true" data-testid="chat-column"><header role="toolbar" data-testid="chat-header"><span>Sample chat</span></header><div data-log="true" data-autoscroll-container="true" data-claude-chat-column="true"><div data-testid="transcript-list" data-turns="true"><div data-rocksteady-sizer="true">${turns}</div></div>${composer('reply')}</div></main>`;
+    return `${banners}<main data-page="true" data-holds-transcript="true" data-testid="chat-column"><header role="toolbar" data-testid="chat-header"><span>${title}</span><button>Share</button></header><div data-log="true" data-autoscroll-container="true" data-claude-chat-column="true"><div data-testid="transcript-list" data-turns="true"><div data-rocksteady-sizer="true">${turns}</div></div>${composer('reply')}</div></main>`;
   }
   if (kind === 'new') {
-    return `<div data-shows="banners"></div><main data-page="true" data-new-page-scroll-column="true"><header role="toolbar"></header><div data-greets="true"><div><div data-testid="greeting">Good evening</div></div></div><div data-log="true">${composer('new')}<div data-below-box="true"><section data-cds="Collapsible" data-home-artifacts="true"><h2>Recent</h2><a href="/artifacts">All</a><div data-cds="Card">Sample card</div></section></div></div></main>`;
+    return `${banners}<main data-page="true" data-new-page-scroll-column="true"><header role="toolbar"></header><div data-greets="true"><div><div data-testid="greeting">Good evening</div></div></div><div data-log="true">${composer('new')}<div data-below-box="true"><section data-cds="Collapsible" data-home-artifacts="true"><h2>Recent</h2><a href="/artifacts">All</a><div data-cds="Card">Sample card</div></section></div></div></main>`;
   }
   return `<div data-shows="banners"><div class="dframe-root cds-root" data-mode="${mode}"><main class="dframe-content"><h1>Projects</h1><p>Sample page.</p></main></div></div>`;
 }
 
-function sidebar(): string {
-  return `<aside class="dframe-root" data-app-frame-sidebar="true"><div class="dframe-sidebar" data-testid="sidebar"><header data-sidebar-top-bar="true">Claude</header><nav class="dframe-sidebar-body" data-nav-list="true"><a class="sb-row" data-row="true" data-selected="true" href="/chat/3f2a9c1e">Sample chat</a><a class="sb-row" data-row="true" href="/chat/7b1d">Another chat</a></nav><footer data-sidebar-account="true">Account</footer></div></aside>`;
+function sidebar(title = 'Sample chat'): string {
+  return `<aside class="dframe-root" data-app-frame-sidebar="true"><div class="dframe-sidebar" data-testid="sidebar"><header data-sidebar-top-bar="true">Claude</header><nav class="dframe-sidebar-body" data-nav-list="true"><a class="sb-row" data-row="true" data-selected="true" href="/chat/3f2a9c1e">${title}</a><a class="sb-row" data-row="true" href="/chat/7b1d">Another chat</a></nav><footer data-sidebar-account="true">Account</footer></div></aside>`;
 }
 
 function menu(): string {
   return `<div class="cds-root" data-mode="dark" data-testid="menu-host"><div role="menu"><div role="menuitem">Rename</div><div role="menuitem">Delete</div></div></div>`;
 }
 
-function sidePane(): string {
-  return `<span data-control="Panel"><aside data-testid="activity-panel">Activity</aside><div class="bg-surface-1" data-testid="chat-side-pane" data-cds="Panel">Side pane <iframe title="Artifact" srcdoc="<input>"></iframe></div></span>`;
+function panes({ activity, sidePane }: PageOptions): string {
+  if (!activity && !sidePane) return '';
+  const side = '<div class="bg-surface-1" data-testid="chat-side-pane" data-cds="Panel">Side pane <iframe title="Artifact" srcdoc="<input>"></iframe></div>';
+  return `<span data-control="Panel">${activity ? '<aside data-testid="activity-panel">Activity</aside>' : ''}${sidePane ? side : ''}</span>`;
 }
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -180,16 +205,31 @@ function applyWithout(html: string, without: string[]): string {
 }
 
 export function buildColumn(kind: Kind, options: PageOptions = {}): string {
-  return applyWithout(column(kind, options.messages ?? defaultMessages, options.mode ?? 'dark'), options.without ?? []);
+  return applyWithout(column(kind, options), options.without ?? []);
 }
 
 export function buildPage(kind: Kind, options: PageOptions = {}): string {
   const mode = options.mode ?? 'dark';
-  const pane = kind === 'chat' && options.sidePane ? sidePane() : '';
-  const body = `<div data-app-frame="true">${sidebar()}<div data-stage="true" data-perf-region="main"><div data-column="true">${column(kind, options.messages ?? defaultMessages, mode)}</div>${pane}</div></div>`;
+  const body = `<div data-app-frame="true">${sidebar(options.title)}<div data-stage="true" data-perf-region="main"><div data-column="true">${column(kind, options)}</div>${panes(options)}</div></div>`;
   const script = options.script ? `<script>${options.script}</script>` : '';
   const doc = `<!doctype html><html class="cds-root" data-mode="${mode}" data-theme="claude"><head><meta charset="utf-8"><title>Claude</title><style>${CSS}</style></head><body class="bg-surface-1 text-primary font-sans">${body}${options.menu ? menu() : ''}${script}</body></html>`;
   return applyWithout(doc, options.without ?? []);
+}
+
+/** What the screen shows in this part of the window, row by row, as `rgb(r, g, b)`. */
+export async function pixels(page: Page, clip: { x: number; y: number; width: number; height: number }): Promise<string[][]> {
+  const source = `data:image/png;base64,${(await page.screenshot({ clip })).toString('base64')}`;
+  return page.evaluate(async (src) => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const { data } = context.getImageData(0, 0, image.width, image.height);
+    return Array.from({ length: image.height }, (_, y) =>
+      Array.from({ length: image.width }, (_, x) => `rgb(${data.slice((y * image.width + x) * 4, (y * image.width + x) * 4 + 3).join(', ')})`),
+    );
+  }, source);
 }
 
 export async function serviceWorker(context: BrowserContext): Promise<Worker> {

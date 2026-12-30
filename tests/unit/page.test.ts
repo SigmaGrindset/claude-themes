@@ -7,6 +7,8 @@ import type { Settings } from '../../src/settings';
 
 const player = vi.hoisted(() => ({ show: vi.fn<(view: SceneView | null) => void>(), dispose: vi.fn() }));
 vi.mock('../../src/scenes/player', () => ({ createPlayer: () => player }));
+const loadFonts = vi.hoisted(() => vi.fn<(families: string[]) => Promise<void>>(() => Promise.resolve()));
+vi.mock('../../src/fonts', async (original) => ({ ...(await original<object>()), loadFonts }));
 
 class FakeSheet {
   static replaced = 0;
@@ -87,6 +89,14 @@ describe('page', () => {
     const paper = look();
     page.show({ ...paper, theme: { ...paper.theme, mode: 'dark' } });
     expect(player.show.mock.lastCall![0]).toMatchObject({ scene: 'paper', colors: { light: false }, dim: 0, motion: 0 });
+  });
+
+  it('asks for the fonts of the look, and for none on Off', () => {
+    const page = createPage(createGuard(() => {}));
+    page.show(null);
+    expect(loadFonts).not.toHaveBeenCalled();
+    page.show(look({ paper: { font: 'literata' } }));
+    expect(loadFonts.mock.lastCall![0]).toEqual(['literata', 'plexMono']);
   });
 
   it('stops the player on Off, and ends it on dispose', () => {

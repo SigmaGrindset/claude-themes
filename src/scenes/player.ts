@@ -4,6 +4,7 @@ import { createLoop } from './loop';
 import { createPainter, type Painter } from './shared';
 import type { Scene, SceneView } from './types';
 
+export const CANVAS_ID = 'ct-scene';
 const MAX_RATIO = 1.5;
 const COMPILE_CHECK_MS = 50;
 const MAX_TRIES = 5;
@@ -117,7 +118,7 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
   );
   canvas.addEventListener('webglcontextrestored', guard(refresh), { signal });
 
-  canvas.id = 'ct-scene';
+  canvas.id = CANVAS_ID;
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = STYLE;
   root.append(canvas);

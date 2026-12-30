@@ -1,4 +1,5 @@
 import { luminance, mix, parseHex, readable, textOn, toHex, type Hex, type Rgb } from '../color';
+import { stacksFor } from '../fonts';
 import type { Look } from '../settings';
 
 export interface Shades { muted: Hex; accentText: Hex; onAccent: Hex; surfaces: Hex[] }
@@ -45,6 +46,13 @@ const STATUS_TEXT: Record<string, Hex> = {
   'text-git-added': '#32d74b', 'text-git-closed': '#ff6159', 'text-git-conflicting': '#fa832e', 'text-git-draft': '#a6a6a6',
   'text-git-merged': '#b796ff', 'text-git-modified': '#ffd014', 'text-git-removed': '#ff2c56', 'text-diff-added': '#32d74b',
 };
+
+const FONTS = {
+  body: ['--cds-font-sans', '--font-sans', '--font-sans-serif', '--font-ui', '--font-user-message', '--font-claude-response', '--font-serif', '--font-ui-serif'],
+  display: ['--cds-font-sans-display', '--cds-font-voice', '--font-voice'],
+  code: ['--cds-font-mono', '--cds-font-mono-ui', '--font-mono'],
+};
+const WEIGHTS = { body: 400, regular: 400, control: 500, medium: 500, badge: 500, bold: 600, semibold: 600 };
 
 const RAMP_STEPS = [
   ...Array.from({ length: 11 }, (_, i) => i * 10),
@@ -128,6 +136,18 @@ export function variables(look: Look): { root: Vars; frame: Vars; codePage: Vars
   set(['leading-prose'], `${+(theme.textSize * theme.lineHeight).toFixed(2)}px`);
   set(['prose-code-color'], c.keyword);
 
+  const stacks = stacksFor(look);
+  for (const [use, names] of Object.entries(FONTS)) for (const name of names) root[name] = stacks[use as keyof typeof stacks];
+  for (const [name, weight] of Object.entries({ ...WEIGHTS, header: theme.headingWeight })) {
+    set([`font-weight-${name}`], `${weight}`);
+    set([`font-wght-${name}`], `"wght" ${weight}`);
+    // The page puts more axes behind this one, so the comma belongs to the value.
+    set([`font-axis-wght-${name}`], `"wght" ${weight},`);
+  }
+  set(['font-axis-wght'], `"wght" ${WEIGHTS.body},`);
+  set(['prose-weight-heading-serif'], `${theme.headingWeight}`);
+  set(['prose-axis-wght-heading-serif'], `"wght" ${theme.headingWeight},`);
+
   const brighter = luminance(parseHex(c.side)) >= luminance(parseHex(c.bg)) ? [c.side, c.bg] : [c.bg, c.side];
   const grays = ramp(
     dark
@@ -178,4 +198,5 @@ export const LEFT_ALONE: RegExp[] = [
   /^--cds-message-bubble-(?!radius$)/,
   /^--cds-text-wrap-style$/,
   /^--cds-(font-size|leading)-(?!prose$)/,
+  /^--cds-font-weight-os-/,
 ];

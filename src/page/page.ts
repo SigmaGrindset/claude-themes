@@ -1,4 +1,5 @@
 import { parseHex } from '../color';
+import { familiesFor, loadFonts } from '../fonts';
 import type { Guard } from '../guard';
 import { createPlayer } from '../scenes/player';
 import type { SceneView } from '../scenes/types';
@@ -12,6 +13,9 @@ const sceneView = ({ theme, scene, accent, dim, motion }: Look): SceneView => ({
   dim,
   motion,
 });
+
+/** The id only makes the rule stronger than the page's own `!important`. */
+const NO_TRANSITIONS = [':is(*,#ct#ct)', ':is(*,#ct#ct)::before', ':is(*,#ct#ct)::after'].join() + '{transition:none !important}';
 
 export function createPage(guard: Guard) {
   const sheet = new CSSStyleSheet();
@@ -31,6 +35,7 @@ export function createPage(guard: Guard) {
     show(look: Look | null) {
       if (disposed) return;
       if (!look) return detach();
+      void loadFonts(familiesFor(look));
       const next = styleSheet(look);
       if (next !== text) {
         sheet.replaceSync(next);
@@ -40,6 +45,27 @@ export function createPage(guard: Guard) {
       document.documentElement.setAttribute('data-ct', look.theme.id);
       mode.set(look.theme.mode);
       player.show(sceneView(look));
+    },
+    /** Runs `read` while the page has its own styles, and puts everything back before the browser can paint. Returns null if the theme isn't on the page. */
+    withoutTheme<T>(read: () => T): T | null {
+      const sheets = [...document.adoptedStyleSheets];
+      if (!sheets.includes(sheet)) return null;
+      // Without the theme some parts are shorter, and the browser moves what is scrolled too far.
+      const scrolled = [...document.querySelectorAll('*')]
+        .map((el) => ({ el, top: el.scrollTop, left: el.scrollLeft }))
+        .filter(({ top, left }) => top !== 0 || left !== 0);
+      const noTransitions = new CSSStyleSheet();
+      noTransitions.replaceSync(NO_TRANSITIONS);
+      try {
+        document.adoptedStyleSheets = [...sheets.filter((s) => s !== sheet), noTransitions];
+        return read();
+      } finally {
+        document.adoptedStyleSheets = [...sheets, noTransitions];
+        // Applies the theme now, so nothing is left to change when transitions are back.
+        document.documentElement.getBoundingClientRect();
+        for (const { el, top, left } of scrolled) el.scrollTo({ top, left, behavior: 'instant' });
+        document.adoptedStyleSheets = sheets;
+      }
     },
     dispose() {
       detach();

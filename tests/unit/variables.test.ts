@@ -7,8 +7,6 @@ import { defaultLook } from '../../src/themes';
 const paperLook = defaultLook('paper');
 const reference = readFileSync('docs/reference/claude-page.md', 'utf8');
 const referenceNames = [...reference.matchAll(/^(--cds-[\w-]+):/gm)].map((m) => m[1]!);
-// Font families, weights and axes join in Task 5.
-const FONT_AND_WEIGHT = /^--cds-(font-(axis|mono|sans|voice|weight|wght)|prose-(axis|weight))/;
 
 describe('variables', () => {
   it('reads the whole reference file', () => {
@@ -19,7 +17,7 @@ describe('variables', () => {
 
   it('covers every --cds variable in docs/reference/claude-page.md', () => {
     const root = variables(paperLook).root;
-    const missing = referenceNames.filter((n) => !FONT_AND_WEIGHT.test(n) && !(n in root) && !LEFT_ALONE.some((r) => r.test(n)));
+    const missing = referenceNames.filter((n) => !(n in root) && !LEFT_ALONE.some((r) => r.test(n)));
     expect(missing).toEqual([]);
   });
 
@@ -58,6 +56,37 @@ describe('variables', () => {
     expect(codePage['--z1']).toBe('#cfdce2');
     expect(codePage['--t9']).toBe('#1d3448');
     expect(codePage['--accent']).toBe('#0f6283');
+  });
+
+  it('sets the font families of the theme, or the chosen font', () => {
+    const FIGTREE = '"CT Figtree", system-ui, sans-serif';
+    const theme = { ...paperLook.theme, body: 'instrument' as const, display: 'newsreader' as const };
+    const { root } = variables({ ...paperLook, theme });
+    for (const name of ['--cds-font-sans', '--font-sans', '--font-sans-serif', '--font-ui', '--font-user-message', '--font-claude-response', '--font-serif', '--font-ui-serif']) {
+      expect(root[name], name).toMatch(/^"CT Instrument Sans", /);
+      expect(variables({ ...paperLook, theme, font: 'figtree' }).root[name], name).toBe(FIGTREE);
+    }
+    for (const name of ['--cds-font-sans-display', '--cds-font-voice', '--font-voice']) {
+      expect(root[name], name).toMatch(/^"CT Newsreader", .*[^-]serif$/);
+      expect(variables({ ...paperLook, theme, font: 'figtree' }).root[name], name).toBe(FIGTREE);
+    }
+    const mono = variables({ ...paperLook, font: 'system' }).root;
+    for (const name of ['--cds-font-mono', '--cds-font-mono-ui', '--font-mono']) expect(mono[name], name).toMatch(/^"CT Plex Mono", .*monospace$/);
+    expect(mono['--font-ui']).toBe('system-ui, sans-serif');
+    expect(variables({ ...paperLook, font: 'mono' }).root['--font-ui']).toBe(mono['--font-mono']);
+  });
+
+  it('sets every font weight in its three forms', () => {
+    const { root } = variables({ ...paperLook, theme: { ...paperLook.theme, headingWeight: 500 } });
+    const weights = { body: 400, regular: 400, control: 500, medium: 500, badge: 500, bold: 600, semibold: 600, header: 500 };
+    for (const [name, weight] of Object.entries(weights)) {
+      expect(root[`--cds-font-weight-${name}`], name).toBe(`${weight}`);
+      expect(root[`--cds-font-wght-${name}`], name).toBe(`"wght" ${weight}`);
+      expect(root[`--cds-font-axis-wght-${name}`], name).toBe(`"wght" ${weight},`);
+    }
+    expect(root['--cds-font-axis-wght']).toBe('"wght" 400,');
+    expect(root['--cds-prose-weight-heading-serif']).toBe('500');
+    expect(root['--cds-prose-axis-wght-heading-serif']).toBe('"wght" 500,');
   });
 
   it('makes status text readable on every surface', () => {

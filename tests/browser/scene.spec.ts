@@ -1,13 +1,13 @@
 import type { Page } from '@playwright/test';
-import { test, expect, serviceWorker, type ClaudePage } from './claude';
+import { test, expect, pixels, serviceWorker, type ClaudePage } from './claude';
 
 const BG = 'rgb(207, 220, 226)';
 const CLEAR = 'rgba(0, 0, 0, 0)';
 const paper = (tweaks: object = {}) => ({ on: true, theme: 'paper', tweaks: { paper: tweaks } });
 const OFF = { on: false, theme: 'paper', tweaks: {} };
 
-/** A part of the window with only background in it, on every kind of page. */
-const AREA = { x: 400, y: 480, width: 300, height: 200 };
+/** A part of the window with only background in it, on every kind of page: right of the sidebar, clear of the sheet and its shadow, and with paper edges crossing it. */
+const AREA = { x: 264, y: 440, width: 44, height: 260 };
 const SLOW = { timeout: 15_000 };
 test.describe.configure({ timeout: 90_000 });
 
@@ -16,24 +16,9 @@ const pictureOf = (page: Page) => page.screenshot({ clip: AREA });
 
 /** The number of different colors in the area, and its darkest and brightest channel value. */
 async function colorsOf(page: Page) {
-  const source = `data:image/png;base64,${(await pictureOf(page)).toString('base64')}`;
-  return page.evaluate(async (src) => {
-    const image = new Image();
-    image.src = src;
-    await image.decode();
-    const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
-    context.drawImage(image, 0, 0);
-    const { data } = context.getImageData(0, 0, image.width, image.height);
-    const seen = new Set<string>();
-    let [darkest, brightest] = [255, 0];
-    for (let i = 0; i < data.length; i += 4) {
-      const color = [data[i]!, data[i + 1]!, data[i + 2]!];
-      seen.add(color.join());
-      darkest = Math.min(darkest, ...color);
-      brightest = Math.max(brightest, ...color);
-    }
-    return { count: seen.size, darkest, brightest, first: `rgb(${[...seen][0]!.replaceAll(',', ', ')})` };
-  }, source);
+  const seen = [...new Set((await pixels(page, AREA)).flat())];
+  const values = seen.flatMap((color) => color.match(/\d+/g)!.map(Number));
+  return { count: seen.length, darkest: Math.min(...values), brightest: Math.max(...values), first: seen[0] };
 }
 
 async function expectPaper(page: Page) {
@@ -125,7 +110,7 @@ test('the page wrappers are see-through on chat and new chat only', async ({ cla
     for (const selector of selectors) await expect.poll(() => claude.style(selector, 'background-color'), selector).toBe(color);
     expect(await claude.style('html', 'background-color')).toBe(BG);
   };
-  const shared = ['body', '[data-app-frame]', '[data-stage]', '[data-column]'];
+  const shared = ['body', '[data-app-frame]', '[data-stage]', '[data-column]', '[data-shows=banners]'];
   await claude.open('chat');
   await expectWrappers(CLEAR, [...shared, 'main']);
   await claude.goTo('other');
@@ -203,7 +188,9 @@ test('gives up when the page keeps removing the canvas, until the settings chang
 });
 
 test('keeps moving while the focus is inside a frame', async ({ claude }) => {
-  await claude.save(paper({ motion: 2 }));
+  // A window wide enough, and a sheet narrow enough, to keep some scene beside it.
+  await claude.save(paper({ motion: 2, width: 560 }));
+  await claude.page.setViewportSize({ width: 1500, height: 720 });
   await claude.open('chat', { sidePane: true });
   await expectPaper(claude.page);
   await claude.page.frameLocator('iframe').locator('input').click();
@@ -220,8 +207,8 @@ test('stands still while unfocused, redraws on resize, and moves again when the 
   await page.evaluate(() => document.documentElement.setAttribute('data-ct-test-unfocused', ''));
   await expectStill(page);
 
-  await page.setViewportSize({ width: 1100, height: 760 });
-  await expect(canvasOf(page)).toHaveJSProperty('width', 1100);
+  await page.setViewportSize({ width: 1300, height: 760 });
+  await expect(canvasOf(page)).toHaveJSProperty('width', 1300);
   await expectPaper(page);
   await expectStill(page);
 
@@ -248,7 +235,7 @@ test('hides when the graphics context is lost, and draws again when it is back',
     lose.loseContext();
   });
   await expectFlat(page);
-  await page.setViewportSize({ width: 1100, height: 760 });
+  await page.setViewportSize({ width: 1300, height: 760 });
   await expectFlat(page);
   await page.evaluate(() => (window as unknown as { lose: WEBGL_lose_context }).lose.restoreContext());
   await expectPaper(page);
@@ -258,7 +245,7 @@ test('nothing runs where the scene is hidden', async ({ claude }) => {
   await claude.save(paper({ motion: 2 }));
   await claude.open('other');
   await count(claude);
-  await claude.page.setViewportSize({ width: 1100, height: 760 });
+  await claude.page.setViewportSize({ width: 1300, height: 760 });
   await claude.page.evaluate(() => dispatchEvent(new Event('focus')));
   await claude.page.waitForTimeout(1500);
   expect(await ran(claude)).toEqual(NOTHING);
@@ -283,7 +270,7 @@ test('Off leaves nothing running, and turning it on again draws again', async ({
   await claude.save(OFF);
   await expect(canvasOf(page)).toHaveCount(0);
   await count(claude);
-  await page.setViewportSize({ width: 1100, height: 760 });
+  await page.setViewportSize({ width: 1300, height: 760 });
   await page.evaluate(() => {
     dispatchEvent(new Event('focus'));
     document.dispatchEvent(new Event('visibilitychange'));
@@ -307,14 +294,14 @@ test('stops while the tab is hidden, and moves again when it is shown', async ({
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await count(claude);
-  await page.setViewportSize({ width: 1100, height: 760 });
+  await page.setViewportSize({ width: 1300, height: 760 });
   await page.waitForTimeout(1500);
   expect(await ran(claude)).toEqual(NOTHING);
   await claude.inExtension(() => {
     delete (document as { hidden?: boolean }).hidden;
     document.dispatchEvent(new Event('visibilitychange'));
   });
-  await expect(canvasOf(page)).toHaveJSProperty('width', 1100);
+  await expect(canvasOf(page)).toHaveJSProperty('width', 1300);
   await expectPaper(page);
   await expectMoving(page);
 });
@@ -335,7 +322,7 @@ test('an error while drawing turns themes off for good, and leaves nothing runni
   expect(errors).toHaveLength(1);
   await count(claude);
   await claude.save(paper({ motion: 1 }));
-  await page.setViewportSize({ width: 1100, height: 760 });
+  await page.setViewportSize({ width: 1300, height: 760 });
   await page.evaluate(() => dispatchEvent(new Event('focus')));
   await page.waitForTimeout(1500);
   expect(await ran(claude)).toEqual(NOTHING);
@@ -362,7 +349,7 @@ for (const [what, breakIt] of Object.entries(BREAK)) {
     await claude.goTo('chat');
     await expect.poll(() => errors.length, SLOW).toBe(1);
     await expectFlat(claude.page);
-    await claude.page.setViewportSize({ width: 1100, height: 760 });
+    await claude.page.setViewportSize({ width: 1300, height: 760 });
     await claude.save(paper({ dim: 0.1, accent: '#a8482c' }));
     await expect.poll(() => claude.style('html', '--cds-fill-brand')).toBe('#a8482c');
     await expectFlat(claude.page);
@@ -485,6 +472,8 @@ test('draws a still scene once when it appears', async ({ claude }) => {
   await claude.open('chat');
   await expectPaper(claude.page);
   await claude.goTo('other');
+  // Hidden and shown again within one frame, the canvas would still have its picture and not be drawn again.
+  await expectFlat(claude.page);
   await count(claude);
   await claude.goTo('new');
   await expectPaper(claude.page);
