@@ -84,11 +84,11 @@ test('the report describes a match and what it is inside of', async ({ claude })
   const lines = section(text, 'chatPage: 1 match');
   expect(lines[0]).toMatch(/^ {2}\d+\. main \[data-holds-transcript data-page data-testid=chat-column\]$/);
   const { now } = describedAs(text, 'data-testid=chat-column');
-  expect(now).toMatchObject({ 'background-color': 'rgba(0, 0, 0, 0)', 'background-image': 'none', display: 'flex', position: 'static', overflow: 'visible', width: '1020px', height: '720px', 'max-width': 'none', padding: '0px', 'container-type': 'normal', 'container-name': 'none' });
+  expect(now).toMatchObject({ 'background-color': 'rgba(0, 0, 0, 0)', 'background-image': 'none', display: 'flex', position: 'static', overflow: 'visible', width: '992px', height: '720px', 'max-width': 'none', padding: '0px', 'container-type': 'normal', 'container-name': 'none' });
   for (const name of ['margin', 'gap', 'z-index', 'isolation', 'contain', 'backdrop-filter', 'mask-image', 'box-shadow']) expect(now).toHaveProperty(name);
   // The sidebar comes first in the report, so what they share is described there.
   expect(text).toMatch(/\n {2}\d+\. html\.cds-root \[data-ct data-mode=light data-theme=claude\]\n/);
-  expect(section(text, 'sidebar: 1 match').filter((line) => /^ {2}\d+\. /.test(line)).map((line) => /\d+\. ([a-z]+)/.exec(line)![1])).toEqual(['div', 'aside', 'div', 'body', 'html']);
+  expect(section(text, 'sidebar: 1 match').filter((line) => /^ {2}\d+\. /.test(line)).map((line) => /\d+\. ([a-z]+)/.exec(line)![1])).toEqual(['div', 'aside', 'div', 'div', 'div', 'body', 'html']);
   expect(lines.at(-1)).toMatch(/^ {2}\d+\. [a-z]+, above$/);
 });
 
@@ -234,7 +234,7 @@ test('the report names what could cover the scene', async ({ claude }) => {
     const add = (name: string, style: string) => {
       const el = document.createElement('div');
       el.className = name;
-      el.setAttribute('style', `position:absolute;top:0;left:260px;${style}`);
+      el.setAttribute('style', `position:absolute;top:0;left:288px;${style}`);
       document.querySelector('main')!.append(el);
     };
     add('large', 'width:600px;height:400px;background:rgb(1, 2, 3)');

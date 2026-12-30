@@ -7,7 +7,7 @@ Captured 2026-12-29 from Antonio's signed-in Chrome, with the account in dark mo
 ```
 html.cds-root[data-mode][data-theme=claude]
  body.bg-surface-1.text-primary.font-sans
-  div[data-app-frame=true]
+  div#root > div[data-frame-hosted] > div[data-app-frame=true]
    aside.dframe-root[data-app-frame-sidebar=true]
     div.dframe-sidebar[data-testid=sidebar]
      header[data-sidebar-top-bar=true]
@@ -39,6 +39,8 @@ html.cds-root[data-mode][data-theme=claude]
      div[data-testid=chat-side-pane][data-cds=Panel].bg-surface-1
 ```
 
+`/projects` has the same frame, and its `main` fills the stage.
+
 ## Nesting: new chat page
 
 ```
@@ -68,15 +70,41 @@ main[data-page=true][data-new-page-scroll-column=true]
 
 A private chat (`/new?incognito=true`) is the same page without the sidebar, in a frame of the main text color. After the form it has a `p[data-incognito-note]`.
 
+## Nesting: Code page
+
+claude.ai/code has no `[data-app-frame]`.
+
+```
+div[data-frame-hosted] > div > div[data-stage] > div[data-column] > div[data-shows=banners]
+ div.dframe-root.cds-root                          relative, as large as the stage
+  aside.dframe-sidebar                             absolute, inset 0, 288px wide, with a 1px line at the right
+   div[data-testid=sidebar]                        only the lower part of it, 41px from the top
+  main.dframe-content[role=main]                   absolute, inset 0, page color
+   div.dframe-content-inner                        padding 0 0 0 288px
+    [data-testid=primary-pane] div[data-route-outlet][data-holds-transcript]
+```
+
+`data-holds-transcript` is on a `div` here, and on `main` in a chat. There are two `.epitaxy-root`, one of them `display: contents`.
+
 ## Computed layout
 
 Measured 2026-12-30 in a 1277 x 1262 window with the sidebar open, which leaves 989px for the chat page. These are claude.ai's own values, without a theme, as far as they matter for styling.
 
 ### Frame
 
-- Sidebar: 288px wide and as high as the window, `position: absolute`, z-index 20, container name `df-sidebar` (container type normal). The `aside` around it is 288px too, with no gaps.
+- `[data-app-frame]`: flow-root, `position: relative`, as large as the window. In a private chat it has a margin of 50px 8px 8px, a radius of 16px and no `aside`.
+- The `aside` in it: floats at the left, relative, 288px wide, full height, see-through.
+- Sidebar: `position: absolute` in the `aside`, inset 0, 288px wide, z-index 20, container name `df-sidebar` (container type normal). Its rows, `.sb-row`, have a radius of 8px.
+- A row is a link, or an `li` with a link in it. While either has `:focus-visible`, the row has claude.ai's focus ring as a `box-shadow`: `0 0 0 1px inset` and a glow.
 - `body`: `overflow: hidden`. Nothing scrolls but the areas below.
-- `[data-stage]`: flex, `position: relative`, `contain: size layout`.
+- `[data-stage]`: flex, `position: relative`, `contain: size layout`. It takes the room next to the `aside`.
+
+| Sidebar | Frame | What changes |
+|---|---|---|
+| Closed. Always at 700px and narrower | `data-shut`, `data-shut-bare`, `data-collapsed` | The `aside` is 0px wide, z-index 12. The sidebar is hidden and `inert`, as wide as before and 4px further left |
+| Closed, with the pointer on the button at the top left | also `data-hovering` | The sidebar shows over the page, in its normal place |
+| 620px and narrower | also `data-phone-sheet` | The sidebar is `position: fixed` and as large as the window, and out of view at the left until it is opened |
+
 - Background colors of their own: `body` and the scrolling area. The other wrappers are see-through.
 - Nothing from the frame down to a message or the message box is a container, and only the sidebar has a container name.
 
@@ -95,7 +123,7 @@ Measured 2026-12-30 in a 1277 x 1262 window with the sidebar open, which leaves 
 | Article, Claude's | same `max-width`, padding 8px 16px 0 | flow-root |
 | Your bubble | `max-width: 85%`, padding 12px 16px, gap 8px, radius 6px | flex, relative, at the right edge |
 | Reply text | full width of the article | grid. The text of a paragraph starts 4px in and ends 53px before the right edge. Tables and code take the full width |
-| `[data-not-prose]` | margin of 1.5em on top | `contain: layout paint` |
+| `[data-not-prose]` | margin of 1.5em on top, none at the start of a reply | `contain: layout paint` |
 | Code card, `div[role=group]` in there | full width, 33px higher than the code for its header | relative, half see-through background |
 | Code block, `pre` | padding 14px | the element around it scrolls sideways |
 | Message box holder | full width, padding 24px on top, and on the sides what centers a box of 48rem | sticky at the bottom, z-index 5. The top 23px of its background are see-through |
@@ -104,15 +132,24 @@ Measured 2026-12-30 in a 1277 x 1262 window with the sidebar open, which leaves 
 | Message box footer | 40px high, padding 0 8px | flex |
 
 - The round button that scrolls to the end reaches 4px into the message box holder.
-- The bubble and the message box card don't take their radius from `--cds-message-bubble-radius` and `--cds-radius-composer`, because claude.ai sets both again further in. Sidebar rows, code cards and the cards on New chat don't follow `--cds-radius` on the root either (seen in screenshots, not measured).
+- The bubble and the message box card don't take their radius from `--cds-message-bubble-radius` and `--cds-radius-composer`, because claude.ai sets both again further in. Sidebar rows (8px), code cards and the cards on New chat (4px) don't follow `--cds-radius` on the root either.
 - The gutters of the scrolling area are 10px on each side. What is inside can still paint into them, such as a shadow. Only a visible scrollbar cuts it off.
-- Activity panel: 280px, `position: absolute` at the right edge of the stage below the title bar, z-index 30. The scrolling area makes room for it, but the chat page and the title bar keep their width.
-- Side pane: `position: relative` with `overflow: hidden`. It takes half of the stage, and the chat page gets narrower.
+- The message box card has two rows, so it is higher, in a window narrower than 620px.
+
+### Panels
+
+| | Inline style | Position |
+|---|---|---|
+| Activity panel, with a stage of about 800px and wider | `width: 17.5rem`, z-index 30 | Absolute, top 45px, right 0, bottom 0. The scrolling area gets a margin of 280px at the right, and the chat page and the title bar keep their width |
+| The same, closed | the same | The same place, but hidden and `inert`, with `data-motion-rest`. No margin |
+| Activity panel with a narrower stage | `width: 19.25rem`, z-index 30 | A card over the messages, at the top right, with a border of its own. While it closes it is relative and has another width |
+| Side pane | | Relative, flex 1 1 0%, `overflow: hidden`, a 1px line at the left, a header of 45px in it. It takes half of the stage, and the chat page gets narrower |
 
 ### Your message
 
 ```
 article[data-perf-row=human]
+ i, span                                                       empty, not shown. The same in a reply
  h3.sr-only                                                    margin 0 0 -1px
  div[data-cds=UserMessage]                                     flex column, align-items flex-end, gap 8px
   div > div[data-cds=MessageAttachments]                       only with files: full width, flex, wraps, justify-content flex-end, gap 8px
@@ -132,7 +169,7 @@ The bubble sets its own font size (16px), line height (26.88px), weight (400) an
 article[data-perf-row=assistant]
  div[data-testid=assistant-message]                            flex column, gap 8px
   div                                                          flex column, gap 20px
-   div[data-testid=TurnStatus]                                 one line above the reply, margin -6px 0
+   div[data-testid=TurnStatus]                                 one line above the reply, 28px high, margin -6px 0, 14px/20px text in the middle
    div[data-reply-words] > div > div[data-cds=Prose] > div.standard-markdown
     p                                                          padding 0 55px 0 4px
     h3                                                         16px/26.88px, weight 600, margin 24px 0 0, padding as p
@@ -142,7 +179,7 @@ article[data-perf-row=assistant]
   div > div[data-testid=message-actions][role=toolbar]         24px high, shown on hover
 ```
 
-Paragraphs, headings and tables have `contain: layout paint`, which cuts off what reaches out of them, such as a shadow.
+Paragraphs, headings and tables have `contain: layout paint`, which cuts off what reaches out of them, such as a shadow. The line with `TurnStatus` can also come after some text, and then it isn't the first child.
 
 ### Editor for a sent message
 
@@ -162,12 +199,13 @@ Measured 2026-12-30 in a 1500 x 900 window. From 900px up, the two margins above
 - `fieldset`: 656 x 147. The card in it is 103px high with 8px padding, the footer 44px high with padding 0 6px and muted text.
 - `[data-below-box]`: 656px wide and 0px high, and its content overflows it. The wrapper in it is a flow-root 16px below the box, the inner part has margin 32px 0 0 and padding 0 4px. The row with the heading is 28px high, with muted text. The list is a grid of three with 8px padding on top, and its cards are 205 x 143 and solid.
 - `[data-incognito-note]`: 592px wide, centered, margin 40px 0 0, padding 0 8px. Three centered lines of 20px in the muted color, with a link in the accent color.
+- In a private chat the card of the message box has a 1px dashed border in the text color at about 30%.
 
 What changes with the width of the window. Where between two measured widths it changes is unknown.
 
 | Part | 500 and 620 | 760 | 900 and wider |
 |---|---|---|---|
-| Sidebar | hidden | as wide as always | as wide as always |
+| Sidebar | closed | as wide as always | as wide as always |
 | Room beside the message box | 26px | 38px | 74px, more where the column's limit is reached |
 | Margin of the wrapper in `[data-greets]` | 118px 0 0 | 118px 20px 0 | 309px 64px 0 |
 | Right padding of the greeting line | 0.96em | 0.56em | 0.56em |
@@ -193,7 +231,7 @@ Colors are written on the elements themselves, and no class names tell the parts
 
 ## Sidebar and Code page variables
 
-`--df-*` has no values on the root element. The Catppuccin userstyle sets them on `.dframe-root`, and again on `.dframe-sidebar` and `.dframe-card`, which declare their own. It sets `--z0` to `--z6` and `--t0` to `--t9` on `.epitaxy-root` (claude.ai/code). Neither was checked on the live site: the Code page was not captured.
+`--df-*` has no values on the root element. The Catppuccin userstyle sets them on `.dframe-root`, and again on `.dframe-sidebar` and `.dframe-card`, which declare their own. It sets `--z0` to `--z6` and `--t0` to `--t9` on `.epitaxy-root` (claude.ai/code). Neither was checked on the live site.
 
 ## Variables to theme
 

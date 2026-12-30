@@ -54,7 +54,7 @@ test('stars lie over the Aurora scene in dark themes, and over nothing else', as
   await expect(page.locator('#ct-stars')).toHaveAttribute('aria-hidden', 'true');
 
   // Above the greeting, where the sky is the only thing behind them.
-  const [star] = starField(1280, 720).filter(({ x, y }) => x > 280 && x < 1260 && y > 60 && y < 220).sort((a, b) => b.radius - a.radius);
+  const [star] = starField(1280, 720).filter(({ x, y }) => x > 300 && x < 1260 && y > 60 && y < 220).sort((a, b) => b.radius - a.radius);
   const [[color]] = (await pixels(page, { x: Math.floor(star!.x), y: Math.floor(star!.y), width: 1, height: 1 })) as [[string]];
   expect(luminance(color.match(/\d+/g)!.map(Number) as unknown as Rgb)).toBeGreaterThan(0.2);
 
@@ -100,7 +100,7 @@ test('stars stand still while the sky moves', async ({ claude }) => {
   await expectStars(page);
   const stars = () => page.locator('#ct-stars').evaluate((el: HTMLCanvasElement) => el.toDataURL());
   const before = await stars();
-  const sky = { x: 264, y: 60, width: 1000, height: 180 };
+  const sky = { x: 292, y: 60, width: 972, height: 180 };
   const picture = await page.screenshot({ clip: sky });
   await expect.poll(async () => picture.equals(await page.screenshot({ clip: sky })), SLOW).toBe(false);
   expect(await stars()).toBe(before);

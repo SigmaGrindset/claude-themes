@@ -309,14 +309,14 @@ test.describe('replies', () => {
       return found;
     });
 
-  for (const theme of WITH_SHEET) {
+  for (const theme of THEME_IDS) {
     test(`wide tables, long code and long words stay inside the messages in ${theme}`, async ({ claude }) => {
       const { page } = claude;
       await claude.save(plain(theme, { width: 560 }));
       await claude.open('chat', { messages: WIDE });
       await expectTheme(claude, theme);
       for (const width of [1280, 500]) {
-        await page.setViewportSize({ width, height: 900 });
+        await claude.resize(width);
         expect(await outside(page), `at ${width}px`).toEqual([]);
         for (const part of ['main', '[data-claude-chat-column]', 'body']) expect(await tooWide(page, part), `${part} at ${width}px`).toBeLessThanOrEqual(0);
         for (const part of ['.md-table-scroll', '[data-not-prose] > [role=group] > div']) expect(await tooWide(page, part), `${part} at ${width}px`).toBeGreaterThan(100);
@@ -328,15 +328,15 @@ test.describe('replies', () => {
 test.describe('the message box', () => {
   for (const theme of THEME_IDS) {
     test(`is a field with ${theme === 'paper' ? 'a shadow' : 'a thin line around it'} in ${theme}, and has the accent color around it while it has the focus`, async ({ claude }) => {
-      const { radius, radiusSmall, defaults } = themes[theme];
+      const { radiusSmall, defaults } = themes[theme];
       const SHADOW = theme === 'paper' ? ['rgba(20, 45, 62, 0.24) 0px 1px 2px 0px', 'rgba(20, 45, 62, 0.4) 0px 12px 26px -10px'] : [];
       await claude.save(plain(theme));
-      // On New chat the row below the card is inside the box too.
-      for (const [kind, box, height] of [['chat', CARD, 44], ['new', BOX, 147]] as const) {
+      // On New chat the row below the card is inside the box too, and in Minimal everywhere.
+      for (const [kind, box, height] of [['chat', theme === 'minimal' ? BOX : CARD, theme === 'minimal' ? 84 : 44], ['new', BOX, 147]] as const) {
         await claude.open(kind);
         await expectTheme(claude, theme);
         expect(await claude.style(box, 'background-color')).toBe(colorOf(theme, 'field'));
-        expect(await claude.style(box, 'border-radius')).toBe(theme === 'paper' ? '6px' : `${radius + 4}px`);
+        expect(await claude.style(box, 'border-radius')).toBe({ minimal: '0px', aurora: '14px', paper: '6px', dunes: '6px' }[theme]);
         expect(await claude.style(`${CARD} button`, 'border-radius')).toBe(`${radiusSmall}px`);
         const edge = async () => (await claude.style(box, 'box-shadow')).split(/, (?=rgb)/);
         const [line, ...shadow] = await edge();
@@ -347,7 +347,7 @@ test.describe('the message box', () => {
         expect(await edge()).toEqual([`${css(defaults.accents[0])} 0px 0px 0px 1px inset`, ...SHADOW]);
         // As high as claude.ai has it.
         expect((await boxOf(claude.page, box)).height).toBe(height);
-        if (kind === 'new') expect([await claude.style(CARD, 'background-color'), await claude.style(CARD, 'box-shadow')]).toEqual([CLEAR, 'none']);
+        if (box === BOX) expect([await claude.style(CARD, 'background-color'), await claude.style(CARD, 'box-shadow')]).toEqual([CLEAR, 'none']);
       }
     });
   }
@@ -392,7 +392,7 @@ test.describe('New chat', () => {
       expect(await claude.style(part, 'background-color'), part).toBe(CLEAR);
       expect(await claude.style(part, 'background-image'), part).toBe('none');
     }
-    const top = await pixels(page, { x: 260, y: 0, width: 1100, height: 60 });
+    const top = await pixels(page, { x: 288, y: 0, width: 1100, height: 60 });
     for (const y of [0, 20, 44, 59]) expect(new Set(top[y]).size, `colors in row ${y}`).toBeGreaterThan(10);
     // The rows on both sides of the bar's lower edge are nearly the same, but for a star.
     const steps = top[44]!.filter((color, x) => rgb(color).some((value, i) => Math.abs(value - rgb(top[45]![x]!)[i]!) > 12));
@@ -439,7 +439,7 @@ test.describe('New chat', () => {
         await expectTheme(claude, theme);
         await page.locator(`${LINE} span`).evaluate((el, value) => (el.textContent = value), text);
         for (const width of [500, 620, 760, 900, 1500]) {
-          await page.setViewportSize({ width, height: 900 });
+          await claude.resize(width);
           const at = `"${text}" at ${width}px`;
           const patch = await boxOf(page, PATCH);
           const box = await boxOf(page, BOX);
@@ -469,9 +469,9 @@ test.describe('New chat', () => {
       await claude.save(plain('aurora', { width }));
       await claude.open('new');
       await expect.poll(async () => (await boxOf(page, CARD)).width).toBe(width);
-      expect((await boxOf(page, CARD)).x - 260).toBeCloseTo((1240 - width) / 2, 0);
+      expect((await boxOf(page, CARD)).x - 288).toBeCloseTo((1212 - width) / 2, 0);
       expect((await boxOf(page, CHIN)).width).toBe(width);
-      await page.setViewportSize({ width: 500, height: 900 });
+      await claude.resize(500);
       const card = await boxOf(page, CARD);
       expect(card.x + card.width).toBeLessThanOrEqual(500);
       await expectNoWider(page);
@@ -509,8 +509,27 @@ test.describe('New chat', () => {
           expect(behind, `${text} at ${width}px`).toBe(css(sheet ?? side));
         }
         expect(inner.y - end).toBeGreaterThanOrEqual(32);
-        expect([section.x - inner.x, section.y - inner.y, inner.y + inner.height - section.y - section.height], `at ${width}px`).toEqual([width > 800 ? 4 : 12, 8, 8]);
+        expect([section.x - inner.x, section.y - inner.y, inner.y + inner.height - section.y - section.height], `at ${width}px`).toEqual([4, 8, 8]);
       }
+    });
+  }
+
+  for (const theme of THEME_IDS) {
+    test(`the section below the box is as wide as the box in ${theme}, at any width, with the corners of the theme on it and its cards`, async ({ claude }) => {
+      const { page } = claude;
+      const { radiusSmall } = themes[theme];
+      await claude.save(plain(theme));
+      await claude.open('new');
+      await expectTheme(claude, theme);
+      for (const width of [1500, 760, 620, 500]) {
+        await claude.resize(width);
+        const box = await boxOf(page, BOX);
+        expect(await boxOf(page, INNER), `at ${width}px`).toMatchObject({ x: box.x, width: box.width });
+        expect(await boxOf(page, `${BELOW} section`), `at ${width}px`).toMatchObject({ x: box.x + 4, width: box.width - 8 });
+        await expectNoWider(page);
+      }
+      expect(await claude.style(INNER, 'border-radius')).toBe(await claude.style(BOX, 'border-radius'));
+      for (const part of ['[data-cds=Card]', '.sb-row']) expect(await claude.style(part, 'border-radius'), part).toBe(`${radiusSmall}px`);
     });
   }
 
@@ -557,6 +576,24 @@ test.describe('New chat', () => {
   });
 
   for (const theme of THEME_IDS) {
+    test(`the message box of a private chat has nothing dashed around it in ${theme}, only above the row below the card`, async ({ claude }) => {
+      const { page } = claude;
+      await claude.save(plain(theme));
+      await claude.open('new', { privateChat: true });
+      await expectTheme(claude, theme);
+      // Between the corners, which are round in some themes.
+      const colorsAlong = async (edge: { x: number; y: number; width: number; height: number }) => new Set((await pixels(page, edge)).flat()).size;
+      const { x, y, width, height } = await boxOf(page, CARD);
+      const sides = { y: y + 20, width: 1, height: height - 40 };
+      expect(await colorsAlong({ x: x + 20, y, width: width - 40, height: 1 }), 'top').toBe(1);
+      expect(await colorsAlong({ x, ...sides }), 'left').toBe(1);
+      expect(await colorsAlong({ x: x + width - 1, ...sides }), 'right').toBe(1);
+      expect(await colorsAlong({ x: x + 20, y: y + height - 1, width: width - 40, height: 1 }), 'bottom').toBeGreaterThan(1);
+      expect(await colorsAlong({ x: x + 1, y: y + height - 2, width: width - 2, height: 1 }), 'right above the bottom, where bent ends would be').toBe(1);
+      const own = await claude.withoutExtension('new', { privateChat: true });
+      expect(height).toBe((await boxOf(own, CARD)).height);
+    });
+
     test(`the note in a private chat is on a surface with room around it in ${theme}`, async ({ claude }) => {
       const { page } = claude;
       const NOTE = '[data-incognito-note]';
@@ -566,6 +603,7 @@ test.describe('New chat', () => {
         await claude.open('new', { privateChat: true });
         await expectScene(claude);
         expect(await claude.style(NOTE, 'padding')).toBe('12px 16px');
+        expect(await claude.style(NOTE, 'border-radius')).toBe(await claude.style(BOX, 'border-radius'));
         const note = await boxOf(page, NOTE);
         const box = await boxOf(page, BOX);
         expect(note.y - box.y - box.height).toBeCloseTo(40, 0);
@@ -588,24 +626,30 @@ test('other pages are solid, without a scene, and keep their own layout', async 
         .filter((el) => /^(block|flow-root|flex|grid|list-item)$/.test(getComputedStyle(el).display) && getComputedStyle(el.parentElement!).display !== 'flex')
         .map((el) => {
           const { left, width } = el.getBoundingClientRect();
-          return `${el.tagName} ${el.getAttributeNames().join(' ')}: ${width} wide at ${left}`;
+          return { what: `${el.tagName} ${el.getAttributeNames().join(' ')}`, width, left };
         }),
     );
-  const own = await layoutOf(await claude.withoutExtension('other'));
-  expect(own.length).toBeGreaterThan(8);
-  for (const theme of THEME_IDS) {
-    await claude.save(look(theme));
-    await claude.open('other');
-    await expectTheme(claude, theme);
-    await expect(claude.page.locator('#ct-scene')).toBeHidden();
-    for (const part of ['html', 'body', '[data-stage]']) expect(await claude.style(part, 'background-color'), part).toBe(colorOf(theme, 'bg'));
-    expect(await layoutOf(claude.page), theme).toEqual(own);
+  for (const [kind, gaps] of [['other', { left: 10, both: 15 }], ['code', { left: 5, both: 10 }]] as const) {
+    const plainPage = await claude.withoutExtension(kind);
+    const own = await layoutOf(plainPage);
+    expect(own.length).toBeGreaterThan(8);
+    // Minimal's gaps make the page narrower, and nothing else.
+    await plainPage.setViewportSize({ width: 1280 - gaps.both, height: 720 });
+    const narrower = (await layoutOf(plainPage)).map(({ what, width, left }) => ({ what, width, left: left + gaps.left }));
+    for (const theme of THEME_IDS) {
+      await claude.save(look(theme));
+      await claude.open(kind);
+      await expectTheme(claude, theme);
+      await expect(claude.page.locator('#ct-scene')).toBeHidden();
+      for (const part of ['html', 'body', '[data-stage]']) expect(await claude.style(part, 'background-color'), `${part} on ${kind}`).toBe(colorOf(theme, 'bg'));
+      expect(await layoutOf(claude.page), `${kind} in ${theme}`).toEqual(theme === 'minimal' ? narrower : own);
+    }
   }
 });
 
 test("muted text has the color of the main text with claude.ai's higher contrast on", async ({ claude }) => {
   const MUTED = ['blockquote p', `${CHIN} span`, '[data-cds=TurnStatus]', '.code-head span'];
-  for (const theme of WITH_SHEET) {
+  for (const theme of THEME_IDS) {
     await claude.save(plain(theme));
     await claude.open('chat', { messages: [you('<p>One</p>'), reply(`<blockquote><p>A quote</p></blockquote>${codeCard}`)] });
     await expectTheme(claude, theme);
