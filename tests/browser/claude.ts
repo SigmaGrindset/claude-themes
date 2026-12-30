@@ -427,9 +427,9 @@ export async function pixels(page: Page, clip: { x: number; y: number; width: nu
 /** A computed color as numbers. */
 export const rgb = (color: string) => color.match(/[\d.]+/g)!.map(Number) as unknown as Rgb;
 
-/** Blended colors may be 1 off per channel, depending on what draws them. */
-export const expectBlend = (colors: string[], blend: readonly number[]) => {
-  for (const color of new Set(colors)) rgb(color).forEach((value, i) => expect(Math.abs(value - blend[i]!), color).toBeLessThanOrEqual(1));
+/** Blended colors may be 1 off per channel for each see-through layer, depending on what draws them. */
+export const expectBlend = (colors: string[], blend: readonly number[], layers = 1) => {
+  for (const color of new Set(colors)) rgb(color).forEach((value, i) => expect(Math.abs(value - blend[i]!), color).toBeLessThanOrEqual(layers));
 };
 
 /** A font that arrives later would move the text. */

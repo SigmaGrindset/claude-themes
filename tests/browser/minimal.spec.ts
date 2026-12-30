@@ -57,7 +57,8 @@ async function expectTile(page: Page, selector: string, color: Hex, line: readon
   const seen = await pixels(page, { x: left, y: top, width: right - left, height: bottom - top });
   const [width, height] = [seen[0]!.length, seen.length];
   const [x, y] = [Math.floor(width / 2), Math.floor(height / 2)];
-  expectBlend([seen[0]![x]!, seen[height - 1]![x]!, seen[y]![0]!, seen[y]![width - 1]!], line);
+  // The line lies over the tile's own background, and that of the chat is see-through too.
+  expectBlend([seen[0]![x]!, seen[height - 1]![x]!, seen[y]![0]!, seen[y]![width - 1]!], line, selector === PANE ? 2 : 1);
   expectBlend([seen[1]![x]!, seen[height - 2]![x]!, seen[y]![1]!, seen[y]![width - 2]!], parseHex(color));
   await expect(page.locator(selector).first(), `corners of ${selector}`).toHaveCSS('border-radius', '0px');
 }
