@@ -1,4 +1,6 @@
 import { test as base, chromium, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 type Kind = 'chat' | 'new' | 'other';
@@ -247,10 +249,23 @@ export const copyIsWritten = () => {
   }
 };
 
+/**
+ * A new browser profile that already says the Windows password isn't blank. Without that, full Chromium checks by signing in
+ * with an empty password, and Windows locks the account after a few of those. The answer has to be newer than the last password change.
+ */
+async function newProfile(): Promise<string> {
+  const profile = await mkdtemp(path.join(tmpdir(), 'claude-themes-profile-'));
+  const microsecondsSince1601 = `${Date.now() + 11_644_473_600_000}000`;
+  const state = { password_manager: { os_password_blank: false, os_password_last_changed: microsecondsSince1601 } };
+  await writeFile(path.join(profile, 'Local State'), JSON.stringify(state));
+  return profile;
+}
+
 export const test = base.extend<{ claude: ClaudePage }>({
   claude: async ({}, use) => {
     const extension = path.resolve('.output/chrome-mv3-test');
-    const context = await chromium.launchPersistentContext('', {
+    const profile = await newProfile();
+    const context = await chromium.launchPersistentContext(profile, {
       channel: 'chromium',
       headless: true,
       args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--enable-unsafe-swiftshader'],
@@ -282,7 +297,8 @@ export const test = base.extend<{ claude: ClaudePage }>({
         return tab;
       },
       async withoutExtension(kind, options = {}) {
-        const browser = await chromium.launch({ channel: 'chromium', headless: true });
+        // No channel, so this is the headless shell, which doesn't check the Windows password. See newProfile.
+        const browser = await chromium.launch({ headless: true });
         others.push(browser);
         const plain = await browser.newContext();
         await serve(plain, () => buildPage(kind, options));
@@ -333,6 +349,7 @@ export const test = base.extend<{ claude: ClaudePage }>({
     await use(claude);
     for (const other of others) await other.close();
     await context.close();
+    await rm(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   },
 });
 
