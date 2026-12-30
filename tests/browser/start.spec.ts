@@ -5,7 +5,14 @@ test('runs on claude.ai before the page is drawn', async ({ claude }) => {
   await expect(claude.page.locator('html')).toHaveAttribute('data-ct', /.+/);
 });
 
+test('shows Minimal on the first run', async ({ claude }) => {
+  await claude.open('chat');
+  await expect(claude.page.locator('html')).toHaveAttribute('data-ct', 'minimal');
+  await expect(claude.page.locator('html')).toHaveAttribute('data-mode', 'dark');
+});
+
 test('the content script has run before the page script', async ({ claude }) => {
+  await claude.save({ on: true, theme: 'paper', tweaks: {} });
   // The first visit has no copy of the settings yet, so the second one is the one that shows at once.
   await claude.open('chat');
   await claude.open('chat', { script: "window.seen = document.documentElement.getAttribute('data-ct')" });

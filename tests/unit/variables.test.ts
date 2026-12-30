@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { contrast, parseHex, textOn } from '../../src/color';
 import { LEFT_ALONE, shades, variables } from '../../src/page/variables';
 import { defaultLook } from '../../src/themes';
+import { THEME_IDS } from '../../src/themes/types';
 
 const paperLook = defaultLook('paper');
 const reference = readFileSync('docs/reference/claude-page.md', 'utf8');
@@ -106,8 +107,8 @@ describe('variables', () => {
     for (const color of Object.values(code)) expect(contrast(parseHex(color), parseHex('#180d12'))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('keeps the gray ramp in order', () => {
-    const root = variables(paperLook).root;
+  it.each(THEME_IDS)('keeps the gray ramp of %s in order', (id) => {
+    const root = variables(defaultLook(id)).root;
     const steps = Object.keys(root).filter((n) => /^--cds-gray-\d+$/.test(n)).map((n) => Number(n.slice(11))).sort((a, b) => a - b);
     expect(steps).toHaveLength(referenceNames.filter((n) => /^--cds-gray-\d+$/.test(n)).length);
     const lum = steps.map((n) => {
@@ -118,10 +119,11 @@ describe('variables', () => {
   });
 
   it('reverses the neutral ramp in dark themes', () => {
-    const dark = { ...paperLook, theme: { ...paperLook.theme, mode: 'dark' as const } };
-    const root = variables(dark).root;
-    expect(root['--cds-neutral-0']).toBe(root['--cds-gray-900']);
-    expect(root['--cds-neutral-150']).toBe(root['--cds-gray-750']);
+    for (const id of ['minimal', 'aurora', 'dunes'] as const) {
+      const root = variables(defaultLook(id)).root;
+      expect(root['--cds-neutral-0']).toBe(root['--cds-gray-900']);
+      expect(root['--cds-neutral-150']).toBe(root['--cds-gray-750']);
+    }
   });
 
   it('keeps accent text and on-accent text readable for any accent', () => {

@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { contrast, mix, parseHex } from '../../src/color';
 import { layout, SHEET_EXTRA } from '../../src/page/layouts';
 import { shades } from '../../src/page/variables';
-import { paper as scene } from '../../src/scenes/paper';
+import type { Look } from '../../src/settings';
 import { defaultLook } from '../../src/themes';
-import type { Theme } from '../../src/themes/types';
+import { THEME_IDS, type Theme, type ThemeId } from '../../src/themes/types';
 
 const paper = defaultLook('paper');
 const withTheme = (theme: Partial<Theme>) => layout({ ...paper, theme: { ...paper.theme, ...theme } });
@@ -43,14 +42,18 @@ describe('layout', () => {
     expect(css).toContain('background-color:#123456 !important');
   });
 
-  it('keeps text readable where the scene shows through the sheet', () => {
-    const { muted, accentText } = shades(paper);
-    const { colors } = paper.theme;
-    const behind = scene.bounds({ bg: parseHex(colors.bg), text: parseHex(colors.text), accent: parseHex(paper.accent), light: true });
-    for (const color of behind) {
-      const surface = mix(parseHex(colors.sheet!), color, 0.12);
-      expect(contrast(parseHex(colors.text), surface)).toBeGreaterThanOrEqual(7);
-      for (const text of [muted, accentText]) expect(contrast(parseHex(text), surface)).toBeGreaterThanOrEqual(4.5);
-    }
+  it('gives every theme a solid title bar with a line below, in the color of its sheet or else its sidebar', () => {
+    const bar = (id: ThemeId) => layout(defaultLook(id)).split('\n').find((rule) => rule.includes('[data-testid=chat-header]{'));
+    expect(bar('minimal')).toContain('{background-color:#1f2627 !important;');
+    expect(bar('aurora')).toContain('{background-color:#0c1326 !important;');
+    for (const id of THEME_IDS) expect(bar(id)).toContain(`border-bottom:1px solid ${defaultLook(id).theme.colors.line} !important`);
+  });
+
+  it('makes the narrow sheet as solid as the text over this scene needs', () => {
+    expect(layout(paper)).toContain('color-mix(in srgb, #fafbfb 88%, transparent)');
+    const stars: Look = { ...defaultLook('dunes'), scene: 'aurora', accent: '#ff0000' };
+    const { narrowSheetSolid } = shades(stars);
+    expect(narrowSheetSolid).toBeGreaterThan(0.88);
+    expect(layout(stars)).toContain(`color-mix(in srgb, #1f1218 ${Math.round(narrowSheetSolid * 100)}%, transparent)`);
   });
 });

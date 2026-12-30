@@ -2,9 +2,11 @@ import type { Guard } from '../guard';
 import { scenes } from './index';
 import { createLoop } from './loop';
 import { createPainter, type Painter } from './shared';
+import { drawStars, hasStars, STARS_CLIP, starsOpacity } from './stars';
 import type { Scene, SceneView } from './types';
 
 export const CANVAS_ID = 'ct-scene';
+export const STARS_ID = 'ct-stars';
 const MAX_RATIO = 1.5;
 const COMPILE_CHECK_MS = 50;
 const MAX_TRIES = 5;
@@ -20,15 +22,29 @@ const STYLE = Object.entries({
 /** Stays true while a frame inside the page has the focus. Playwright always reports focus, so a test build can take it away. */
 const focused = () => document.hasFocus() && !(import.meta.env.MODE === 'test' && document.documentElement.hasAttribute('data-ct-test-unfocused'));
 
-/** The canvas and everything that keeps it going, from the first view of a scene until `end`. */
+function createCanvas(id: string) {
+  const canvas = document.createElement('canvas');
+  canvas.id = id;
+  canvas.setAttribute('aria-hidden', 'true');
+  canvas.style.cssText = STYLE;
+  return canvas;
+}
+
+/** The canvases and everything that keeps them going, from the first view of a scene until `end`. */
 function createStage(guard: Guard, on: { failed(why: string): void; removed(): void }) {
   const root = document.documentElement;
-  const canvas = document.createElement('canvas');
+  const canvas = createCanvas(CANVAS_ID);
+  const stars = createCanvas(STARS_ID);
   const listening = new AbortController();
   let scene: Scene;
   let view: SceneView;
   let width = 0;
   let height = 0;
+  let ratio = 1;
+  /** The canvases this view needs, from bottom to top. */
+  let layers = [canvas];
+  /** The size and pixel ratio of the stars on the canvas, empty if there are none. */
+  let drawnStars = '';
   let gl: WebGL2RenderingContext | null | undefined;
   let painter: Painter | null = null;
   let compileCheck: number | undefined;
@@ -51,8 +67,10 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
     cancelLater: (id) => clearTimeout(id),
   });
 
-  /** Until there is a picture the canvas keeps its size but is see-through, so the page color shows. */
-  const reveal = (shown: boolean) => canvas.style.setProperty('visibility', shown ? 'visible' : 'hidden', 'important');
+  /** Until there is a picture the canvases keep their size but are see-through, so the page color shows. */
+  const reveal = (shown: boolean) => {
+    for (const layer of [canvas, stars]) layer.style.setProperty('visibility', shown ? 'visible' : 'hidden', 'important');
+  };
 
   /** Whether the scene can be drawn right now. If it is still compiling, `refresh` runs again soon. */
   const ready = () => {
@@ -68,37 +86,47 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
     return status === 'ready';
   };
 
-  /** Brings the canvas in line with the view, the page and the graphics context. */
+  /** Brings the canvases in line with the view, the page and the graphics context. */
   const refresh = () => {
     clearTimeout(compileCheck);
     if (!visible()) return loop.stop();
     const drawable = ready();
     if (drawable) loop.redraw();
     else loop.stop();
+    const wantedStars = [width, height, ratio].join();
+    if (drawable && layers.includes(stars) && drawnStars !== wantedStars) {
+      drawStars(stars, width, height, ratio);
+      drawnStars = wantedStars;
+    }
     reveal(drawable);
   };
 
   const measure = guard((entries: ResizeObserverEntry[]) => {
     const { contentRect } = entries.at(-1)!;
-    const ratio = Math.min(devicePixelRatio, MAX_RATIO);
-    const [nextWidth, nextHeight] = [Math.round(contentRect.width * ratio), Math.round(contentRect.height * ratio)];
+    const nextRatio = Math.min(devicePixelRatio, MAX_RATIO);
+    const [nextWidth, nextHeight] = [Math.round(contentRect.width * nextRatio), Math.round(contentRect.height * nextRatio)];
     // Most changes reach both observers, and one drawing is enough.
-    if (nextWidth === width && nextHeight === height) return;
+    if (nextWidth === width && nextHeight === height && nextRatio === ratio) return;
     width = nextWidth;
     height = nextHeight;
+    ratio = nextRatio;
     refresh();
   });
   const cssSize = new ResizeObserver(measure);
   const screenSize = new ResizeObserver(measure);
 
+  const inPlace = () => layers.every((layer) => layer.parentNode === root);
+  /** All of them every time, which also puts them back in order. */
+  const place = () => root.append(...layers);
+
   const keeper = new MutationObserver(
     guard(() => {
-      if (canvas.parentNode === root) return;
+      if (inPlace()) return;
       const now = Date.now();
       tries = tries.filter((t) => now - t < WINDOW_MS);
       if (tries.length >= MAX_TRIES) return on.removed();
       tries.push(now);
-      root.append(canvas);
+      place();
       refresh();
     }),
   );
@@ -111,17 +139,24 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
     guard((event: Event) => {
       event.preventDefault(); // Asks the browser to bring it back.
       painter = null;
+      drawnStars = '';
       reveal(false);
       refresh();
     }),
     { signal },
   );
   canvas.addEventListener('webglcontextrestored', guard(refresh), { signal });
+  // The browser brings the empty canvas of the stars back by itself, maybe later than the other.
+  stars.addEventListener(
+    'contextrestored',
+    guard(() => {
+      drawnStars = '';
+      refresh();
+    }),
+    { signal },
+  );
 
-  canvas.id = CANVAS_ID;
-  canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.cssText = STYLE;
-  root.append(canvas);
+  stars.style.setProperty('clip-path', STARS_CLIP, 'important');
   // Page zoom changes only the size in CSS pixels. A move to a screen with another pixel ratio can change only the size in screen pixels.
   cssSize.observe(canvas);
   screenSize.observe(canvas, { box: 'device-pixel-content-box' });
@@ -132,6 +167,10 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
       scene = nextScene;
       view = nextView;
       loop.setMotion(view.motion);
+      layers = hasStars(view.scene, view.colors.light) ? [canvas, stars] : [canvas];
+      if (!layers.includes(stars)) stars.remove();
+      stars.style.setProperty('opacity', `${starsOpacity(view.dim)}`, 'important');
+      if (!inPlace()) place();
       refresh();
     },
     end() {
@@ -142,6 +181,7 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
       clearTimeout(compileCheck);
       loop.stop();
       canvas.remove();
+      stars.remove();
       gl?.getExtension('WEBGL_lose_context')?.loseContext();
     },
   };
@@ -167,10 +207,9 @@ export function createPlayer(guard: Guard) {
   return {
     show(view: SceneView | null) {
       if (disposed) return;
-      const scene = view && scenes[view.scene];
-      if (!scene) return end();
+      if (!view || view.scene === 'none') return end();
       stage ??= createStage(guard, { failed, removed: end });
-      stage.show(scene, view);
+      stage.show(scenes[view.scene], view);
     },
     dispose() {
       end();

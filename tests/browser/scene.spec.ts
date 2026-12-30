@@ -4,15 +4,18 @@ import { test, expect, pixels, type ClaudePage } from './claude';
 const BG = 'rgb(207, 220, 226)';
 const CLEAR = 'rgba(0, 0, 0, 0)';
 const paper = (tweaks: object = {}) => ({ on: true, theme: 'paper', tweaks: { paper: tweaks } });
+const aurora = (tweaks: object = {}) => ({ on: true, theme: 'aurora', tweaks: { aurora: tweaks } });
 const OFF = { on: false, theme: 'paper', tweaks: {} };
 
 /** A part of the window with only background in it, on every kind of page: right of the sidebar, clear of the sheet and its shadow, and with paper edges crossing it. */
 const AREA = { x: 264, y: 440, width: 44, height: 260 };
+/** On New chat, above the greeting: the part of the window where the northern lights are. */
+const SKY = { x: 264, y: 60, width: 1000, height: 180 };
 const SLOW = { timeout: 15_000 };
 test.describe.configure({ timeout: 90_000 });
 
 const canvasOf = (page: Page) => page.locator('#ct-scene');
-const pictureOf = (page: Page) => page.screenshot({ clip: AREA });
+const pictureOf = (page: Page, area = AREA) => page.screenshot({ clip: area });
 
 /** The number of different colors in the area, and its darkest and brightest channel value. */
 async function colorsOf(page: Page) {
@@ -33,23 +36,23 @@ async function expectFlat(page: Page) {
   expect(await colorsOf(page)).toMatchObject({ count: 1, first: BG });
 }
 
-const expectMoving = async (page: Page) => {
-  const before = await pictureOf(page);
-  await expect.poll(async () => before.equals(await pictureOf(page)), SLOW).toBe(false);
+const expectMoving = async (page: Page, area = AREA) => {
+  const before = await pictureOf(page, area);
+  await expect.poll(async () => before.equals(await pictureOf(page, area)), SLOW).toBe(false);
 };
 
 /** Waits until the picture stands still, then checks that it stays that way. */
-const expectStill = async (page: Page) => {
-  let last = await pictureOf(page);
+const expectStill = async (page: Page, area = AREA) => {
+  let last = await pictureOf(page, area);
   await expect
     .poll(async () => {
       const previous = last;
-      last = await pictureOf(page);
+      last = await pictureOf(page, area);
       return previous.equals(last);
     }, SLOW)
     .toBe(true);
   await page.waitForTimeout(1200);
-  expect(last.equals(await pictureOf(page))).toBe(true);
+  expect(last.equals(await pictureOf(page, area))).toBe(true);
 };
 
 interface Ran { draws: number[]; frames: number; timers: number; contexts: number }
@@ -137,16 +140,52 @@ test('the scene stands still with motion 0', async ({ claude }) => {
   expect(before.equals(await pictureOf(claude.page))).toBe(true);
 });
 
-test('None and a background that does not exist yet show the plain color', async ({ claude }) => {
+test('the scene follows a change to reduced motion while the tab is open, but not once the user has set the motion', async ({ claude }) => {
+  const { page } = claude;
+  await claude.save(aurora());
+  await claude.open('new');
+  await expect(canvasOf(page)).toBeVisible(SLOW);
+  await expectMoving(page, SKY);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expectStill(page, SKY);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expectMoving(page, SKY);
+
+  await claude.save(aurora({ motion: 2 }));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => claude.inExtension(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
+  await count(claude);
+  // Stopping would still draw once or twice.
+  await expect.poll(async () => (await ran(claude)).draws.length, SLOW).toBeGreaterThan(4);
+});
+
+test('None shows the plain color', async ({ claude }) => {
   await claude.save(paper());
   await claude.open('chat');
   await expectPaper(claude.page);
-  for (const scene of ['none', 'dunes']) {
+  await claude.save(paper({ scene: 'none' }));
+  await expectFlat(claude.page);
+  await claude.save(paper());
+  await expectPaper(claude.page);
+});
+
+test('every background is drawn in a theme it was not made for', async ({ claude }) => {
+  const { page } = claude;
+  const errors = errorsOf(page);
+  await claude.save(paper());
+  await claude.open('new');
+  await expectPaper(page);
+  let last = await pictureOf(page);
+  for (const scene of ['contour', 'aurora', 'dunes']) {
     await claude.save(paper({ scene }));
-    await expectFlat(claude.page);
-    await claude.save(paper());
-    await expectPaper(claude.page);
+    await expect(async () => {
+      const picture = await pictureOf(page);
+      expect(picture.equals(last)).toBe(false);
+      expect((await colorsOf(page)).count).toBeGreaterThan(15);
+      last = picture;
+    }, scene).toPass(SLOW);
   }
+  expect(errors).toEqual([]);
 });
 
 test('comes back when the page removes the canvas', async ({ claude }) => {

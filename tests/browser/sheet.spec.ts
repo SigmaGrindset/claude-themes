@@ -148,6 +148,42 @@ test('in a narrow window the scene shows faintly through the sheet, and the text
   for (const part of MESSAGES_AND_BOX) expect(await claude.page.locator(part).first().boundingBox(), part).toMatchObject({ x: SIDEBAR + margin, width: 640 - 2 * margin });
 });
 
+for (const [theme, sheet, bg, line, width] of [
+  ['aurora', 'rgb(12, 19, 38)', 'rgb(10, 16, 32)', [33, 41, 59], 832],
+  ['dunes', 'rgb(31, 18, 24)', 'rgb(33, 20, 26)', [64, 48, 50], 812],
+] as const) {
+  test(`${theme} has a sheet with a thin line on both sides`, async ({ claude }) => {
+    await claude.page.setViewportSize({ width: 1400, height: 800 });
+    await claude.save({ on: true, theme, tweaks: { [theme]: { scene: 'none' } } });
+    await claude.open('chat');
+    const colors = await row(claude.page, FREE_ROW, 1400);
+    const left = (1140 - width) / 2;
+    expect(new Set(colors.slice(left, left + width))).toEqual(new Set([sheet]));
+    expectBlend([colors[left - 1]!, colors[left + width]!], [...line]);
+    expect(new Set([...colors.slice(0, left - 1), ...colors.slice(left + width + 1, 1120)])).toEqual(new Set([bg]));
+  });
+}
+
+test('without a sheet the scene shows behind the whole chat', async ({ claude }) => {
+  await claude.page.setViewportSize({ width: 1400, height: 800 });
+  await claude.save({ on: true, theme: 'minimal', tweaks: {} });
+  await claude.open('chat', { messages: [{ from: 'claude', html: '<p>An answer.</p>' }] });
+  await expect(claude.page.locator('#ct-scene')).toBeVisible({ timeout: 15_000 });
+  // Below the answer and above the message box.
+  const empty = await pixels(claude.page, { x: SIDEBAR + 20, y: 200, width: 1080, height: 400 });
+  expect(new Set(empty.flat()).size).toBeGreaterThan(15);
+});
+
+test('without a sheet the title bar is solid too, in the color of the sidebar', async ({ claude }) => {
+  await claude.page.setViewportSize({ width: 1400, height: 800 });
+  await claude.save({ on: true, theme: 'minimal', tweaks: {} });
+  await claude.open('chat', { messages: longChat });
+  await scrollTo(claude.page, 0.5);
+  const bar = await pixels(claude.page, { x: SIDEBAR, y: 0, width: 1400 - SIDEBAR, height: 45 });
+  for (const y of [0, 4, 40, 43]) expect(new Set(bar[y]), `row ${y}`).toEqual(new Set(['rgb(31, 38, 39)']));
+  expectBlend(bar[44]!, [55, 62, 62]);
+});
+
 for (const width of [1400, 900]) {
   test(`the title bar is solid across the main area at ${width}px, with a line below`, async ({ claude }) => {
     await open(claude, { width }, { messages: longChat });

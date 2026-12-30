@@ -1,6 +1,6 @@
 # Claude themes
 
-A Chrome extension that gives claude.ai a different look: colors, fonts and a drawn background behind your chats. One theme, Paper, is ready so far. Three more are on the way.
+A Chrome extension that gives claude.ai a different look: colors, fonts and a drawn background behind your chats. There are four themes: Minimal, Aurora, Paper and Dunes.
 
 It runs only on claude.ai, and never saves or sends anything from your conversations.
 

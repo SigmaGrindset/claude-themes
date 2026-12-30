@@ -257,6 +257,9 @@ test('the report shows where the canvas is, and the state of the fonts', async (
   const text = await report(claude);
   expect(text).toContain('Inside html: canvas#ct-scene, head, body');
   expect(section(text, 'Fonts')).toEqual(expect.arrayContaining(['  CT Figtree: loaded', '  CT Plex Mono: loaded', '  CT Newsreader: not used']));
+  await claude.save({ ...PAPER, theme: 'aurora' });
+  await expect(claude.page.locator('html')).toHaveAttribute('data-ct', 'aurora');
+  expect(await report(claude)).toContain('Inside html: head, body, canvas#ct-scene, canvas#ct-stars');
 });
 
 test('the report works while themes are off, also after an error, and on a page without any hook', async ({ claude }) => {
