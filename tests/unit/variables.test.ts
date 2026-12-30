@@ -97,6 +97,15 @@ describe('variables', () => {
     }
   });
 
+  it('changes a color of code only if it is hard to read on the code background', () => {
+    const { keyword, string, number, comment } = paperLook.theme.colors;
+    expect(shades(paperLook).code).toEqual({ keyword, string, number, comment });
+    const colors = { ...paperLook.theme.colors, code: '#180d12', keyword: '#eba676', string: '#b9bd8a', number: '#7a3a34', comment: '#5f4c4e' } as const;
+    const { code } = shades({ ...paperLook, theme: { ...paperLook.theme, colors } });
+    expect(code).toMatchObject({ keyword: '#eba676', string: '#b9bd8a' });
+    for (const color of Object.values(code)) expect(contrast(parseHex(color), parseHex('#180d12'))).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('keeps the gray ramp in order', () => {
     const root = variables(paperLook).root;
     const steps = Object.keys(root).filter((n) => /^--cds-gray-\d+$/.test(n)).map((n) => Number(n.slice(11))).sort((a, b) => a - b);

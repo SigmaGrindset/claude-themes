@@ -48,9 +48,76 @@ main[data-page=true][data-new-page-scroll-column=true]
  div[data-log=true]
   div[data-chat-input-container=true]
    form[data-composer-card-holder=true] > fieldset[data-cds=ChatComposer][data-form=new]
-  div[data-below-box=true]
-   section[data-cds=Collapsible][data-home-artifacts=true]      heading, link, [data-cds=Card] tiles
+   div[data-below-box=true]
+    section[data-cds=Collapsible][data-home-artifacts=true]     heading, link, [data-cds=Card] tiles
 ```
+
+## Computed layout
+
+Measured 2026-12-30 in a 1277 x 1262 window with the sidebar open, which leaves 989px for the chat page. These are claude.ai's own values, without a theme, as far as they matter for styling.
+
+### Frame
+
+- Sidebar: 288px wide and as high as the window, `position: absolute`, z-index 20, container name `df-sidebar` (container type normal). The `aside` around it is 288px too, with no gaps.
+- `body`: `overflow: hidden`. Nothing scrolls but the areas below.
+- `[data-stage]`: flex, `position: relative`, `contain: size layout`.
+- Background colors of their own: `body` and the scrolling area. The other wrappers are see-through.
+- Nothing from the frame down to a message or the message box is a container, and only the sidebar has a container name.
+
+### Chat page
+
+| Part | Size and spacing | Position and the rest |
+|---|---|---|
+| Chat page | fills the stage | flex column, relative |
+| Title bar | 45px high, padding 8px 18px 9px 8px, gap 4px | relative, z-index 6, see-through |
+| Title bar `::before` | 44px high, z-index -1 | `color-mix(in srgb, var(--ground) 85%, transparent)` with `backdrop-filter: blur(12px)`, and a 1px line in its last row. `--ground` is the page color |
+| Scrolling area | 45px margin up and 45px padding on top, so it starts under the title bar | flex, `overflow: hidden auto`, `scrollbar-gutter: stable both-edges`, thin scrollbar of 10px with a see-through track |
+| Message list | full width, padding 12px 12px 0 | flex |
+| `[data-rocksteady-sizer]` | full width | relative |
+| Row | `max-width: var(--transcript-width, 48rem)`, centered with margins | flow-root |
+| Article, yours | same `max-width`, padding 24px 16px 0 | flow-root |
+| Article, Claude's | same `max-width`, padding 8px 16px 0 | flow-root |
+| Your bubble | `max-width: 85%`, padding 12px 16px, gap 8px | flex, relative, at the right edge |
+| Reply text | full width of the article | grid. The text of a paragraph starts 4px in and ends 53px before the right edge. Tables and code take the full width |
+| `[data-not-prose]` | margin of 1.5em on top | `contain: layout paint` |
+| Code card, `div[role=group]` in there | full width, 33px higher than the code for its header | relative, half see-through background |
+| Code block, `pre` | padding 14px | the element around it scrolls sideways |
+| Message box holder | full width, padding 24px on top, and on the sides what centers a box of 48rem | sticky at the bottom, z-index 5. The top 23px of its background are see-through |
+| Message box form | full width of the holder | sticky, z-index 1, `contain: layout` |
+| Message box card | 44px high with one line, padding 8px | relative, background of `--cds-surface-popover` |
+| Message box footer | 40px high, padding 0 8px | flex |
+
+- The gutters of the scrolling area are 10px on each side. What is inside can still paint into them, such as a shadow. Only a visible scrollbar cuts it off.
+- Activity panel: 280px, `position: absolute` at the right edge of the stage below the title bar, z-index 30. The scrolling area makes room for it, but the chat page and the title bar keep their width.
+- Side pane: `position: relative` with `overflow: hidden`. It takes half of the stage, and the chat page gets narrower.
+
+### Editor for a sent message
+
+The article then holds a nested `.cds-root` with the account's mode, `display: contents`, and in it `[data-cds=UserMessage][data-testid=message-edit-box]`. `[data-testid=user-message]` is gone. The bubble has the same size as before, with the color of `--cds-surface-1` and a focus ring. The nested root sets that variable again, so a value from the chat page doesn't reach the bubble. `textarea[data-cds=TextArea]` is see-through, inside `.cds-user-message-body`, with padding 0 16px and margin 0 -16px, so it is as wide as the bubble.
+
+### New chat page
+
+- `main` is the scrolling area here, with the same gutters. `[data-log]` is `display: contents`, so it can't have a background.
+- `[data-greets]`: flex, `overflow: hidden`, margin 0 0 21px, padding 0 0 3px. What it holds has 424.94px margin on top (a third of the window) and a `max-width` of 672px.
+- Message box holder: a grid with 404.94px padding on top and the same margin up, and 64px padding on the sides. It covers nearly the whole page and has no background.
+- Message box card: 656px wide, 103px high. Footer: 44px high.
+- `[data-below-box]`: 656px wide and 0px high, and its content overflows it.
+
+## Code tokens
+
+Colors are written on the elements themselves, and no class names tell the parts apart. Plain code is `pre.code-block__code > code` with `style="color: rgb(234, 236, 240); background: none; font-family: var(--font-mono); white-space: pre"`. Each line is a span, and each part in it is a `<span style="color: rgb(...)">`. The colors follow the account's mode, not the mode the page is switched to. These are the ones of a dark account. A light account's colors are unknown.
+
+| Part | Color |
+|---|---|
+| Plain text | `rgb(234, 236, 240)` |
+| Keyword | `rgb(204, 123, 244)` |
+| String | `rgb(155, 233, 99)` |
+| Number | `rgb(94, 237, 237)` |
+| Comment | `rgb(129, 136, 152)` |
+| Type | `rgb(251, 173, 96)` |
+| Function name | `rgb(112, 184, 255)` |
+| Parameter | `rgb(247, 171, 95)` |
+| Property | `rgb(244, 123, 133)` |
 
 ## Sidebar and Code page variables
 

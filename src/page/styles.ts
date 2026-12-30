@@ -1,9 +1,21 @@
 import type { Look } from '../settings';
-import { h, ROOT, ROOT_WITH_SCENE, ROOTS, ROOTS_MORE_CONTRAST } from './hooks';
+import { CODE_TOKENS, h, ROOT, ROOT_WITH_SCENE, ROOTS, ROOTS_MORE_CONTRAST } from './hooks';
 import { layout } from './layouts';
-import { MUTED_VARIABLES, variables } from './variables';
+import { MUTED_VARIABLES, shades, variables } from './variables';
 
 const declarations = (vars: Record<string, string>) => Object.entries(vars).map(([name, value]) => `${name}:${value} !important`).join(';');
+
+/** claude.ai writes a color made for its own background on each part of the code, so what isn't known here gets the text color. */
+function code(look: Look): string {
+  const { colors } = look.theme;
+  const tokens = shades(look).code;
+  return [
+    `${h.codeCard},${h.codeBlock}{background-color:${colors.code} !important}`,
+    `${h.codeBlock}{color:${colors.text} !important}`,
+    `${h.codeBlock} *{color:inherit !important}`,
+    ...(Object.keys(CODE_TOKENS) as (keyof typeof CODE_TOKENS)[]).map((name) => `${h.codeBlock} ${CODE_TOKENS[name]}{color:${tokens[name]} !important}`),
+  ].join('\n');
+}
 
 export function styleSheet(look: Look): string {
   const { root, frame, codePage } = variables(look);
@@ -18,6 +30,7 @@ export function styleSheet(look: Look): string {
     `${ROOT_WITH_SCENE} ${h.wrappers}{background-color:transparent !important}`,
     `${ROOT_WITH_SCENE}{--ct-scene:block}`,
     `${h.sidebar}{background-color:${colors.side} !important}`,
+    code(look),
     layout(look),
   ].join('\n');
 }

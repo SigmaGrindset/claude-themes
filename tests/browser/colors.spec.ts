@@ -1,5 +1,7 @@
 import { test, expect } from './claude';
 
+test.beforeEach(({ claude }) => claude.save({ on: true, theme: 'paper', tweaks: {} }));
+
 const PAPER = {
   bg: 'rgb(207, 220, 226)',
   text: 'rgb(29, 52, 72)',

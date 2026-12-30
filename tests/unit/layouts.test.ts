@@ -13,13 +13,16 @@ describe('layout', () => {
   it('makes the sheet 112px wider than the chat, and see-through with less than 80px beside it', () => {
     expect(SHEET_EXTRA).toBe(112);
     const css = layout({ ...paper, width: 600 });
-    expect(css).toContain('min(100%, 712px)');
-    expect(css).toContain('@container (width < 872px)');
+    const solid = 'clamp(0px, (100% - 871.99px) * 999999, min(100%, 712px))';
+    for (const size of [solid, `calc(min(100%, 712px) - ${solid})`]) expect(css).toContain(`center / ${size} 100% no-repeat`);
   });
 
-  it("leaves the chat page's own container name alone", () => {
-    expect(layout(paper)).toContain('container-type:inline-size !important');
-    expect(layout(paper)).not.toMatch(/container(-name)?:/);
+  it("removes claude.ai's title bar layer and its limit on the width of messages in every layout", () => {
+    for (const css of [layout(paper), withTheme({ layout: 'log', colors: { ...paper.theme.colors, sheet: null } })]) {
+      expect(css).toContain('[data-testid=chat-header]::before{display:none !important}');
+      expect(css).toContain('article[data-perf-row]{max-width:none !important;padding-inline:0 !important}');
+      expect(css).toContain('--transcript-width:720px !important');
+    }
   });
 
   it('gives cards side shadows, and every other sheet a 1px line on each side', () => {
@@ -37,7 +40,6 @@ describe('layout', () => {
   it('gives a theme without a sheet no sheet, but still solid panes', () => {
     const css = withTheme({ layout: 'log', colors: { ...paper.theme.colors, sheet: null, side: '#123456' } });
     expect(css).not.toContain('gradient');
-    expect(css).not.toContain('@container');
     expect(css).toContain('background-color:#123456 !important');
   });
 

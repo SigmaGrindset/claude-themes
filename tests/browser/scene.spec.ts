@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { test, expect, pixels, serviceWorker, type ClaudePage } from './claude';
+import { test, expect, pixels, type ClaudePage } from './claude';
 
 const BG = 'rgb(207, 220, 226)';
 const CLEAR = 'rgba(0, 0, 0, 0)';
@@ -437,15 +437,6 @@ test('draws at the screen resolution, but at no more than 1.5 pixels per pixel',
 for (const [before, after] of [[1, 3], [3, 1]] as const) {
   test(`keeps the right size when a page loaded at ${before * 100}% is zoomed to ${after * 100}%`, async ({ claude }) => {
     const { page } = claude;
-    // Chrome remembers the zoom for the site, but only in this test's own profile.
-    const zoomTo = async (zoom: number) => {
-      const worker = await serviceWorker(page.context());
-      await worker.evaluate(async (factor) => {
-        const [tab] = await chrome.tabs.query({ url: 'https://claude.ai/*' });
-        await chrome.tabs.setZoom(tab!.id!, factor);
-      }, zoom);
-      await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBe(zoom);
-    };
     const expectRightSize = () =>
       expect(async () => {
         const { drawn, wanted } = await page.evaluate(() => {
@@ -458,11 +449,11 @@ for (const [before, after] of [[1, 3], [3, 1]] as const) {
       }).toPass(SLOW);
     await claude.save(paper());
     await claude.open('chat');
-    await zoomTo(before);
+    await claude.zoomTo(before);
     await claude.open('chat');
     await expect(canvasOf(page)).toBeVisible(SLOW);
     await expectRightSize();
-    await zoomTo(after);
+    await claude.zoomTo(after);
     await expectRightSize();
   });
 }

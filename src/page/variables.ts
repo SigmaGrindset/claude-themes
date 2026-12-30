@@ -1,17 +1,21 @@
 import { luminance, mix, parseHex, readable, textOn, toHex, type Hex, type Rgb } from '../color';
 import { stacksFor } from '../fonts';
 import type { Look } from '../settings';
+import type { CODE_TOKENS } from './hooks';
 
-export interface Shades { muted: Hex; accentText: Hex; onAccent: Hex; surfaces: Hex[] }
+export interface Shades { muted: Hex; accentText: Hex; onAccent: Hex; code: Record<CodeToken, Hex>; surfaces: Hex[] }
+type CodeToken = keyof typeof CODE_TOKENS;
 type Vars = Record<string, string>;
 
 export function shades(look: Look): Shades {
   const { colors } = look.theme;
   const surfaces = [colors.bg, colors.sheet, colors.side, colors.field, colors.code, colors.menu, colors.user].filter((s): s is Hex => s !== null);
+  const onCode = (color: Hex) => readable(color, [colors.code]);
   return {
     muted: readable(colors.muted, surfaces),
     accentText: readable(look.accent, surfaces),
     onAccent: textOn(look.accent, colors.onAccent),
+    code: { keyword: onCode(colors.keyword), string: onCode(colors.string), number: onCode(colors.number), comment: onCode(colors.comment) },
     surfaces,
   };
 }

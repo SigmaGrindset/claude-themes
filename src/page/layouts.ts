@@ -1,14 +1,22 @@
 import type { Look } from '../settings';
 import type { Theme } from '../themes/types';
-import { h } from './hooks';
+import { EDITOR_BOX, h, MESSAGE_WIDTH, TITLE_BAR_LAYER } from './hooks';
 
 /** The sheet is this much wider than the messages, in px. */
 export const SHEET_EXTRA = 112;
 /** With less scene than this on each side, the sheet lets it show through a little. */
 const SCENE_BESIDE = 80;
 const NARROW_SOLID = 88;
-/** What stays free on each side of the messages in a narrow window. */
+/** What stays free on each side of the messages in a narrow window. Where scrollbars take no room it is 14px, without the gutter below. */
 const MARGIN = 24;
+/** claude.ai keeps this much of it free itself, for a scrollbar. */
+const GUTTER = 10;
+
+/**
+ * For the size of the scrolling area's background, where `100%` is the area's own width.
+ * Gives `size` where the area is at least `from` px wide, and 0 where it is narrower. The 0.01px makes `from` itself count.
+ */
+const fromWidth = (from: number, size: string) => `clamp(0px, (100% - ${from - 0.01}px) * 999999, ${size})`;
 
 const SHADOW_REACH = 40;
 /** The mockup's shadows added up: px from the sheet, then the strength on the left and on the right. */
@@ -28,7 +36,7 @@ const edges = ({ layout, colors }: Theme) =>
 
 export function layout(look: Look): string {
   const { theme, width } = look;
-  const { sheet, side, line } = theme.colors;
+  const { sheet, side, field, line } = theme.colors;
   const inChat = (...parts: string[]) => parts.map((part) => `${h.chatPage} ${part}`).join();
   /** Parts inside that use the page color as their own take this one instead. */
   const pageColor = (color: string) => `--cds-surface-1:${color} !important;--cds-page-bg:${color} !important`;
@@ -36,23 +44,30 @@ export function layout(look: Look): string {
 
   const rules = [
     `${h.sidePanes},${h.notices}{${solid(sheet ?? side)}}`,
-    // The name stays the page's own, or its rules for that name would stop working.
-    `${h.chatPage}{container-type:inline-size !important}`,
-    `${inChat(h.messageList, h.composerHolder)}{box-sizing:border-box !important;width:min(100%, ${width}px, 100cqi - ${2 * MARGIN}px) !important;max-width:none !important;margin-inline:auto !important;padding-inline:0 !important}`,
+    `${h.chatPage}{${MESSAGE_WIDTH}:${width}px !important}`,
+    // The scrolling area can be narrower than the chat page, so the width comes from there.
+    `${inChat(h.messageList, h.composerHolder)}{box-sizing:border-box !important;width:min(${width}px, 100% - ${2 * (MARGIN - GUTTER)}px) !important;max-width:none !important;margin-inline:auto !important;padding-inline:0 !important}`,
+    `${inChat(h.messageRow, h.messageArticle)}{max-width:none !important;padding-inline:0 !important}`,
+    `${inChat(TITLE_BAR_LAYER)}{display:none !important}`,
+    `${inChat(EDITOR_BOX)}{${solid(field)}}`,
   ];
   if (!sheet) return rules.join('\n');
 
   const { stops, reach } = edges(theme);
   const sheetWidth = `min(100%, ${width + SHEET_EXTRA}px)`;
-  // A background of the scrolling area stays in place while the messages scroll.
-  const strip = (color: string) =>
-    `background:linear-gradient(${color}, ${color}) center / ${sheetWidth} 100% no-repeat, linear-gradient(90deg, ${stops}) center / calc(${sheetWidth} + ${2 * reach}px) 100% no-repeat !important`;
+  const strip = (color: string, size: string) => `linear-gradient(${color}, ${color}) center / ${size} 100% no-repeat`;
+  const solidWidth = fromWidth(width + SHEET_EXTRA + 2 * SCENE_BESIDE, sheetWidth);
+  // At any width, one of the first two is 0 wide. A background of the scrolling area stays in place while the messages scroll.
+  const background = [
+    strip(sheet, solidWidth),
+    strip(`color-mix(in srgb, ${sheet} ${NARROW_SOLID}%, transparent)`, `calc(${sheetWidth} - ${solidWidth})`),
+    `linear-gradient(90deg, ${stops}) center / calc(${sheetWidth} + ${2 * reach}px) 100% no-repeat`,
+  ].join(', ');
   const toSheetEdge = SHEET_EXTRA / 2;
   return [
     ...rules,
     `${inChat(h.titleBar)}{${solid(sheet)};border-bottom:1px solid ${line} !important}`,
-    `${inChat(h.scroller)}{${strip(sheet)};${pageColor(sheet)}}`,
-    `@container (width < ${width + SHEET_EXTRA + 2 * SCENE_BESIDE}px){${inChat(h.scroller)}{${strip(`color-mix(in srgb, ${sheet} ${NARROW_SOLID}%, transparent)`)}}}`,
+    `${inChat(h.scroller)}{background:${background} !important;${pageColor(sheet)}}`,
     // Messages scroll under the message box, so it is solid as far as the sheet reaches, also where the sheet is not.
     `${inChat(h.composerHolder)}{background:${sheet} !important;box-shadow:-${toSheetEdge}px 0 ${sheet},${toSheetEdge}px 0 ${sheet} !important}`,
     `${inChat(h.composerChin)}{background:transparent !important}`,
