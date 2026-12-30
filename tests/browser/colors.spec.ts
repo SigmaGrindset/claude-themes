@@ -11,7 +11,7 @@ test('Paper colors the page while the account is on dark', async ({ claude }) =>
   await claude.open('chat', { mode: 'dark', menu: true });
   const { page } = claude;
   expect(await claude.style('body', 'color')).toBe(PAPER.text);
-  expect(await claude.style('body', 'background-color')).toBe(PAPER.bg);
+  expect(await claude.style('html', 'background-color')).toBe(PAPER.bg);
   expect(await claude.style('[data-testid=sidebar]', 'background-color')).toBe(PAPER.side);
   expect(await claude.style('[role=menu]', 'background-color')).toBe(PAPER.menu);
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'light');

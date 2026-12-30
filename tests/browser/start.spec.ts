@@ -1,4 +1,4 @@
-import { test, expect, BLOCKED, buildPage, serviceWorker } from './claude';
+import { test, expect, BLOCKED, serviceWorker } from './claude';
 
 test('runs on claude.ai before the page is drawn', async ({ claude }) => {
   await claude.open('chat');
@@ -26,11 +26,11 @@ test('builds each kind of page with its own parts', async ({ claude }) => {
 });
 
 test('builds the page in the mode asked for, with an opaque body', async ({ claude }) => {
-  // Paper is on for now, so its colors show in both. Task 3 adds Off, which shows the page's own values again.
-  expect(buildPage('chat', { mode: 'dark' })).toContain('data-mode="dark"');
-  expect(buildPage('chat', { mode: 'light' })).toContain('data-mode="light"');
-  await claude.open('chat', { mode: 'dark' });
-  expect(await claude.style('body', 'background-color')).toBe('rgb(207, 220, 226)');
+  for (const [mode, color] of [['dark', 'rgb(25, 25, 25)'], ['light', 'rgb(250, 249, 245)']] as const) {
+    const page = await claude.withoutExtension('chat', { mode });
+    await expect(page.locator('html')).toHaveAttribute('data-mode', mode);
+    await expect(page.locator('body')).toHaveCSS('background-color', color);
+  }
 });
 
 test('without leaves out an attribute and a class', async ({ claude }) => {

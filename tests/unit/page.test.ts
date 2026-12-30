@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGuard } from '../../src/guard';
 import { createPage } from '../../src/page/page';
 import { resolve } from '../../src/settings';
+import type { SceneView } from '../../src/scenes/types';
 import type { Settings } from '../../src/settings';
+
+const player = vi.hoisted(() => ({ show: vi.fn<(view: SceneView | null) => void>(), dispose: vi.fn() }));
+vi.mock('../../src/scenes/player', () => ({ createPlayer: () => player }));
 
 class FakeSheet {
   static replaced = 0;
@@ -33,6 +37,7 @@ beforeEach(() => {
     },
   };
   FakeSheet.replaced = 0;
+  vi.clearAllMocks();
   vi.stubGlobal('document', doc);
   vi.stubGlobal('CSSStyleSheet', FakeSheet);
   vi.stubGlobal('MutationObserver', FakeObserver);
@@ -72,5 +77,25 @@ describe('page', () => {
     page.show(look());
     expect(doc.adoptedStyleSheets).toHaveLength(0);
     expect([...attributes]).toEqual([['data-mode', 'dark']]);
+  });
+
+  it('gives the player the scene in the theme colors, and light or dark by the theme', () => {
+    const page = createPage(createGuard(() => {}));
+    page.show(look({ paper: { scene: 'dunes', accent: '#a8482c', dim: 0.3, motion: 2 } }));
+    const colors = { bg: [207, 220, 226], text: [29, 52, 72], accent: [168, 72, 44], light: true };
+    expect(player.show).toHaveBeenLastCalledWith({ scene: 'dunes', colors, dim: 0.3, motion: 2 });
+    const paper = look();
+    page.show({ ...paper, theme: { ...paper.theme, mode: 'dark' } });
+    expect(player.show.mock.lastCall![0]).toMatchObject({ scene: 'paper', colors: { light: false }, dim: 0, motion: 0 });
+  });
+
+  it('stops the player on Off, and ends it on dispose', () => {
+    const page = createPage(createGuard(() => {}));
+    page.show(look());
+    page.show(null);
+    expect(player.show).toHaveBeenLastCalledWith(null);
+    expect(player.dispose).not.toHaveBeenCalled();
+    page.dispose();
+    expect(player.dispose).toHaveBeenCalledTimes(1);
   });
 });
