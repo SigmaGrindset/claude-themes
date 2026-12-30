@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contrast, mix, parseHex, type Hex, type Rgb } from '../../src/color';
+import { contrast, mix, parseHex, toHex, type Hex, type Rgb } from '../../src/color';
 import { shades } from '../../src/page/variables';
 import { behind } from '../../src/scenes';
 import type { Look } from '../../src/settings';
@@ -15,23 +15,29 @@ const expectReadable = (color: Hex, surface: Rgb, min: number, what: string) => 
 const looks = (theme: (typeof THEME_IDS)[number], scene: Look['scene']) =>
   [...themes[theme].defaults.accents, ...HARD_ACCENTS].flatMap((accent) => DIMS.map((dim): Look => ({ ...defaultLook(theme), scene, accent, dim })));
 
+/** The browser rounds the scene to whole numbers, and once more with the surface over it. */
+const over = (scene: Rgb, surface: Hex, solid: number) => parseHex(toHex(mix(parseHex(toHex(scene)), parseHex(surface), solid)));
+
+function expectReadableOverScene(look: Look) {
+  const { colors } = look.theme;
+  const { muted, accentText, narrowSheetSolid, paneSolid, greetingSolid } = shades(look);
+  const [surface, solid] = colors.sheet ? [colors.sheet, narrowSheetSolid] : [colors.bg, paneSolid];
+  for (const color of behind(look)) {
+    const what = `accent ${look.accent}, dim ${look.dim}, over ${color.join(' ')}`;
+    const under = over(color, surface, solid);
+    expectReadable(colors.text, under, 7, `text, ${what}`);
+    expectReadable(muted, under, 4.5, `muted text, ${what}`);
+    expectReadable(accentText, under, 4.5, `accent text, ${what}`);
+    expectReadable(colors.text, over(color, colors.bg, greetingSolid), 3, `greeting, ${what}`);
+  }
+}
+
 for (const id of THEME_IDS) {
   describe(themes[id].name, () => {
     const { colors } = themes[id];
 
     it.each(SCENE_IDS)('is readable over %s, whatever the accent and dimming', (scene) => {
-      for (const look of looks(id, scene)) {
-        const { muted, accentText, narrowSheetSolid, paneSolid, greetingSolid } = shades(look);
-        const [surface, solid] = colors.sheet ? [colors.sheet, narrowSheetSolid] : [colors.bg, paneSolid];
-        for (const color of behind(look)) {
-          const what = `accent ${look.accent}, dim ${look.dim}, over ${color.join(' ')}`;
-          const under = mix(color, parseHex(surface), solid);
-          expectReadable(colors.text, under, 7, `text, ${what}`);
-          expectReadable(muted, under, 4.5, `muted text, ${what}`);
-          expectReadable(accentText, under, 4.5, `accent text, ${what}`);
-          expectReadable(colors.text, mix(color, parseHex(colors.bg), greetingSolid), 3, `greeting, ${what}`);
-        }
-      }
+      for (const look of looks(id, scene)) expectReadableOverScene(look);
     });
 
     it('is readable on each of its solid surfaces, whatever the accent', () => {
@@ -54,6 +60,16 @@ for (const id of THEME_IDS) {
 }
 
 describe('see-through surfaces', () => {
+  it.each([
+    ['minimal', 'dunes', '#e0b04a', 0.3],
+    ['aurora', 'dunes', '#74d6b8', 0.1],
+    ['aurora', 'dunes', '#74d6b8', 0.35],
+    ['aurora', 'aurora', '#c00000', 0],
+    ['minimal', 'paper', '#0040ff', 0.05],
+  ] as const)('leave room for rounding in %s over %s with accent %s, dimmed by %d', (id, scene, accent, dim) => {
+    expectReadableOverScene({ ...defaultLook(id), scene, accent, dim });
+  });
+
   it("show as much of Minimal's own scene as approved, and no greeting patch", () => {
     expect(shades(defaultLook('minimal')).paneSolid).toBe(0.55);
     expect(shades(defaultLook('minimal')).greetingSolid).toBe(0);

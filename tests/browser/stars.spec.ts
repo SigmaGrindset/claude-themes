@@ -129,6 +129,39 @@ test('stars follow the pixel ratio, also when the canvas has as many pixels as b
   }
 });
 
+test('stars are drawn again only when they are gone or no longer fit', async ({ claude }) => {
+  const { page } = claude;
+  await open(claude, 'chat', settings('aurora', { motion: 0 }));
+  await expectStars(page);
+  const stars = page.locator('#ct-stars');
+  const wipe = () => stars.evaluate((el: HTMLCanvasElement) => el.getContext('2d')!.reset());
+  const isEmpty = () => stars.evaluate((el: HTMLCanvasElement) => !el.getContext('2d')!.getImageData(0, 0, el.width, el.height).data.some(Boolean));
+
+  // Empty stars stay empty as long as nothing draws them.
+  await wipe();
+  await claude.save(settings('aurora', { motion: 0, accent: '#ff0000', width: 900, dim: 0.5 }));
+  await expect(stars).toHaveCSS('opacity', '0.65');
+  await page.evaluate(() => dispatchEvent(new Event('focus')));
+  expect(await isEmpty()).toBe(true);
+
+  // Losing the graphics context empties the canvas of the scene, and can empty this one.
+  await page.evaluate(() => {
+    const canvas = document.getElementById('ct-scene') as HTMLCanvasElement;
+    const lose = canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
+    canvas.addEventListener('webglcontextlost', () => setTimeout(() => lose.restoreContext()));
+    lose.loseContext();
+  });
+  await expectStars(page);
+  await wipe();
+  await stars.dispatchEvent('contextrestored');
+  await expectStars(page);
+
+  await claude.save({ ...settings('aurora'), on: false });
+  await expect.poll(() => canvases(page)).toEqual([]);
+  await claude.save(settings('aurora', { motion: 0 }));
+  await expectStars(page);
+});
+
 test('stars hide with the scene while it compiles and when the graphics context is lost', async ({ claude }) => {
   const { page } = claude;
   await open(claude, 'other');

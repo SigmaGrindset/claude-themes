@@ -43,6 +43,8 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
   let ratio = 1;
   /** The canvases this view needs, from bottom to top. */
   let layers = [canvas];
+  /** The size and pixel ratio of the stars on the canvas, empty if there are none. */
+  let drawnStars = '';
   let gl: WebGL2RenderingContext | null | undefined;
   let painter: Painter | null = null;
   let compileCheck: number | undefined;
@@ -91,7 +93,11 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
     const drawable = ready();
     if (drawable) loop.redraw();
     else loop.stop();
-    if (drawable && layers.includes(stars)) drawStars(stars, width, height, ratio);
+    const wantedStars = [width, height, ratio].join();
+    if (drawable && layers.includes(stars) && drawnStars !== wantedStars) {
+      drawStars(stars, width, height, ratio);
+      drawnStars = wantedStars;
+    }
     reveal(drawable);
   };
 
@@ -133,12 +139,22 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
     guard((event: Event) => {
       event.preventDefault(); // Asks the browser to bring it back.
       painter = null;
+      drawnStars = '';
       reveal(false);
       refresh();
     }),
     { signal },
   );
   canvas.addEventListener('webglcontextrestored', guard(refresh), { signal });
+  // The browser brings the empty canvas of the stars back by itself, maybe later than the other.
+  stars.addEventListener(
+    'contextrestored',
+    guard(() => {
+      drawnStars = '';
+      refresh();
+    }),
+    { signal },
+  );
 
   stars.style.setProperty('clip-path', STARS_CLIP, 'important');
   // Page zoom changes only the size in CSS pixels. A move to a screen with another pixel ratio can change only the size in screen pixels.

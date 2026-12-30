@@ -25,7 +25,9 @@ export function shades(look: Look): Shades {
   const onCode = (color: Hex) => readable(color, [colors.code]);
   const muted = readable(colors.muted, surfaces);
   const accentText = readable(look.accent, surfaces);
-  const chat = [{ color: colors.text, min: 7 }, { color: muted, min: 4.5 }, { color: accentText, min: 4.5 }];
+  // 1% more than the text needs, because the browser rounds the colors of the scene and of the surface over it.
+  const needs = (color: Hex, min: number) => ({ color, min: min * 1.01 });
+  const chat = [needs(colors.text, 7), needs(muted, 4.5), needs(accentText, 4.5)];
   const scene = behind(look);
   return {
     muted,
@@ -35,7 +37,7 @@ export function shades(look: Look): Shades {
     surfaces,
     narrowSheetSolid: solidity(chat, colors.sheet ?? colors.bg, scene, 0.88),
     paneSolid: solidity(chat, colors.bg, scene, 0.55),
-    greetingSolid: solidity([{ color: colors.text, min: 3 }], colors.bg, scene, 0),
+    greetingSolid: solidity([needs(colors.text, 3)], colors.bg, scene, 0),
   };
 }
 

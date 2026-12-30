@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { contrast, mix, parseHex } from '../../src/color';
 import { layout, SHEET_EXTRA } from '../../src/page/layouts';
 import { shades } from '../../src/page/variables';
-import { paper as scene } from '../../src/scenes/paper';
 import type { Look } from '../../src/settings';
 import { defaultLook } from '../../src/themes';
 import { THEME_IDS, type Theme, type ThemeId } from '../../src/themes/types';
@@ -57,16 +55,5 @@ describe('layout', () => {
     const { narrowSheetSolid } = shades(stars);
     expect(narrowSheetSolid).toBeGreaterThan(0.88);
     expect(layout(stars)).toContain(`color-mix(in srgb, #1f1218 ${Math.round(narrowSheetSolid * 100)}%, transparent)`);
-  });
-
-  it('keeps text readable where the scene shows through the sheet', () => {
-    const { muted, accentText } = shades(paper);
-    const { colors } = paper.theme;
-    const behind = scene.bounds({ bg: parseHex(colors.bg), text: parseHex(colors.text), accent: parseHex(paper.accent), light: true });
-    for (const color of behind) {
-      const surface = mix(parseHex(colors.sheet!), color, 0.12);
-      expect(contrast(parseHex(colors.text), surface)).toBeGreaterThanOrEqual(7);
-      for (const text of [muted, accentText]) expect(contrast(parseHex(text), surface)).toBeGreaterThanOrEqual(4.5);
-    }
   });
 });
