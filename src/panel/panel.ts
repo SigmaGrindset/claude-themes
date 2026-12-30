@@ -110,7 +110,10 @@ function createControls(guard: Guard, store: Store, close: () => void) {
   const settings = el('div', {}, ...rows.map(({ element }) => element));
   const note = el('p', { className: 'note' }, "Themes are off. Pick one to turn them back on. The Claude themes icon in Chrome's toolbar opens this panel.");
   // Not `disabled`, because then it would lose the focus, and the next key press would go to the page.
-  const reset = button('quiet', () => store.update((all) => ({ ...all, tweaks: { ...all.tweaks, [all.theme]: undefined } })), 'Reset to theme');
+  const reset = button('quiet', () => {
+    if (reset.ariaDisabled === 'true') return;
+    store.update((all) => ({ ...all, tweaks: { ...all.tweaks, [all.theme]: undefined } }));
+  }, 'Reset to theme');
 
   return {
     element: el(
@@ -202,23 +205,26 @@ export function createPanel(guard: Guard, store: Store) {
   shadow.adoptedStyleSheets = [sheet];
   shadow.append(button.element, controls.element);
 
-  /** From the press of the Escape that closes the panel until its release, also while it repeats. */
-  let escaping = false;
-  const onEscape = (event: KeyboardEvent) => {
-    if (event.type === 'keydown' && !event.repeat) escaping = open;
-    if (!escaping) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    if (open) close();
-    if (event.type === 'keyup') escaping = false;
-  };
+  /** The keys whose press is ours until their release, wherever the focus goes, and whether the panel was open at the press. */
+  const pressed = new Map<string, boolean>();
 
   // On the window and before the page adds its own listeners, so the page hears nothing of what is typed in here.
   // The controls hear nothing either, but what the browser does with a key still happens.
   const onKey = guard((event: Event) => {
-    if ((event as KeyboardEvent).key === 'Escape') onEscape(event as KeyboardEvent);
+    const { type, key, code, repeat } = event as KeyboardEvent;
     // The browser copies and pastes where text is selected, which can be on the page while the focus is in here.
-    if (event.target === host || document.activeElement === host) event.stopImmediatePropagation();
+    const inside = event.target === host || document.activeElement === host;
+    if (type === 'keydown' && !repeat) {
+      // The release of the last press may have gone to another window.
+      pressed.delete(code);
+      // While the panel is closed, only the keys that press the Theme button are ours.
+      if (inside ? open || key === 'Enter' || key === ' ' : open && key === 'Escape') pressed.set(code, open);
+      if (open && key === 'Escape') close();
+    }
+    if ((open && inside) || pressed.has(code)) event.stopImmediatePropagation();
+    // A key that has opened or closed the panel does nothing more while it is held down.
+    if (pressed.has(code) && pressed.get(code) !== open) event.preventDefault();
+    if (type === 'keyup') pressed.delete(code);
   });
   const { signal } = listening;
   for (const type of KEY_EVENTS) addEventListener(type, onKey, { capture: true, signal });

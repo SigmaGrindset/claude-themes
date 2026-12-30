@@ -177,6 +177,23 @@ test.describe('off', () => {
     for (const label of rows) await expect(control(page, label)).toBeVisible();
   });
 
+  test('Reset to theme does nothing while it is greyed out, by mouse and by keyboard', async ({ claude }) => {
+    const { page } = claude;
+    const saved = { aurora: { accent: '#a9a4f5' } };
+    await claude.save(settings('aurora', saved));
+    await claude.open('chat');
+    await openPanel(claude);
+    await off(page).click();
+    // It takes the focus, but a real click would wait until it is enabled.
+    await reset(page).click({ force: true });
+    expect(await focused(page)).toBe('Reset to theme');
+    for (const key of ['Enter', 'Space']) await page.keyboard.press(key);
+    expect(await savedIn(page)).toEqual(settings('aurora', saved, false));
+    await theme(page, 'aurora').click();
+    await expect.poll(() => variable(page, '--cds-fill-brand')).toBe('#a9a4f5');
+    await expect(reset(page)).toBeEnabled();
+  });
+
   test('there is no Theme button while themes are off, also when another tab turns them off', async ({ claude }) => {
     const { page } = claude;
     await claude.open('new');
@@ -481,6 +498,83 @@ test.describe('keys', () => {
     await page.keyboard.press('Escape');
     expect(await heard(page)).toEqual(['keydown Escape', 'keyup Escape']);
   });
+
+  for (const key of ['Enter', 'Space']) {
+    test(`${key} held down on Close closes the panel, and the page hears nothing of it`, async ({ claude }) => {
+      const { page } = claude;
+      await claude.open('chat', { script: LISTENERS });
+      await messageBox(page).focus();
+      await page.keyboard.type('draft');
+      const draft = await messageBox(page).innerHTML();
+      await openPanel(claude);
+      await close(page).focus();
+      await heard(page);
+      for (let i = 0; i < 4; i++) await page.keyboard.down(key);
+      await page.keyboard.up(key);
+      await expect(panelOf(page)).toBeHidden();
+      await expect(messageBox(page)).toBeFocused();
+      expect(await heard(page)).toEqual([]);
+      expect(await messageBox(page).innerHTML()).toBe(draft);
+      await page.keyboard.press(key);
+      expect(await heard(page)).toEqual(expect.arrayContaining([`keydown ${key === 'Space' ? ' ' : key}`, 'beforeinput', `keyup ${key === 'Space' ? ' ' : key}`]));
+    });
+  }
+
+  test('Enter held down on the Theme button or on Close opens or closes the panel once', async ({ claude }) => {
+    const { page } = claude;
+    await claude.save(settings('paper'));
+    await claude.open('chat', { script: LISTENERS });
+    const hold = async () => {
+      for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
+      await page.keyboard.up('Enter');
+    };
+    await buttonOf(page).focus();
+    await heard(page);
+    await hold();
+    await expect(panelOf(page)).toBeVisible();
+    expect(await focused(page)).toBe('Paper');
+    await close(page).focus();
+    await hold();
+    await expect(panelOf(page)).toBeHidden();
+    expect(await focused(page)).toBe('Theme');
+    expect(await heard(page)).toEqual([]);
+  });
+
+  test('Enter works in the message box after a release on Close that never came', async ({ claude }) => {
+    const { page } = claude;
+    await claude.open('chat', { script: LISTENERS });
+    await messageBox(page).focus();
+    await openPanel(claude);
+    await close(page).focus();
+    await heard(page);
+    const devtools = await page.context().newCDPSession(page);
+    // Playwright's own keyboard would make the second one a repeat.
+    const down = () => devtools.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' });
+    await down();
+    await expect(messageBox(page)).toBeFocused();
+    expect(await heard(page)).toEqual([]);
+    await down();
+    expect(await heard(page)).toEqual(['keydown Enter', 'keypress Enter', 'beforeinput']);
+  });
+
+  test('while only the Theme button has the focus, the page hears every key but Enter and Space', async ({ claude }) => {
+    const { page } = claude;
+    await claude.open('chat', { script: LISTENERS });
+    for (const key of ['Enter', 'Space']) {
+      await buttonOf(page).click();
+      await close(page).click();
+      expect(await focused(page)).toBe('Theme');
+      await heard(page);
+      for (const keys of ['Control+k', 'j', 'Escape']) await page.keyboard.press(keys);
+      expect(await heard(page)).toEqual([
+        'keydown Control', 'keydown k', 'keyup k', 'keyup Control', 'keydown j', 'keypress j', 'keyup j', 'keydown Escape', 'keyup Escape',
+      ]);
+      await page.keyboard.press(key);
+      await expect(panelOf(page)).toBeVisible();
+      expect(await heard(page), key).toEqual([]);
+      await close(page).click();
+    }
+  });
 });
 
 test.describe('the look of the panel', () => {
@@ -741,6 +835,7 @@ test.describe('the place of the Theme button', () => {
 
   test('it has the look of the mockup', async ({ claude }) => {
     const { page } = claude;
+    await claude.resize(1500);
     for (const id of THEME_IDS) {
       const { colors, radiusSmall } = themes[id];
       await claude.save(settings(id));
@@ -807,6 +902,29 @@ test.describe('the place of the Theme button', () => {
     expect(await roomLeft()).toBeLessThan(ROOM);
     await expectAbove(page);
     await claude.resize(page.viewportSize()!.width - 2 * ROOM);
+    expect(await roomLeft()).toBeLessThan(0);
+    await expectHidden(page);
+  });
+
+  test('on New chat it leaves the corner while the cards below the message box reach it', async ({ claude }) => {
+    const { page } = claude;
+    await claude.save(settings('paper'));
+    await claude.resize(900);
+    await claude.open('new');
+    await fontsAreLoaded(page);
+    await expectCorner(page);
+    const { height } = await box(buttonOf(page));
+    const roomLeft = async () => {
+      const cards = await box(page.locator('[data-home-artifacts]'));
+      return page.viewportSize()!.height - 16 - height - cards.y - cards.height;
+    };
+    expect(await roomLeft()).toBeGreaterThanOrEqual(ROOM);
+    await claude.resize(900, 640);
+    expect(await roomLeft()).toBeLessThan(0);
+    await expectAbove(page);
+    // Scrolled, there is no room left below the bar at the top, which has buttons too.
+    await claude.resize(900, 420);
+    await page.locator('main').evaluate((main) => main.scrollTo(0, document.querySelector('[data-cds=ChatComposer]')!.getBoundingClientRect().top - 80));
     expect(await roomLeft()).toBeLessThan(0);
     await expectHidden(page);
   });

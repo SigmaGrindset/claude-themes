@@ -1,5 +1,5 @@
 import type { Guard } from '../guard';
-import { BOX_NOTICES, h } from '../page/hooks';
+import { BELOW_BOX_FILLED, BOX_NOTICES, h, NEW_PAGE_BAR } from '../page/hooks';
 
 /** Between the button or the panel and the edge of the window, in px. */
 export const EDGE = 16;
@@ -7,11 +7,13 @@ export const EDGE = 16;
 const ROOM = 8;
 /** The text in the middle of a page. The button never lies over the messages, not even beside a short one. */
 const COLUMN = [h.messageList, h.greeting].join();
+/** The bar at the top of a chat or of New chat, which has buttons of its own. */
+const TOP_BAR = [h.titleBar, NEW_PAGE_BAR.bar].join();
 /** When the message box moves or grows, one of these changes its size. */
 const SIZED = [h.composer, h.scroller, h.chatPage, h.newPage].join();
 
-const boxOf = (selector: string) => {
-  const box = document.querySelector(selector)?.getBoundingClientRect();
+const boxOf = (selector: string, inside: ParentNode | null = document) => {
+  const box = inside?.querySelector(selector)?.getBoundingClientRect();
   return box && box.width > 0 && box.height > 0 ? box : null;
 };
 
@@ -22,13 +24,16 @@ const isOpen = (pane: Element) => pane.checkVisibility({ visibilityProperty: tru
 function placeFor({ left, right, height }: DOMRect): number | null {
   if ([...document.querySelectorAll(h.sidePanes)].some(isOpen)) return null;
   const box = boxOf(h.composer) ?? boxOf(h.composerCard);
+  // Looked up in two steps, because this selector is slow on a long chat, where there is no such section.
+  const cards = boxOf(BELOW_BOX_FILLED, document.querySelector(h.belowBox));
   const bottom = innerHeight - EDGE;
-  const touches = box && left - ROOM < box.right && right + ROOM > box.left && bottom - height - ROOM < box.bottom && bottom + ROOM > box.top;
-  if (!touches) return EDGE;
+  const touches = (part: DOMRect | null) => part && left - ROOM < part.right && right + ROOM > part.left && bottom - height - ROOM < part.bottom && bottom + ROOM > part.top;
+  if (!touches(box) && !touches(cards)) return EDGE;
+  if (!box) return null;
   const above = Math.min(box.top, boxOf(BOX_NOTICES)?.top ?? box.top) - ROOM;
   const column = boxOf(COLUMN);
-  // In a very low window there may be no room below the title bar, which has buttons of its own.
-  if (above - height < (boxOf(h.titleBar)?.bottom ?? 0) || (column && left < column.right && right > column.left)) return null;
+  // In a very low window there may be no room left below the bar.
+  if (above - height < (boxOf(TOP_BAR)?.bottom ?? 0) || (column && left < column.right && right > column.left)) return null;
   return innerHeight - above;
 }
 
