@@ -6,9 +6,9 @@ const PAPER = { on: true, theme: 'paper', tweaks: {} };
 const OFF = { on: false, theme: 'paper', tweaks: {} };
 test.describe.configure({ timeout: 90_000 });
 
-/** Clicks the toolbar icon and returns the saved file. */
+/** Returns the saved file. */
 async function report(claude: ClaudePage) {
-  const [download] = await Promise.all([claude.page.waitForEvent('download'), claude.clickToolbarIcon()]);
+  const [download] = await Promise.all([claude.page.waitForEvent('download'), claude.saveReport()]);
   expect(download.suggestedFilename()).toBe('claude-themes-report.txt');
   return readFile(await download.path(), 'utf8');
 }
@@ -174,7 +174,7 @@ test('the theme stays when making the report fails', async ({ claude }) => {
     };
   });
   const failed = page.waitForEvent('console', (message) => message.text().startsWith('Claude themes could not save the page report'));
-  await claude.clickToolbarIcon();
+  await claude.saveReport();
   await failed;
   await expect(page.locator('html')).toHaveAttribute('data-ct', 'paper');
   expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(1);
@@ -255,11 +255,11 @@ test('the report shows where the canvas is, and the state of the fonts', async (
   await claude.open('chat');
   await expect.poll(() => claude.page.evaluate(() => [...document.fonts].filter((font) => font.family.includes('CT ')).length), { timeout: 15_000 }).toBe(8);
   const text = await report(claude);
-  expect(text).toContain('Inside html: canvas#ct-scene, head, body');
+  expect(text).toContain('Inside html: canvas#ct-scene, head, body, div#ct-panel');
   expect(section(text, 'Fonts')).toEqual(expect.arrayContaining(['  CT Figtree: loaded', '  CT Plex Mono: loaded', '  CT Newsreader: not used']));
   await claude.save({ ...PAPER, theme: 'aurora' });
   await expect(claude.page.locator('html')).toHaveAttribute('data-ct', 'aurora');
-  expect(await report(claude)).toContain('Inside html: head, body, canvas#ct-scene, canvas#ct-stars');
+  expect(await report(claude)).toContain('Inside html: head, body, div#ct-panel, canvas#ct-scene, canvas#ct-stars');
 });
 
 test('the report works while themes are off, also after an error, and on a page without any hook', async ({ claude }) => {

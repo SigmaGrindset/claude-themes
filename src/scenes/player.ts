@@ -1,13 +1,12 @@
 import type { Guard } from '../guard';
 import { scenes } from './index';
 import { createLoop } from './loop';
-import { createPainter, type Painter } from './shared';
+import { closeContext, createPainter, MAX_RATIO, openContext, type Painter } from './shared';
 import { drawStars, hasStars, STARS_CLIP, starsOpacity } from './stars';
 import type { Scene, SceneView } from './types';
 
 export const CANVAS_ID = 'ct-scene';
 export const STARS_ID = 'ct-stars';
-const MAX_RATIO = 1.5;
 const COMPILE_CHECK_MS = 50;
 const MAX_TRIES = 5;
 const WINDOW_MS = 2000;
@@ -75,7 +74,7 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
   /** Whether the scene can be drawn right now. If it is still compiling, `refresh` runs again soon. */
   const ready = () => {
     if (gl === undefined) {
-      gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power' });
+      gl = openContext(canvas);
       if (!gl) on.failed('WebGL is not available');
     }
     if (!gl || gl.isContextLost()) return false;
@@ -182,7 +181,7 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
       loop.stop();
       canvas.remove();
       stars.remove();
-      gl?.getExtension('WEBGL_lose_context')?.loseContext();
+      if (gl) closeContext(gl);
     },
   };
 }

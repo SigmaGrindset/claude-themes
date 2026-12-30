@@ -1,4 +1,5 @@
-const START_TIME = 20;
+/** The moment a scene starts at, and the one a still picture shows. */
+export const START_TIME = 20;
 const MAX_STEP_MS = 100;
 const FOCUS_CHECK_MS = 1000;
 /** At most 30 frames a second. A frame may come 1 ms early, or a 60 Hz screen would skip to every third one. */

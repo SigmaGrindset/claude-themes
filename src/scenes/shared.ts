@@ -15,6 +15,14 @@ float gn(vec2 p){vec2 i=floor(p),f=p-i,u=f*f*f*(f*(f*6.-15.)+10.);
 float grain(){return hash(gl_FragCoord.xy*.731+3.)-.5;}
 `;
 
+/** Pictures have at most this many pixels for each CSS pixel, on each side. */
+export const MAX_RATIO = 1.5;
+
+export const openContext = (canvas: HTMLCanvasElement) =>
+  canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power' });
+
+export const closeContext = (gl: WebGL2RenderingContext) => gl.getExtension('WEBGL_lose_context')?.loseContext();
+
 const VERTEX = `#version 300 es
 void main(){gl_Position=vec4(vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.,0,1);}`;
 
