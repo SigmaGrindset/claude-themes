@@ -1,6 +1,7 @@
-import type { Page } from '@playwright/test';
-import { contrast, type Rgb } from '../../src/color';
-import { test, expect, pixels } from './claude';
+import { contrast, parseHex } from '../../src/color';
+import { themes } from '../../src/themes';
+import { THEME_IDS } from '../../src/themes/types';
+import { test, expect, rgb, textIn } from './claude';
 
 test.describe.configure({ timeout: 90_000 });
 test.beforeEach(({ claude }) => claude.save({ on: true, theme: 'paper', tweaks: {} }));
@@ -16,42 +17,20 @@ const COLORS: Record<string, string> = {
 };
 const CARD = '[data-not-prose]';
 
-const rgb = (color: string) => color.match(/[\d.]+/g)!.map(Number) as unknown as Rgb;
-
-/** Every piece of text in there, with its color and what the screen shows behind it. */
-async function textIn(page: Page, selector: string) {
-  // A font that arrives later would move the text.
-  await expect.poll(() => page.evaluate(() => [...document.fonts].filter((font) => font.family.includes('CT ')).length), { timeout: 15_000 }).toBe(8);
-  const box = page.locator(selector).first();
-  await box.scrollIntoViewIfNeeded();
-  const { x, y, width, height } = (await box.boundingBox())!;
-  const parts = await box.evaluate((el) => {
-    const area = el.getBoundingClientRect();
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    const found = [];
-    while (walker.nextNode()) {
-      const range = document.createRange();
-      range.selectNodeContents(walker.currentNode);
-      const at = range.getBoundingClientRect();
-      const text = walker.currentNode.textContent!.trim();
-      if (text) found.push({ text, color: getComputedStyle(walker.currentNode.parentElement!).color, x: Math.floor(at.x + at.width / 2 - area.x), y: Math.floor(at.y + at.height / 2 - area.y) });
-    }
-    return found;
-  });
-  await page.addStyleTag({ content: '*{-webkit-text-fill-color:transparent !important}' });
-  const behind = await pixels(page, { x, y, width, height });
-  return parts.map(({ text, color, ...at }) => ({ text, color, behind: behind[at.y]![at.x]! }));
-}
-
-for (const mode of ['dark', 'light'] as const) {
-  test(`every part of a code block is readable while the account is on ${mode}`, async ({ claude }) => {
-    await claude.page.setViewportSize({ width: 1400, height: 1000 });
-    await claude.open('chat', { mode });
-    const parts = await textIn(claude.page, CARD);
-    expect(parts.length).toBeGreaterThan(20);
-    for (const { text, color, behind } of parts) expect(contrast(rgb(color), rgb(behind)), `${text} in ${color} on ${behind}`).toBeGreaterThanOrEqual(4.5);
-    expect(new Set(parts.map(({ behind }) => behind))).toEqual(new Set([CODE]));
-  });
+for (const theme of THEME_IDS) {
+  for (const mode of ['dark', 'light'] as const) {
+    test(`every part of a code block is readable in ${theme} while the account is on ${mode}`, async ({ claude }) => {
+      await claude.save({ on: true, theme, tweaks: {} });
+      await claude.page.setViewportSize({ width: 1400, height: 1000 });
+      await claude.open('chat', { mode });
+      const parts = await textIn(claude.page, CARD);
+      expect(parts.length).toBeGreaterThan(20);
+      // A color that no theme knows.
+      expect(parts.map(({ text }) => text)).toContain('extra');
+      for (const { text, color, behind } of parts) expect(contrast(rgb(color), rgb(behind)), `${text} in ${color} on ${behind}`).toBeGreaterThanOrEqual(4.5);
+      expect(new Set(parts.map(({ behind }) => behind))).toEqual(new Set([`rgb(${parseHex(themes[theme].colors.code).join(', ')})`]));
+    });
+  }
 }
 
 test('keywords, strings, numbers and comments get the colors of the theme, and the rest its text color', async ({ claude }) => {

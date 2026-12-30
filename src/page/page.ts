@@ -4,6 +4,7 @@ import { sceneColors } from '../scenes';
 import { createPlayer } from '../scenes/player';
 import type { SceneView } from '../scenes/types';
 import type { Look } from '../settings';
+import { createMessages } from './messages';
 import { createMode } from './mode';
 import { styleSheet } from './styles';
 
@@ -15,6 +16,7 @@ const NO_TRANSITIONS = [':is(*,#ct#ct)', ':is(*,#ct#ct)::before', ':is(*,#ct#ct)
 export function createPage(guard: Guard) {
   const sheet = new CSSStyleSheet();
   const mode = createMode(guard);
+  const messages = createMessages(guard);
   const player = createPlayer(guard);
   let text = '';
   let disposed = false;
@@ -23,6 +25,7 @@ export function createPage(guard: Guard) {
     document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
     document.documentElement.removeAttribute('data-ct');
     mode.set(null);
+    messages.watch(false);
     player.show(null);
   };
 
@@ -39,6 +42,7 @@ export function createPage(guard: Guard) {
       if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
       document.documentElement.setAttribute('data-ct', look.theme.id);
       mode.set(look.theme.mode);
+      messages.watch(look.theme.layout === 'headings');
       player.show(sceneView(look));
     },
     /** Runs `read` while the page has its own styles, and puts everything back before the browser can paint. Returns null if the theme isn't on the page. */

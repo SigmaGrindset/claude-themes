@@ -85,8 +85,38 @@ export const CODE_TOKENS = {
 };
 /** The editor that opens in place of a sent message. */
 export const MESSAGE_EDITORS = `${h.messageList} :is(textarea, [contenteditable]:not([contenteditable=false]))`;
+const EDITED = '[data-testid=message-edit-box]';
 /** The box around that editor. */
-export const EDITOR_BOX = `[data-testid=message-edit-box] ${h.userBubble}`;
+export const EDITOR_BOX = `${EDITED} ${h.userBubble}`;
+/** A sent message while it isn't open for editing: all of it with its buttons, its bubble, and the text in there. */
+export const SENT = { message: `${h.userMessage}:not(${EDITED})`, bubble: `${h.userBubble}:not(${EDITED} *)`, text: `${h.userBubble} ${h.userText}` };
+/** The columns that hold the parts of a message. Without a limit, a long word makes them wider than the chat. */
+export const TEXT_GRIDS = [h.userText, '.standard-markdown'];
+/** Your message and a reply in the list, each with the space around it. */
+export const ARTICLES = { yours: 'article[data-perf-row=human]', reply: 'article[data-perf-row=assistant]' };
+const inReply = (tags: string) => `${h.replyText} :is(${tags}):not([data-not-prose] *)`;
+/** Headings that belong to the text of a reply, not to a card or a widget in it. */
+export const REPLY_HEADINGS = { large: inReply('h1, h2'), small: inReply('h3, h4, h5, h6') };
+export const REPLY_LIST_MARKS = `${inReply('li')}::marker`;
+/** The bar at the top of New chat, with claude.ai's layer over it if it has one, and what can be clicked in it. */
+export const NEW_PAGE_BAR = { bar: `${h.newPage} > header`, layer: `${h.newPage} > header::before`, buttons: `${h.newPage} > header :is(a, button, [role=button])` };
+/** Around the greeting. What reaches out of it is cut off. */
+export const GREETING_AREA = '[data-greets]';
+/** In the greeting: what holds its line, and the line, which has the font size. The icon in there is sized by it. */
+export const GREETING_BLOCK = `${h.greeting} > *`;
+export const GREETING_LINE = `${GREETING_BLOCK} > *`;
+/** Send, + and the others in the message box. */
+export const BOX_BUTTONS = `${h.composerCard} :is(button, [role=button])`;
+/** Notices right above the message box. It is always there, and without a notice it is 0px high. */
+export const BOX_NOTICES = '[data-testid=notice-region-slot-shift]';
+/** The section below the message box, without the gap above it. Its wrapper has no box of its own in a narrow window, and empty parts next to it. */
+export const BELOW_BOX_CONTENT = `${h.belowBox} > * > :not(:empty)`;
+/** The same while there is something in it. Without a section, an empty part stays in there. */
+export const BELOW_BOX_FILLED = `${BELOW_BOX_CONTENT}:has(> :not(:empty))`;
+/** What a private chat says below the message box. */
+export const PRIVATE_NOTE = '[data-incognito-note]';
+/** The files of a sent message, above its bubble. */
+export const ATTACHMENTS = '[data-cds=MessageAttachments]';
 /** A message or a part of it, whichever of these the page still has. */
 export const MESSAGE = [h.messageRow, h.userMessage, h.assistantMessage, h.userText, h.replyText].join();
 /** claude.ai's own class names on a code block and on what it is inside of. */

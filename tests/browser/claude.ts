@@ -2,6 +2,7 @@ import { test as base, chromium, expect, type BrowserContext, type Page, type Wo
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { Rgb } from '../../src/color';
 
 type Kind = 'chat' | 'new' | 'other';
 
@@ -10,6 +11,8 @@ export interface Message {
   html: string;
   /** Open for editing. Only for your own messages, and the editor holds `html` as it is. */
   editing?: boolean;
+  /** The name of an attached file. Only for your own messages. With an empty `html` there is no bubble. */
+  attachment?: string;
 }
 
 export interface PageOptions {
@@ -23,8 +26,10 @@ export interface PageOptions {
   sidePane?: boolean;
   /** The activity pane, 280px wide. It lies over the chat page, and the scrolling area makes room for it. */
   activity?: boolean;
-  /** A notice above the page. */
+  /** A notice above the page, and one at the message box. */
   notice?: boolean;
+  /** New chat as a private one: no sidebar, and a note below the message box. */
+  privateChat?: boolean;
   /** An open menu in a nested dark `.cds-root`, as claude.ai renders them. */
   menu?: boolean;
   /** Runs as the page's own script, so after the content script. */
@@ -76,7 +81,7 @@ export const defaultMessages: Message[] = [
     html: `<p>Here is a short answer with the letters č ć ž š đ.</p>
 <ul><li>First point</li><li>Second point</li></ul>
 ${codeCard}
-<table><thead><tr><th>Name</th><th>Size</th></tr></thead><tbody><tr><td>Small</td><td>1</td></tr><tr><td>Large</td><td>3</td></tr></tbody></table>`,
+<div class="md-table-scroll"><table><thead><tr><th>Name</th><th>Size</th></tr></thead><tbody><tr><td>Small</td><td>1</td></tr><tr><td>Large</td><td>3</td></tr></tbody></table></div>`,
   },
 ];
 
@@ -95,14 +100,20 @@ const VARIABLES = {
     '--cds-surface-sidebar': '#1f1f1f',
     '--cds-text-primary': '#ffffffed',
     '--cds-text-secondary': '#ffffff91',
+    '--cds-text-placeholder': '#ffffff74',
     '--cds-bg-user-message': 'hsl(from #fff h s l / 5%)',
     '--cds-border': '#ffffff0a',
     '--cds-fill-brand': '#ba5b3c',
+    '--cds-on-brand': '#fff',
     '--cds-fill-primary': '#efefef',
     '--cds-composer-ring': 'color-mix(in srgb, #fff 8%, transparent)',
     '--cds-font-sans': '"anthropic-sans", "anthropic-sans-roman-fallback", system-ui',
     '--cds-font-mono': '"anthropic-mono", ui-monospace, monospace',
     '--font-mono': '"anthropic-mono", ui-monospace, monospace',
+    '--font-voice': '"anthropic-serif", Georgia, serif',
+    '--cds-font-size-prose': '.9375rem',
+    '--cds-leading-prose': '1.3125rem',
+    '--cds-font-wght-semibold': '"wght" 540',
   },
   light: {
     '--cds-page-bg': '#faf9f5',
@@ -114,14 +125,20 @@ const VARIABLES = {
     '--cds-surface-sidebar': '#f5f4ee',
     '--cds-text-primary': '#141413',
     '--cds-text-secondary': '#141413a0',
+    '--cds-text-placeholder': '#14141380',
     '--cds-bg-user-message': 'hsl(from #000 h s l / 5%)',
     '--cds-border': '#0000000f',
     '--cds-fill-brand': '#c6613f',
+    '--cds-on-brand': '#fff',
     '--cds-fill-primary': '#141413',
     '--cds-composer-ring': 'color-mix(in srgb, #000 8%, transparent)',
     '--cds-font-sans': '"anthropic-sans", "anthropic-sans-roman-fallback", system-ui',
     '--cds-font-mono': '"anthropic-mono", ui-monospace, monospace',
     '--font-mono': '"anthropic-mono", ui-monospace, monospace',
+    '--font-voice': '"anthropic-serif", Georgia, serif',
+    '--cds-font-size-prose': '.9375rem',
+    '--cds-leading-prose': '1.3125rem',
+    '--cds-font-wght-semibold': '"wght" 540',
   },
 } as const;
 
@@ -154,27 +171,77 @@ body{margin:0;overflow:hidden;color:var(--cds-text-primary);font-family:var(--cd
 [data-testid=transcript-row]{margin:0 auto}
 article[data-perf-row=human]{padding:24px 16px 0}
 article[data-perf-row=assistant]{padding:8px 16px 0}
-[data-cds=UserMessage]{display:flex;flex-direction:column;align-items:flex-end}
-.cds-message-bubble{background:var(--cds-bg-user-message);max-width:85%;padding:12px 16px;border-radius:12px}
-.cds-message-bubble p{margin:0}
+.sr-only{position:absolute;width:1px;height:1px;margin:0 0 -1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[data-cds=UserMessage]{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.cds-message-bubble{display:flex;flex-direction:column;gap:8px;position:relative;max-width:85%;padding:12px 16px;border-radius:6px;background:var(--cds-bg-user-message);color:var(--cds-text-primary);font-size:var(--cds-font-size-prose);line-height:var(--cds-leading-prose);font-weight:400;overflow-wrap:break-word}
+[data-testid=user-message]{display:grid;gap:8px}
+[data-testid=user-message] p{margin:0;white-space:pre-wrap}
+[data-cds=UserMessage]>:has(>[data-cds=MessageAttachments]){width:100%}
+[data-cds=MessageAttachments]{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px}
+.attachment{box-sizing:border-box;width:148px;height:64px;padding:8px 12px;border-radius:8px;background:var(--cds-surface-panel);font-size:13px}
 [data-testid=message-edit-box] .cds-message-bubble{width:85%;background:var(--cds-surface-1);box-shadow:0 0 0 1px var(--cds-fill-brand)}
-[data-cds=TextArea]{display:block;width:calc(100% + 32px);height:80px;margin:0 -16px;padding:0 16px;border:0;outline:0;resize:none;background:transparent;color:inherit;font:inherit}
+[data-cds=TextArea]{display:block;width:calc(100% + 32px);height:80px;margin:0 -16px;padding:0 16px;border:0;outline:0;resize:none;background:transparent;color:inherit;font:inherit;font-family:var(--cds-font-sans)}
+[data-testid=user-message-actions],[data-testid=message-actions],.edit-actions{display:flex;align-items:center;gap:8px;height:24px;color:var(--cds-text-secondary);font-size:12px}
+article:not(:hover) :is([data-testid=user-message-actions],[data-testid=message-actions]){opacity:0}
+article button{padding:0;border:0;background:none;color:inherit;font:inherit}
+[data-testid=assistant-message]{display:flex;flex-direction:column;gap:8px}
+[data-testid=assistant-message]>:first-child{display:flex;flex-direction:column;gap:20px}
+[data-cds=TurnStatus]{margin:-6px 0;color:var(--cds-text-secondary)}
+[data-cds=TurnStatus],[data-cds=Prose]{font-size:var(--cds-font-size-prose);line-height:var(--cds-leading-prose)}
 .standard-markdown{display:grid}
-.standard-markdown p{padding:0 53px 0 4px}
-.standard-markdown table{width:100%;text-align:left}
-[data-not-prose]{margin-top:24px;contain:layout paint}
+.standard-markdown>*{margin:12px 0 0}
+.standard-markdown>:first-child{margin-top:0}
+.standard-markdown :is(p,h1,h2,h3){padding:0 55px 0 4px;contain:layout paint}
+.standard-markdown :is(h1,h2,h3){margin-top:24px;font-size:var(--cds-font-size-prose);line-height:var(--cds-leading-prose);font-weight:600;font-variation-settings:var(--cds-font-wght-semibold)}
+.standard-markdown :is(ul,ol){padding:0 55px 0 32px}
+.standard-markdown li+li{margin-top:4px}
+.standard-markdown :is(p,li) code{padding:.1em .35em;border-radius:5px;background:rgb(128 128 128/.12);color:var(--cds-prose-code-color);font-size:.87em}
+.standard-markdown blockquote{margin:12px 0 0 8px;padding:0 0 0 16px;border-left:2px solid var(--cds-border);color:var(--cds-text-secondary)}
+.standard-markdown blockquote p{margin:0}
+.md-table-scroll{overflow:auto;contain:layout paint}
+table{width:100%;border-collapse:collapse;text-align:left}
+:is(th,td){padding:8px 16px 8px 4px;border-bottom:1px solid var(--cds-border)}
+.standard-markdown>[data-not-prose]{margin-top:24px;contain:layout paint}
 [data-not-prose]>[role=group]{position:relative;overflow:hidden;border:1px solid var(--cds-border);border-radius:8px;background:color-mix(in srgb, var(--cds-surface-1) 50%, transparent)}
 [data-not-prose]>[role=group]>div{overflow:auto}
 .code-head{display:flex;justify-content:space-between;padding:7px 14px;color:var(--cds-text-secondary);font-size:12px}
 .code-head button{padding:0;border:0;background:none;color:inherit;font:inherit}
 [data-chat-input-container]{width:100%;position:sticky;bottom:0;z-index:5;margin-top:auto;padding:24px max(12px, (100% - var(--transcript-width, 48rem)) / 2) 0;background:linear-gradient(transparent 23px, var(--cds-surface-1) 0)}
-[data-cds-part=composer-card]{height:44px;padding:8px;border-radius:var(--cds-radius-composer);background:var(--cds-surface-popover);box-shadow:0 0 0 1px var(--cds-composer-ring)}
-[data-cds=ChatComposerChin]{display:flex;align-items:center;height:40px;padding:0 8px;color:var(--cds-text-secondary);font-size:12px}
+[data-cds-part=composer-card]{position:relative;padding:8px;border-radius:16px;background:var(--cds-surface-popover);box-shadow:0 4px 20px rgb(0 0 0/.08),0 0 0 1px var(--cds-composer-ring)}
+.composer-row{display:flex;align-items:center;gap:8px;height:28px}
+.composer-row button{width:28px;height:28px;padding:0;border:0;border-radius:8px;background:none;color:inherit;font:inherit}
+.composer-row button:last-child{background:var(--cds-fill-brand);color:var(--cds-on-brand)}
+[role=textbox]{flex:1;min-width:0;outline:0;font-size:var(--cds-font-size-prose)}
+[role=textbox]:empty::before{content:"Reply";color:var(--cds-text-placeholder)}
+[data-cds=ChatComposerChin]{display:flex;align-items:center;justify-content:space-between;height:40px;padding:0 8px;color:var(--cds-text-secondary);font-size:12px}
+[data-cds=ChatComposerChin]>*{padding:0 8px}
+[data-form=new] .composer-row{flex-wrap:wrap;align-content:space-between;justify-content:space-between;height:87px}
+[data-form=new] [role=textbox]{order:-1;flex:none;width:100%;padding:0 8px}
+[data-form=new] [data-cds=ChatComposerChin]{height:44px;padding:0 6px}
+[data-form=new] [data-cds=ChatComposerChin]>*{padding:0 10px}
+[data-cds=ChatComposerNotices]{padding:8px 12px;color:var(--cds-text-secondary)}
+[data-new-page-scroll-column]{position:relative}
+[data-new-page-scroll-column]>header{position:sticky;top:0;justify-content:flex-end;margin:0 -8px 0 -10px;padding:8px 8px 9px;background:var(--cds-surface-1)}
+[data-cds=Button]{display:inline-flex;flex:none;align-items:center;justify-content:center;min-width:28px;height:28px;border-radius:8px;color:var(--cds-text-secondary);font-size:13px;text-decoration:none}
 [data-new-page-scroll-column] [data-log]{display:contents}
-[data-greets]{display:flex;flex:none;justify-content:center;overflow:hidden;margin-bottom:21px;padding-bottom:3px}
-[data-greets]>div{max-width:672px;margin:34vh 64px 0;font-size:32px}
-[data-new-page-scroll-column] [data-chat-input-container]{display:grid;flex:1 0 auto;align-content:start;justify-content:center;grid-template-columns:min(100%, 656px);position:static;margin-top:-32vh;padding:32vh 64px 0;background:none}
-[data-below-box]{height:0}
+[data-greets]{display:flex;flex:none;justify-content:center;overflow:hidden;margin:0 0 21px;padding:0 0 3px}
+[data-greets]>div{position:relative;max-width:672px;margin:34vh 64px 0}
+[data-testid=greeting]{position:relative}
+[data-testid=greeting]>div{display:flex;align-items:flex-end;justify-content:center}
+.greeting-line{padding:0 .56em 0 0;font-family:var(--font-voice);font-size:32px;line-height:1.18;text-align:center;text-wrap:balance}
+.greeting-line>div{display:inline-block;width:.72em;height:.72em;margin-right:.3em;border-radius:50%;background:var(--cds-fill-brand)}
+[data-new-page-scroll-column] [data-chat-input-container]{display:grid;flex:1 0 auto;align-content:start;justify-content:center;grid-template-columns:minmax(0, 41rem);position:static;margin:-32vh 0 0;padding:32vh 64px 0;background:none}
+[data-incognito-note]{justify-self:center;box-sizing:border-box;width:100%;max-width:592px;margin:40px 0 0;padding:0 8px;color:var(--cds-text-secondary);font-size:13px;line-height:20px;text-align:center;text-wrap:balance}
+[data-incognito-note] a{color:var(--cds-text-accent)}
+[data-below-box]{height:0;font-size:13px}
+[data-below-box]>div{display:flow-root;margin-top:16px}
+[data-below-box]>div>div{margin:32px 0 0;padding:0 4px}
+[data-below-box]>div>div:empty{display:none}
+.section-head{display:flex;align-items:center;justify-content:space-between;height:28px;padding:0 12px 0 0}
+.section-head h3{margin:0;font-size:13px;font-weight:500}
+.section-head button{padding:0 12px;border:0;background:none;color:var(--cds-text-secondary);font:inherit}
+[data-home-artifacts] ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0;padding:8px 4px 0;list-style:none}
+[data-cds=Card]{display:flex;align-items:flex-end;height:143px;padding:12px;border-radius:8px;background:var(--cds-surface-panel);box-shadow:0 0 0 1px var(--cds-border)}
 [data-notice]{padding:8px 16px}
 pre,code{font-family:var(--cds-font-mono)}
 pre{margin:0;padding:14px}
@@ -183,35 +250,61 @@ span[data-control=Panel]{display:contents}
 [data-testid=activity-panel]{position:absolute;top:45px;right:0;bottom:0;z-index:30;width:280px;background:var(--cds-surface-1)}
 [data-stage]:has([data-testid=activity-panel]) [data-claude-chat-column]{margin-right:280px}
 [data-testid=chat-side-pane]{width:400px;background:var(--cds-surface-1)}
+@media(max-width:800px){
+[data-greets]>div{margin:118px 20px 0}
+[data-new-page-scroll-column] [data-chat-input-container]{margin:-98px 0 0;padding:98px 28px 0}
+[data-below-box]{margin:0 -8px}
+[data-below-box]>div{display:contents}
+[data-below-box]>div>div{padding:0 12px}
+}
+@media(max-width:640px){
+[data-app-frame-sidebar]{display:none}
+.greeting-line{padding-right:.96em}
+[data-greets]>div{margin:118px 0 0}
+[data-new-page-scroll-column] [data-chat-input-container]{padding:98px 16px 0}
+[data-below-box]{display:flex;flex-direction:column;overflow:hidden auto;height:470px}
+}
 `;
 
-function messageHtml(m: Message, mode: 'dark' | 'light'): string {
-  if (m.editing) {
-    return `<article data-perf-row="human"><span style="display:contents"><div class="cds-root" data-mode="${mode}" style="display:contents"><div data-cds="UserMessage" data-testid="message-edit-box"><div class="cds-message-bubble bg-surface-1"><div class="cds-user-message-body"><textarea data-cds="TextArea">${m.html}</textarea></div></div></div></div></span></article>`;
+function messageHtml({ from, html, editing, attachment }: Message, mode: 'dark' | 'light'): string {
+  if (from === 'claude') {
+    return `<article data-perf-row="assistant"><div data-cds="AssistantMessage" data-testid="assistant-message" data-is-streaming="false"><div><div data-cds="TurnStatus" data-testid="TurnStatus">Thought for a moment</div><div data-reply-words="true"><div><div data-cds="Prose"><div class="standard-markdown">${html}</div></div></div></div></div><div><div data-testid="message-actions" role="toolbar"><button>Copy</button><button>Retry</button></div></div></div></article>`;
   }
-  if (m.from === 'you') {
-    return `<article data-perf-row="human"><div data-cds="UserMessage"><div class="cds-message-bubble"><div data-testid="user-message">${m.html}</div></div></div></article>`;
+  const label = '<h3 class="sr-only">You said</h3>';
+  if (editing) {
+    return `<article data-perf-row="human">${label}<span style="display:contents"><div class="cds-root" data-mode="${mode}" style="display:contents"><div data-cds="UserMessage" data-testid="message-edit-box"><div class="cds-message-bubble bg-surface-1"><div class="cds-user-message-body"><textarea data-cds="TextArea">${html}</textarea></div></div><div class="edit-actions"><button>Cancel</button><button>Save</button></div></div></div></span></article>`;
   }
-  return `<article data-perf-row="assistant"><div data-cds="AssistantMessage" data-testid="assistant-message" data-is-streaming="false"><div data-cds="TurnStatus"></div><div data-reply-words="true"><div data-cds="Prose"><div class="standard-markdown">${m.html}</div></div></div><div data-testid="message-actions"></div></div></article>`;
+  const file = attachment ? `<div><div data-cds="MessageAttachments"><div class="attachment">${attachment}</div></div></div>` : '';
+  const bubble = html || !attachment ? `<div class="cds-message-bubble"><div class="cds-message-foldable"><div class="cds-user-message-body"><div data-testid="user-message">${html}</div></div></div></div>` : '';
+  return `<article data-perf-row="human">${label}<div data-cds="UserMessage">${file}${bubble}<div data-testid="user-message-actions" role="toolbar"><span>10:24</span><button>Edit</button><button>Copy</button></div></div></article>`;
 }
 
-function composer(form: 'reply' | 'new', below = ''): string {
-  return `<div data-chat-input-container="true"><form data-composer-card-holder="true"><fieldset data-cds="ChatComposer" data-form="${form}"><div data-cds-part="composer-card"><div contenteditable="true" role="textbox" aria-label="Message"></div></div><div data-cds="ChatComposerChin">Claude can make mistakes.</div></fieldset></form>${below}</div>`;
+/** One row of the chat, as a page adds it for a new message. */
+export const rowHtml = (message: Message, index: number, mode: 'dark' | 'light' = 'dark') =>
+  `<div class="shell-turn" data-testid="transcript-row" data-index="${index}">${messageHtml(message, mode)}</div>`;
+
+function composer(form: 'reply' | 'new', { notice, below = '' }: { notice?: boolean; below?: string }): string {
+  const notices = `<div data-testid="notice-region-slot-shift">${notice ? '<div data-cds="ChatComposerNotices"><div role="status">Sample notice at the box</div></div>' : ''}</div>`;
+  const card = '<div data-cds-part="composer-card" role="presentation"><div class="composer-row"><button aria-label="Attach">+</button><div contenteditable="true" role="textbox" aria-label="Message"></div><button aria-label="Send">&uarr;</button></div></div>';
+  const chin = `<div data-cds="ChatComposerChin"><span>${form === 'new' ? 'Project' : 'Claude can make mistakes.'}</span><span>Sample model</span></div>`;
+  return `<div data-chat-input-container="true">${notices}<form data-composer-card-holder="true"><fieldset data-cds="ChatComposer" data-form="${form}">${card}${chin}</fieldset></form>${below}</div>`;
 }
 
-function column(kind: Kind, { messages = defaultMessages, mode = 'dark', title = 'Sample chat', notice }: PageOptions): string {
+const cards = ['First card', 'Second card', 'Third card'].map((name) => `<li><div data-cds="Card">${name}</div></li>`).join('');
+const belowBox = `<span style="display:contents"><div data-below-box="true"><div><div></div><div><div></div><section data-cds="Collapsible" data-home-artifacts="true"><div class="section-head"><h3><button>Recent things</button></h3><a data-cds="Button" href="/artifacts">View all</a></div><div><ul role="list">${cards}</ul></div></section></div><div></div></div></div></span>`;
+const privateNote = '<p data-incognito-note="true">A private chat is not kept, and a line or two of text here says so on every private chat. <a href="/private">Learn more</a></p>';
+const greeting = '<div data-greets="true"><div><div data-testid="greeting"><div><div class="greeting-line text-balance font-voice"><div></div><span>Good evening, Sample</span></div></div></div></div></div>';
+
+function column(kind: Kind, { messages = defaultMessages, mode = 'dark', title = 'Sample chat', notice, privateChat }: PageOptions): string {
   const banners = `<div data-shows="banners">${notice ? '<div data-notice="true" role="status">Sample notice</div>' : ''}</div>`;
   if (kind === 'chat') {
-    const turns = messages
-      .map((m, i) => `<div class="shell-turn" data-testid="transcript-row" data-index="${i}">${messageHtml(m, mode)}</div>`)
-      .join('');
-    return `${banners}<main data-page="true" data-holds-transcript="true" data-testid="chat-column"><header role="toolbar" data-testid="chat-header"><span>${title}</span><button>Share</button></header><div data-log="true" data-autoscroll-container="true" data-claude-chat-column="true"><div data-testid="transcript-list" data-turns="true"><div data-rocksteady-sizer="true">${turns}</div></div>${composer('reply')}</div></main>`;
+    const turns = messages.map((message, i) => rowHtml(message, i, mode)).join('');
+    return `${banners}<main data-page="true" data-holds-transcript="true" data-testid="chat-column"><header role="toolbar" data-testid="chat-header"><span>${title}</span><button>Share</button></header><div data-log="true" data-autoscroll-container="true" data-claude-chat-column="true"><div data-testid="transcript-list" data-turns="true"><div data-rocksteady-sizer="true">${turns}</div></div>${composer('reply', { notice })}</div></main>`;
   }
   if (kind === 'new') {
-    const below = '<div data-below-box="true"><section data-cds="Collapsible" data-home-artifacts="true"><h2>Recent</h2><a href="/artifacts">All</a><div data-cds="Card">Sample card</div></section></div>';
-    return `${banners}<main data-page="true" data-new-page-scroll-column="true"><header role="toolbar"></header><div data-greets="true"><div><div data-testid="greeting">Good evening</div></div></div><div data-log="true">${composer('new', below)}</div></main>`;
+    return `${banners}<main data-page="true" data-new-page-scroll-column="true"><header role="toolbar"><a data-cds="Button" role="button" href="/new?private" aria-label="Private chat">P</a></header>${greeting}<div data-log="true">${composer('new', { notice, below: privateChat ? privateNote : belowBox })}</div></main>`;
   }
-  return `<div data-shows="banners"><div class="dframe-root cds-root" data-mode="${mode}"><main class="dframe-content"><h1>Projects</h1><p>Sample page.</p></main></div></div>`;
+  return `<div data-shows="banners"><div class="dframe-root cds-root" data-mode="${mode}"><main class="dframe-content"><h1>Projects</h1><p>Sample page.</p><ul><li>First project</li><li>Second project</li></ul>${composer('new', {})}</main></div></div>`;
 }
 
 function sidebar(title = 'Sample chat'): string {
@@ -255,7 +348,7 @@ export function buildColumn(kind: Kind, options: PageOptions = {}): string {
 
 export function buildPage(kind: Kind, options: PageOptions = {}): string {
   const mode = options.mode ?? 'dark';
-  const body = `<div data-app-frame="true">${sidebar(options.title)}<div data-stage="true" data-perf-region="main"><div data-column="true">${column(kind, options)}</div>${panes(options)}</div></div>`;
+  const body = `<div data-app-frame="true">${options.privateChat ? '' : sidebar(options.title)}<div data-stage="true" data-perf-region="main"><div data-column="true">${column(kind, options)}</div>${panes(options)}</div></div>`;
   const script = options.script ? `<script>${options.script}</script>` : '';
   const doc = `<!doctype html><html class="cds-root" data-mode="${mode}" data-theme="claude"><head><meta charset="utf-8"><title>Claude</title><style>${CSS}</style></head><body class="bg-surface-1 text-primary font-sans">${body}${options.menu ? menu() : ''}${script}</body></html>`;
   return applyWithout(doc, options.without ?? []);
@@ -275,6 +368,34 @@ export async function pixels(page: Page, clip: { x: number; y: number; width: nu
       Array.from({ length: image.width }, (_, x) => `rgb(${data.slice((y * image.width + x) * 4, (y * image.width + x) * 4 + 3).join(', ')})`),
     );
   }, source);
+}
+
+/** A computed color as numbers. */
+export const rgb = (color: string) => color.match(/[\d.]+/g)!.map(Number) as unknown as Rgb;
+
+/** Every piece of text in there, with its color and what the screen shows behind it. The text of the page is see-through afterwards. */
+export async function textIn(page: Page, selector: string) {
+  // A font that arrives later would move the text.
+  await expect.poll(() => page.evaluate(() => [...document.fonts].filter((font) => font.family.includes('CT ')).length), { timeout: 15_000 }).toBeGreaterThanOrEqual(8);
+  const box = page.locator(selector).first();
+  await box.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = (await box.boundingBox())!;
+  const parts = await box.evaluate((el) => {
+    const area = el.getBoundingClientRect();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const found = [];
+    while (walker.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(walker.currentNode);
+      const at = range.getBoundingClientRect();
+      const text = walker.currentNode.textContent!.trim();
+      if (text) found.push({ text, color: getComputedStyle(walker.currentNode.parentElement!).color, x: Math.floor(at.x + at.width / 2 - area.x), y: Math.floor(at.y + at.height / 2 - area.y) });
+    }
+    return found;
+  });
+  await page.addStyleTag({ content: '*{-webkit-text-fill-color:transparent !important}' });
+  const behind = await pixels(page, { x, y, width, height });
+  return parts.map(({ text, color, ...at }) => ({ text, color, behind: behind[at.y]![at.x]! }));
 }
 
 export async function serviceWorker(context: BrowserContext): Promise<Worker> {
