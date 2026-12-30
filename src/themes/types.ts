@@ -1,7 +1,9 @@
 import type { Hex } from '../color';
 
-export type ThemeId = 'minimal' | 'aurora' | 'paper' | 'dunes';
-export type SceneId = 'contour' | 'aurora' | 'paper' | 'dunes' | 'none';
+export const THEME_IDS = ['minimal', 'aurora', 'paper', 'dunes'] as const;
+export type ThemeId = (typeof THEME_IDS)[number];
+export const SCENE_IDS = ['contour', 'aurora', 'paper', 'dunes', 'none'] as const;
+export type SceneId = (typeof SCENE_IDS)[number];
 export type Family = 'figtree' | 'hanken' | 'instrument' | 'literata' | 'newsreader' | 'plexSans' | 'plexMono';
 
 export interface Theme {

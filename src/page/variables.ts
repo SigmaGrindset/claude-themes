@@ -1,9 +1,21 @@
-import { luminance, mix, parseHex, readable, textOn, toHex, type Hex, type Rgb } from '../color';
+import { luminance, mix, parseHex, readable, solidity, textOn, toHex, type Hex, type Rgb } from '../color';
 import { stacksFor } from '../fonts';
+import { behind } from '../scenes';
 import type { Look } from '../settings';
 import type { CODE_TOKENS } from './hooks';
 
-export interface Shades { muted: Hex; accentText: Hex; onAccent: Hex; code: Record<CodeToken, Hex>; surfaces: Hex[] }
+export interface Shades {
+  muted: Hex; accentText: Hex; onAccent: Hex; code: Record<CodeToken, Hex>;
+  /** The solid ones. */
+  surfaces: Hex[];
+  // How solid the see-through ones are, from 0 to 1.
+  /** The sheet, in a narrow window only. */
+  narrowSheetSolid: number;
+  /** The chat pane of a theme without a sheet, in the page color. */
+  paneSolid: number;
+  /** The patch behind the greeting, in the page color. */
+  greetingSolid: number;
+}
 type CodeToken = keyof typeof CODE_TOKENS;
 type Vars = Record<string, string>;
 
@@ -11,12 +23,19 @@ export function shades(look: Look): Shades {
   const { colors } = look.theme;
   const surfaces = [colors.bg, colors.sheet, colors.side, colors.field, colors.code, colors.menu, colors.user].filter((s): s is Hex => s !== null);
   const onCode = (color: Hex) => readable(color, [colors.code]);
+  const muted = readable(colors.muted, surfaces);
+  const accentText = readable(look.accent, surfaces);
+  const chat = [{ color: colors.text, min: 7 }, { color: muted, min: 4.5 }, { color: accentText, min: 4.5 }];
+  const scene = behind(look);
   return {
-    muted: readable(colors.muted, surfaces),
-    accentText: readable(look.accent, surfaces),
+    muted,
+    accentText,
     onAccent: textOn(look.accent, colors.onAccent),
     code: { keyword: onCode(colors.keyword), string: onCode(colors.string), number: onCode(colors.number), comment: onCode(colors.comment) },
     surfaces,
+    narrowSheetSolid: solidity(chat, colors.sheet ?? colors.bg, scene, 0.88),
+    paneSolid: solidity(chat, colors.bg, scene, 0.55),
+    greetingSolid: solidity([{ color: colors.text, min: 3 }], colors.bg, scene, 0),
   };
 }
 

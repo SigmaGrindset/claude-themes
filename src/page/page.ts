@@ -1,18 +1,13 @@
-import { parseHex } from '../color';
 import { familiesFor, loadFonts } from '../fonts';
 import type { Guard } from '../guard';
+import { sceneColors } from '../scenes';
 import { createPlayer } from '../scenes/player';
 import type { SceneView } from '../scenes/types';
 import type { Look } from '../settings';
 import { createMode } from './mode';
 import { styleSheet } from './styles';
 
-const sceneView = ({ theme, scene, accent, dim, motion }: Look): SceneView => ({
-  scene,
-  colors: { bg: parseHex(theme.colors.bg), text: parseHex(theme.colors.text), accent: parseHex(accent), light: theme.mode === 'light' },
-  dim,
-  motion,
-});
+const sceneView = (look: Look): SceneView => ({ scene: look.scene, colors: sceneColors(look), dim: look.dim, motion: look.motion });
 
 /** The id only makes the rule stronger than the page's own `!important`. */
 const NO_TRANSITIONS = [':is(*,#ct#ct)', ':is(*,#ct#ct)::before', ':is(*,#ct#ct)::after'].join() + '{transition:none !important}';

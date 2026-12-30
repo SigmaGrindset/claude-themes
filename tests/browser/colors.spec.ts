@@ -21,6 +21,24 @@ test('Paper colors the page while the account is on dark', async ({ claude }) =>
   expect(await claude.style('html', 'color-scheme')).toBe('light');
 });
 
+for (const [theme, bg, side, menu, text] of [
+  ['minimal', 'rgb(26, 32, 33)', 'rgb(31, 38, 39)', 'rgb(35, 43, 44)', 'rgb(214, 220, 216)'],
+  ['aurora', 'rgb(10, 16, 32)', 'rgb(11, 17, 34)', 'rgb(18, 26, 46)', 'rgb(223, 230, 242)'],
+  ['dunes', 'rgb(33, 20, 26)', 'rgb(28, 16, 22)', 'rgb(41, 25, 32)', 'rgb(240, 223, 211)'],
+] as const) {
+  test(`${theme} colors the page while the account is on light`, async ({ claude }) => {
+    await claude.save({ on: true, theme, tweaks: {} });
+    await claude.open('chat', { mode: 'light', menu: true });
+    await expect(claude.page.locator('html')).toHaveAttribute('data-ct', theme);
+    await expect(claude.page.locator('html')).toHaveAttribute('data-mode', 'dark');
+    expect(await claude.style('html', 'color-scheme')).toBe('dark');
+    expect(await claude.style('html', 'background-color')).toBe(bg);
+    expect(await claude.style('[data-testid=sidebar]', 'background-color')).toBe(side);
+    expect(await claude.style('[role=menu]', 'background-color')).toBe(menu);
+    expect(await claude.style('body', 'color')).toBe(text);
+  });
+}
+
 test('nested dark and light roots get the same Paper values', async ({ claude }) => {
   await claude.open('other', { mode: 'dark' });
   expect(await claude.style('.dframe-root.cds-root', '--cds-text-primary')).toBe('#1d3448');

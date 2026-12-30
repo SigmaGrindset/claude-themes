@@ -1,8 +1,6 @@
-import type { Rgb } from '../color';
+import { each } from '../color';
 import { HEAD } from './shared';
 import type { Scene } from './types';
-
-const each = ([r, g, b]: Rgb, change: (value: number) => number): Rgb => [change(r), change(g), change(b)];
 
 export const paper: Scene = {
   id: 'paper',
@@ -30,6 +28,6 @@ void main(){
  o=vec4(mix(c,BG,DIM),1);}`,
   bounds: ({ bg, light }) =>
     light
-      ? [[70, 98, 111], [255, 255, 255]]
-      : [each(bg, (value) => value * 0.3), each(bg, (value) => Math.min(255, value + 25))],
+      ? [[65, 92, 104], [255, 255, 255]]
+      : [each(bg, (value) => value * 0.3), each(bg, (value) => Math.min(255, value + 30))],
 };

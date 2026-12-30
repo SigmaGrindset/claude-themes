@@ -1,5 +1,5 @@
 import { fontStates } from '../fonts';
-import { CANVAS_ID } from '../scenes/player';
+import { CANVAS_ID, STARS_ID } from '../scenes/player';
 import { CODE_CLASS, h, hooks, MAIN_AREA, MESSAGE, MESSAGE_EDITORS, REPORTED_VALUES } from './hooks';
 
 const FILE_NAME = 'claude-themes-report.txt';
@@ -142,7 +142,7 @@ export function pageReport(withoutTheme: WithoutTheme): string {
     '',
     `Themes: ${root.hasAttribute('data-ct') ? 'on' : 'off'}`,
     `Window: ${innerWidth} x ${innerHeight}, pixel ratio ${devicePixelRatio}`,
-    `Inside html: ${[...root.children].map((el) => tagName(el) + (el.id === CANVAS_ID ? `#${CANVAS_ID}` : '')).join(', ')}`,
+    `Inside html: ${[...root.children].map((el) => tagName(el) + ([CANVAS_ID, STARS_ID].includes(el.id) ? `#${el.id}` : '')).join(', ')}`,
     '',
     'Fonts',
     ...fontStates().map(([name, state]) => `  ${name}: ${state}`),

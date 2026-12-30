@@ -1,14 +1,16 @@
 import { browser } from 'wxt/browser';
 import type { Hex } from './color';
 import type { Guard } from './guard';
-import { defaultLook, themes } from './themes';
-import type { SceneId, Theme, ThemeId } from './themes/types';
+import { defaultLook } from './themes';
+import { SCENE_IDS, THEME_IDS, type SceneId, type Theme, type ThemeId } from './themes/types';
+
+export const FONT_CHOICES = ['theme', 'system', 'figtree', 'literata', 'mono'] as const;
 
 export interface Look {
   theme: Theme;
   scene: SceneId;
   accent: Hex;
-  font: 'theme' | 'system' | 'figtree' | 'literata' | 'mono';
+  font: (typeof FONT_CHOICES)[number];
   width: number;
   dim: number;
   motion: number;
@@ -24,10 +26,6 @@ const STORAGE_KEY = 'settings';
 const COPY_KEY = 'claude-themes';
 const SAVE_EVERY_MS = 200;
 
-const THEME_IDS = ['minimal', 'aurora', 'paper', 'dunes'] as const satisfies readonly ThemeId[];
-const SCENES = ['contour', 'aurora', 'paper', 'dunes', 'none'] as const satisfies readonly SceneId[];
-const FONTS = ['theme', 'system', 'figtree', 'literata', 'mono'] as const satisfies readonly Look['font'][];
-
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const oneOf = <T extends string>(list: readonly T[], value: unknown): value is T => typeof value === 'string' && (list as readonly string[]).includes(value);
 const inRange = (value: unknown, [min, max]: readonly [number, number]): value is number =>
@@ -36,9 +34,9 @@ const inRange = (value: unknown, [min, max]: readonly [number, number]): value i
 function cleanTweaks(raw: unknown): Tweaks | null {
   if (!isObject(raw)) return null;
   const tweaks: Tweaks = {};
-  if (oneOf(SCENES, raw.scene)) tweaks.scene = raw.scene;
+  if (oneOf(SCENE_IDS, raw.scene)) tweaks.scene = raw.scene;
   if (typeof raw.accent === 'string' && /^#[0-9a-f]{6}$/i.test(raw.accent)) tweaks.accent = raw.accent.toLowerCase() as Hex;
-  if (oneOf(FONTS, raw.font)) tweaks.font = raw.font;
+  if (oneOf(FONT_CHOICES, raw.font)) tweaks.font = raw.font;
   if (inRange(raw.width, LIMITS.width)) tweaks.width = raw.width;
   if (inRange(raw.dim, LIMITS.dim)) tweaks.dim = raw.dim;
   if (inRange(raw.motion, LIMITS.motion)) tweaks.motion = raw.motion;
@@ -61,12 +59,10 @@ export function clean(raw: unknown): Settings {
   };
 }
 
-/** Only Paper exists so far, so a theme that is missing from `themes` shows as Paper, with Paper's own tweaks. */
 export function resolve(settings: Settings, reducedMotion: boolean): Look | null {
   if (!settings.on) return null;
-  const id: ThemeId = themes[settings.theme] ? settings.theme : 'paper';
-  const base = defaultLook(id);
-  const tweaks = settings.tweaks[id] ?? {};
+  const base = defaultLook(settings.theme);
+  const tweaks = settings.tweaks[settings.theme] ?? {};
   return {
     ...base,
     scene: tweaks.scene ?? base.scene,

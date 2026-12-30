@@ -2,6 +2,8 @@ import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGuard, type Guard } from '../../src/guard';
 import { clean, createStore, FIRST_RUN, LIMITS, resolve, type Settings } from '../../src/settings';
+import { defaultLook } from '../../src/themes';
+import { THEME_IDS } from '../../src/themes/types';
 
 const on = (theme: Settings['theme'], tweaks: Settings['tweaks'] = {}): Settings => ({ on: true, theme, tweaks });
 
@@ -62,11 +64,12 @@ describe('resolve', () => {
     expect(resolve(on('paper', { paper: { motion: 1.5 } }), false)!.motion).toBe(1.5);
   });
 
-  it('shows Paper, with its own defaults and tweaks, for a theme that is not there yet', () => {
-    const plain = resolve(on('paper'), false);
-    expect(resolve(on('aurora', { aurora: { accent: '#112233', width: 900, dim: 0.5 } }), false)).toEqual(plain);
-    expect(resolve(FIRST_RUN, false)).toEqual(plain);
-    expect(resolve(on('minimal', { paper: { width: 800 }, minimal: { width: 900 } }), false)!.width).toBe(800);
+  it('gives every theme its own defaults and tweaks, and shows Minimal on the first run', () => {
+    expect(resolve(FIRST_RUN, false)).toEqual(defaultLook('minimal'));
+    for (const id of THEME_IDS) expect(resolve(on(id), false)).toEqual(defaultLook(id));
+    const tweaks = { aurora: { width: 900 }, paper: { width: 650 } };
+    expect((['minimal', 'aurora', 'paper'] as const).map((id) => resolve(on(id, tweaks), false)!.width)).toEqual([800, 900, 650]);
+    expect(resolve(on('aurora'), true)!.motion).toBe(0);
   });
 });
 
