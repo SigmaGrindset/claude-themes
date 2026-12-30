@@ -53,8 +53,9 @@ for (const id of THEME_IDS) {
     });
 
     it('has readable code', () => {
-      const { code } = shades(defaultLook(id));
+      const { code, inlineCode } = shades(defaultLook(id));
       for (const [part, color] of Object.entries({ text: colors.text, ...code })) expectReadable(color, parseHex(colors.code), 4.5, part);
+      for (const surface of [colors.bg, colors.sheet ?? colors.bg]) expectReadable(inlineCode, mix(parseHex(surface), [128, 128, 128], 0.12), 4.5, `inline code on ${surface}`);
     });
   });
 }

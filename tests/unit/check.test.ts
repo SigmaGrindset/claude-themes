@@ -1,0 +1,122 @@
+import { parseHTML } from 'linkedom';
+import { describe, expect, it } from 'vitest';
+import { missingHooks } from '../../src/page/check';
+import type { HookName } from '../../src/page/hooks';
+import { buildPage, codeCard, PATHS, RENAMED, type Kind, type Message, type PageOptions } from '../browser/claude';
+
+const FILE_ONLY: Message = { from: 'you', html: '', attachment: 'notes.txt' };
+const YOURS: Message = { from: 'you', html: '<p>A question</p>' };
+const REPLY: Message = { from: 'claude', html: '<p>An answer.</p>' };
+const EDITING: Message = { from: 'you', html: 'A question', editing: true };
+
+const documentOf = (kind: Kind, options: PageOptions = {}): Document => parseHTML(buildPage(kind, options)).document;
+const missing = (kind: Kind, options: PageOptions = {}, width = 1280, path = PATHS[kind]) => missingHooks(documentOf(kind, options), path, width);
+
+describe('a page that has everything', () => {
+  it.each(['chat', 'new', 'other', 'code', 'login'] as const)('misses nothing on %s', (kind) => {
+    expect(missing(kind)).toEqual([]);
+  });
+
+  it.each<[string, Kind, PageOptions]>([
+    ['an empty chat', 'chat', { messages: [] }],
+    ['a chat with nothing but a file', 'chat', { messages: [FILE_ONLY] }],
+    ['a chat with a question without an answer', 'chat', { messages: [YOURS] }],
+    ['a chat with a message open for editing', 'chat', { messages: [EDITING, REPLY] }],
+    ['a reply with only code', 'chat', { messages: [YOURS, { from: 'claude', html: codeCard }] }],
+    ['a private chat', 'new', { privateChat: true }],
+    ['a closed sidebar', 'chat', { closed: true }],
+    ['open panes and notices', 'chat', { sidePane: true, activity: true, notice: true }],
+  ])('misses nothing in %s', (_, kind, options) => {
+    expect(missing(kind, options)).toEqual([]);
+  });
+
+  it('misses nothing on a page that has not been built yet', () => {
+    const { document } = parseHTML('<!doctype html><html><body><div id="root"></div></body></html>');
+    expect(missingHooks(document, '/', 1280)).toEqual([]);
+    expect(missingHooks(document, '/projects', 1280)).toEqual([]);
+  });
+});
+
+describe('a part that claude.ai has renamed', () => {
+  const ON_NEW: HookName[] = ['newPage', 'greeting'];
+  /** What can't be looked for anymore when a part is lost, or is lost with it. */
+  const TOGETHER: Partial<Record<HookName, HookName[]>> = { userText: ['userMessage', 'userText'] };
+  it.each(Object.keys(RENAMED) as (keyof typeof RENAMED)[])('misses %s, and nothing else', (name) => {
+    expect(missing(ON_NEW.includes(name) ? 'new' : 'chat', { without: RENAMED[name] })).toEqual(TOGETHER[name] ?? [name]);
+  });
+
+  it.each(['composer', 'composerCard', 'composerHolder', 'composerChin'] as const)('misses %s on New chat too', (name) => {
+    expect(missing('new', { without: RENAMED[name] })).toEqual([name]);
+  });
+
+  it('names all of them in the order of the table', () => {
+    expect(missing('chat', { without: [...RENAMED.composer, ...RENAMED.messageRow, ...RENAMED.messageList, ...RENAMED.sidebar] })).toEqual(['sidebar', 'messageList', 'composer']);
+  });
+
+  it('still finds a part that has one of its names left', () => {
+    for (const name of ['sidebar', 'chatPage', 'scroller', 'assistantMessage'] as const) {
+      for (const one of RENAMED[name]) expect(missing('chat', { without: [one] }), one).toEqual([]);
+    }
+    expect(missing('chat', { without: ['data-testid=user-message'] })).toEqual([]);
+  });
+
+  it('does not count when only some of them are gone', () => {
+    const document = documentOf('chat', { messages: [YOURS, REPLY, YOURS, REPLY] });
+    for (const selector of ['.cds-message-bubble', '[data-testid=transcript-row]', '[data-cds=UserMessage]', '[data-cds=AssistantMessage]']) {
+      const part = document.querySelector(selector)!;
+      for (const attribute of [...part.attributes]) part.removeAttribute(attribute.name);
+    }
+    expect(missingHooks(document, PATHS.chat, 1280)).toEqual([]);
+  });
+
+  it('never reports parts that are often absent for good reasons', () => {
+    const without = [
+      'data-cds=Prose', '.standard-markdown', 'data-not-prose', '.code-block__code', 'data-testid=chat-side-pane', 'data-testid=activity-panel',
+      'data-below-box', 'data-shows=banners', '.dframe-root', '.dframe-sidebar', '.epitaxy-root', 'data-stage', 'data-column',
+    ];
+    for (const kind of ['chat', 'new', 'other', 'code'] as const) expect(missing(kind, { without, sidePane: true, activity: true, notice: true }), kind).toEqual([]);
+  });
+});
+
+describe('where a part is expected', () => {
+  it('the sidebar only in a window of 1024px and wider, and only where the frame has a place for one', () => {
+    const without = RENAMED.sidebar;
+    expect(missing('chat', { without }, 1024)).toEqual(['sidebar']);
+    expect(missing('chat', { without }, 1023)).toEqual([]);
+    expect(missing('new', { without, privateChat: true })).toEqual([]);
+    expect(missing('code', { without })).toEqual([]);
+  });
+
+  it('the chat page only at an address of a chat, and New chat only at its own', () => {
+    for (const path of ['/chat', '/chats', '/recents', '/new', '/project/1']) expect(missing('chat', { without: RENAMED.chatPage }, 1280, path).includes('chatPage'), path).toBe(false);
+    for (const path of ['/new/', '/news', '/chat/1', '/']) expect(missing('new', { without: RENAMED.newPage }, 1280, path).includes('newPage'), path).toBe(false);
+  });
+
+  it('nothing inside the chat page or New chat while that page is not found', () => {
+    expect(missing('chat', { without: [...RENAMED.chatPage, ...RENAMED.scroller, ...RENAMED.titleBar, ...RENAMED.messageList, ...RENAMED.composer] })).toEqual(['chatPage']);
+    expect(missing('new', { without: [...RENAMED.newPage, ...RENAMED.greeting, ...RENAMED.composer] })).toEqual(['newPage']);
+  });
+
+  it('the messages only when there are any', () => {
+    const without = [...RENAMED.messageList, ...RENAMED.messageRow, ...RENAMED.messageArticle, ...RENAMED.userBubble, ...RENAMED.assistantMessage];
+    expect(missing('chat', { without, messages: [] })).toEqual([]);
+    expect(missing('chat', { without: RENAMED.assistantMessage, messages: [YOURS] })).toEqual([]);
+    expect(missing('chat', { without: RENAMED.userMessage, messages: [REPLY] })).toEqual([]);
+  });
+
+  it('a bubble only for a message with text', () => {
+    const without = [...RENAMED.userBubble, 'data-testid=user-message'];
+    expect(missing('chat', { without, messages: [FILE_ONLY] })).toEqual([]);
+    expect(missing('chat', { without, messages: [FILE_ONLY, YOURS] })).toEqual(['userBubble']);
+  });
+
+  it('the message box only where there is something to type in, other than in a message', () => {
+    const without = [...RENAMED.composer, ...RENAMED.composerCard, ...RENAMED.composerHolder, ...RENAMED.composerChin];
+    expect(missing('chat', { without })).toEqual(['composer', 'composerCard', 'composerHolder', 'composerChin']);
+    for (const messageList of [[], RENAMED.messageList]) {
+      const document = documentOf('chat', { without: [...without, ...messageList], messages: [EDITING, REPLY] });
+      document.querySelector('form')!.remove();
+      expect(missingHooks(document, PATHS.chat, 1280)).toEqual(messageList.length ? ['messageList'] : []);
+    }
+  });
+});

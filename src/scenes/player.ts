@@ -1,4 +1,4 @@
-import type { Guard } from '../guard';
+import { runAll, type Guard } from '../guard';
 import { scenes } from './index';
 import { createLoop } from './loop';
 import { closeContext, createPainter, MAX_RATIO, openContext, type Painter } from './shared';
@@ -165,6 +165,8 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
     show(nextScene: Scene, nextView: SceneView) {
       scene = nextScene;
       view = nextView;
+      // It was missing at the last view, and may be back.
+      if (gl === null) gl = undefined;
       loop.setMotion(view.motion);
       layers = hasStars(view.scene, view.colors.light) ? [canvas, stars] : [canvas];
       if (!layers.includes(stars)) stars.remove();
@@ -173,15 +175,17 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
       refresh();
     },
     end() {
-      listening.abort();
-      cssSize.disconnect();
-      screenSize.disconnect();
-      keeper.disconnect();
-      clearTimeout(compileCheck);
-      loop.stop();
-      canvas.remove();
-      stars.remove();
-      if (gl) closeContext(gl);
+      runAll(
+        () => listening.abort(),
+        () => cssSize.disconnect(),
+        () => screenSize.disconnect(),
+        () => keeper.disconnect(),
+        () => clearTimeout(compileCheck),
+        () => loop.stop(),
+        () => canvas.remove(),
+        () => stars.remove(),
+        () => gl && closeContext(gl),
+      );
     },
   };
 }
@@ -193,8 +197,9 @@ export function createPlayer(guard: Guard) {
   let reported = false;
 
   const end = () => {
-    stage?.end();
+    const ended = stage;
     stage = null;
+    ended?.end();
   };
 
   const failed = (why: string) => {
@@ -211,8 +216,8 @@ export function createPlayer(guard: Guard) {
       stage.show(scenes[view.scene], view);
     },
     dispose() {
-      end();
       disposed = true;
+      end();
     },
   };
 }

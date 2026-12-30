@@ -1,5 +1,5 @@
 import { familiesFor, loadFonts } from '../fonts';
-import type { Guard } from '../guard';
+import { runAll, type Guard } from '../guard';
 import { sceneColors } from '../scenes';
 import { createPlayer } from '../scenes/player';
 import type { SceneView } from '../scenes/types';
@@ -21,15 +21,22 @@ export function createPage(guard: Guard) {
   let text = '';
   let disposed = false;
 
-  const detach = () => {
-    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
-    document.documentElement.removeAttribute('data-ct');
-    mode.set(null);
-    messages.watch(false);
-    player.show(null);
+  const detach = () =>
+    runAll(
+      () => (document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet)),
+      () => document.documentElement.removeAttribute('data-ct'),
+      () => mode.set(null),
+      () => messages.watch(false),
+      () => player.show(null),
+    );
+
+  /** Puts our styles on the page if they aren't there, also after the page has replaced the list they are in. */
+  const keepSheet = () => {
+    if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
   };
 
   return {
+    keepSheet,
     show(look: Look | null) {
       if (disposed) return;
       if (!look) return detach();
@@ -39,7 +46,7 @@ export function createPage(guard: Guard) {
         sheet.replaceSync(next);
         text = next;
       }
-      if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+      keepSheet();
       document.documentElement.setAttribute('data-ct', look.theme.id);
       mode.set(look.theme.mode);
       messages.watch(look.theme.layout === 'headings');
@@ -67,9 +74,8 @@ export function createPage(guard: Guard) {
       }
     },
     dispose() {
-      detach();
-      player.dispose();
       disposed = true;
+      runAll(detach, player.dispose);
     },
   };
 }

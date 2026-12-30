@@ -1,4 +1,4 @@
-import type { Guard } from '../guard';
+import { runAll, type Guard } from '../guard';
 import { MODE_ATTRIBUTE as ATTRIBUTE } from './hooks';
 
 const MAX_TRIES = 5;
@@ -46,11 +46,10 @@ export function createMode(guard: Guard, root: Root = document.documentElement) 
         if (wanted === null) return;
         wanted = null;
         if (!observer) return; // Gave up: the attribute is the page's again.
-        adoptWaiting();
-        stop();
-        if (pageValue === null) root.removeAttribute(ATTRIBUTE);
-        else root.setAttribute(ATTRIBUTE, pageValue);
-        return;
+        return runAll(adoptWaiting, stop, () => {
+          if (pageValue === null) root.removeAttribute(ATTRIBUTE);
+          else root.setAttribute(ATTRIBUTE, pageValue);
+        });
       }
       if (mode === wanted && observer) return;
       adoptWaiting();
