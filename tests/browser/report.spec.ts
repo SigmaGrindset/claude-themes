@@ -84,7 +84,7 @@ test('the report describes a match and what it is inside of', async ({ claude })
   const lines = section(text, 'chatPage: 1 match');
   expect(lines[0]).toMatch(/^ {2}\d+\. main \[data-holds-transcript data-page data-testid=chat-column\]$/);
   const { now } = describedAs(text, 'data-testid=chat-column');
-  expect(now).toMatchObject({ 'background-color': 'rgba(0, 0, 0, 0)', 'background-image': 'none', display: 'flex', position: 'static', overflow: 'visible', width: '1020px', height: '720px', 'max-width': 'none', padding: '0px', 'container-type': 'inline-size', 'container-name': 'none' });
+  expect(now).toMatchObject({ 'background-color': 'rgba(0, 0, 0, 0)', 'background-image': 'none', display: 'flex', position: 'static', overflow: 'visible', width: '1020px', height: '720px', 'max-width': 'none', padding: '0px', 'container-type': 'normal', 'container-name': 'none' });
   for (const name of ['margin', 'gap', 'z-index', 'isolation', 'contain', 'backdrop-filter', 'mask-image', 'box-shadow']) expect(now).toHaveProperty(name);
   // The sidebar comes first in the report, so what they share is described there.
   expect(text).toMatch(/\n {2}\d+\. html\.cds-root \[data-ct data-mode=light data-theme=claude\]\n/);

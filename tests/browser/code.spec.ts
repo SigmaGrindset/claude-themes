@@ -3,6 +3,7 @@ import { contrast, type Rgb } from '../../src/color';
 import { test, expect, pixels } from './claude';
 
 test.describe.configure({ timeout: 90_000 });
+test.beforeEach(({ claude }) => claude.save({ on: true, theme: 'paper', tweaks: {} }));
 
 const CODE = 'rgb(241, 245, 246)';
 const TEXT = 'rgb(29, 52, 72)';

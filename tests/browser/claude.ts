@@ -1,4 +1,4 @@
-import { test as base, chromium, type BrowserContext, type Page, type Worker } from '@playwright/test';
+import { test as base, chromium, expect, type BrowserContext, type Page, type Worker } from '@playwright/test';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -43,6 +43,8 @@ export interface ClaudePage {
   /** Writes chrome.storage.local `settings`. */
   save(settings: unknown): Promise<void>;
   clickToolbarIcon(): Promise<void>;
+  /** The browser's own zoom. Chrome remembers it for the site, but only in this test's own profile. */
+  zoomTo(zoom: number): Promise<void>;
   /** Runs `fn` in the content script's own world, whose globals the page can't see. */
   inExtension<T>(fn: () => T): Promise<T>;
   /** Computed style. */
@@ -376,6 +378,14 @@ export const test = base.extend<{ claude: ClaudePage }>({
           (chrome.action.onClicked as unknown as { dispatch(tab?: chrome.tabs.Tab): void }).dispatch(tab);
         });
       },
+      async zoomTo(zoom) {
+        const sw = await serviceWorker(context);
+        await sw.evaluate(async (factor) => {
+          const [tab] = await chrome.tabs.query({ url: 'https://claude.ai/*' });
+          await chrome.tabs.setZoom(tab!.id!, factor);
+        }, zoom);
+        await expect.poll(() => page.evaluate(() => devicePixelRatio)).toBe(zoom);
+      },
       async inExtension<T>(fn: () => T) {
         const cdp = await context.newCDPSession(page);
         const world = new Promise<number>((resolve) => {
@@ -400,4 +410,4 @@ export const test = base.extend<{ claude: ClaudePage }>({
   },
 });
 
-export { expect } from '@playwright/test';
+export { expect };

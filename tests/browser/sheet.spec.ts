@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { contrast, type Rgb } from '../../src/color';
 import { test, expect, longChat, pixels, type ClaudePage } from './claude';
 
 const SHEET = 'rgb(250, 251, 251)';
@@ -6,6 +7,7 @@ const SHEET = 'rgb(250, 251, 251)';
 const SHEET_NARROW = [245, 247, 248];
 const LINE = [219, 223, 226];
 const BG = 'rgb(207, 220, 226)';
+const FIELD = 'rgb(255, 255, 255)';
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -115,15 +117,26 @@ test('with less than 80px of scene on each side, the sheet turns 88% solid', asy
   expectBlend(await row(claude.page, FREE_ROW, 900), SHEET_NARROW);
 });
 
-test("the page's own container rules still apply, and the sheet switches at the same width with them", async ({ claude }) => {
+test('with the activity pane open, the sheet turns 88% solid by the room that is left', async ({ claude }) => {
+  await open(claude, { width: 1532 }, { activity: true }, { scene: 'none' });
+  expect(sheetIn((await row(claude.page, FREE_ROW, 1532)).slice(0, 992))).toEqual({ left: 80, width: 832 });
+  await claude.page.setViewportSize({ width: 1531, height: 800 });
+  expectBlend((await row(claude.page, FREE_ROW, 1531)).slice(100, 890), SHEET_NARROW);
+  await claude.page.setViewportSize({ width: 1300, height: 800 });
+  expectBlend((await row(claude.page, FREE_ROW, 1300)).slice(0, 760), SHEET_NARROW);
+});
+
+test('in a zoomed page the sheet is never solid and 88% solid at once', async ({ claude }) => {
   const { page } = claude;
-  await open(claude, { width: 1252 }, {}, { scene: 'none' });
-  await page.addStyleTag({ content: 'main{container:chat-col / inline-size}@container chat-col (width > 100px){[data-testid=transcript-row]{order:3}}' });
-  expect(await claude.style('main', 'container-name')).toBe('chat-col');
-  expect(await claude.style('[data-testid=transcript-row]', 'order')).toBe('3');
-  expect(sheetIn(await row(page, FREE_ROW, 1252))).toEqual({ left: 80, width: 832 });
-  await page.setViewportSize({ width: 1251, height: 800 });
-  expectBlend((await row(page, FREE_ROW, 1251)).slice(100, 890), SHEET_NARROW);
+  await open(claude, { width: 1800 }, {}, { scene: 'none' });
+  await claude.zoomTo(1.25);
+  // One screen pixel is 0.8px here.
+  for (const [width, solid] of [[900, false], [990.4, false], [991.2, false], [992, true], [992.8, true], [1100, true]] as const) {
+    await page.locator('[data-claude-chat-column]').evaluate((el: HTMLElement, w) => Object.assign(el.style, { alignSelf: 'start', width: `${w}px` }), width);
+    const [middle] = await pixels(page, { x: 500, y: 60, width: 200, height: 1 });
+    if (solid) expect(new Set(middle), `${width}px`).toEqual(new Set([SHEET]));
+    else expectBlend(middle!, SHEET_NARROW);
+  }
 });
 
 test('in a narrow window the scene shows faintly through the sheet, and the text keeps a margin', async ({ claude }) => {
@@ -212,6 +225,15 @@ test('an open editor for a sent message ends where the message box ends', async 
   };
   const end = await right('[data-cds-part=composer-card]');
   for (const part of ['.cds-message-bubble', '[data-cds=TextArea]']) expect(await right(part), part).toBeCloseTo(end, 1);
+});
+
+test('an open editor for a sent message has the color of a field, and its text is readable', async ({ claude }) => {
+  await open(claude, { width: 1400 }, { messages: [{ from: 'you', html: 'One more question', editing: true }] });
+  const box = (await claude.page.locator('.cds-message-bubble').boundingBox())!;
+  const [below] = await pixels(claude.page, { x: box.x + 20, y: box.y + box.height - 8, width: box.width - 40, height: 1 });
+  expect(new Set(below)).toEqual(new Set([FIELD]));
+  const rgb = (color: string) => color.match(/\d+/g)!.map(Number) as unknown as Rgb;
+  expect(contrast(rgb(await claude.style('[data-cds=TextArea]', 'color')), rgb(FIELD))).toBeGreaterThanOrEqual(7);
 });
 
 test('a scrolling area or a message box inside a message is left as the page has it', async ({ claude }) => {

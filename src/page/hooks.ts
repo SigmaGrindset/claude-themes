@@ -85,6 +85,8 @@ export const CODE_TOKENS = {
 };
 /** The editor that opens in place of a sent message. */
 export const MESSAGE_EDITORS = `${h.messageList} :is(textarea, [contenteditable]:not([contenteditable=false]))`;
+/** The box around that editor. */
+export const EDITOR_BOX = `[data-testid=message-edit-box] ${h.userBubble}`;
 /** A message or a part of it, whichever of these the page still has. */
 export const MESSAGE = [h.messageRow, h.userMessage, h.assistantMessage, h.userText, h.replyText].join();
 /** claude.ai's own class names on a code block and on what it is inside of. */

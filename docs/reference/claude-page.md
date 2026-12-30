@@ -48,8 +48,8 @@ main[data-page=true][data-new-page-scroll-column=true]
  div[data-log=true]
   div[data-chat-input-container=true]
    form[data-composer-card-holder=true] > fieldset[data-cds=ChatComposer][data-form=new]
-  div[data-below-box=true]
-   section[data-cds=Collapsible][data-home-artifacts=true]      heading, link, [data-cds=Card] tiles
+   div[data-below-box=true]
+    section[data-cds=Collapsible][data-home-artifacts=true]     heading, link, [data-cds=Card] tiles
 ```
 
 ## Computed layout
@@ -101,7 +101,7 @@ The article then holds a nested `.cds-root` with the account's mode, `display: c
 - `[data-greets]`: flex, `overflow: hidden`, margin 0 0 21px, padding 0 0 3px. What it holds has 424.94px margin on top (a third of the window) and a `max-width` of 672px.
 - Message box holder: a grid with 404.94px padding on top and the same margin up, and 64px padding on the sides. It covers nearly the whole page and has no background.
 - Message box card: 656px wide, 103px high. Footer: 44px high.
-- `[data-below-box]` is inside the message box holder, not next to it as shown above. It is 656px wide and 0px high, and its content overflows it.
+- `[data-below-box]`: 656px wide and 0px high, and its content overflows it.
 
 ## Code tokens
 
