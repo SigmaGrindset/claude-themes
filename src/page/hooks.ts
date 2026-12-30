@@ -32,7 +32,8 @@ export const ROOTS_MORE_CONTRAST = `:root${CONTRAST_MORE},.cds-root${CONTRAST_MO
 
 export const hooks: Record<HookName, Hook> = {
   sidebar: { selector: any(SIDEBAR, `[data-app-frame-sidebar]:not(:has(${SIDEBAR}))`), label: 'sidebar', on: 'any' },
-  chatPage: { selector: any('[data-testid=chat-column]', '[data-holds-transcript]'), label: 'chat page', on: 'chat' },
+  // The Code page has data-holds-transcript too, but not on a main.
+  chatPage: { selector: any('[data-testid=chat-column]', 'main[data-holds-transcript]'), label: 'chat page', on: 'chat' },
   scroller: { selector: any(CHAT_SCROLLER, `[data-autoscroll-container]:not(${CHAT_SCROLLER} *)`), label: 'chat scrolling area', on: 'chat' },
   messageList: { selector: MESSAGE_LIST, label: 'chat width', on: 'chat' },
   messageRow: { selector: '[data-testid=transcript-row]', label: 'chat width', on: 'chat' },
@@ -71,6 +72,19 @@ export const ROOT_WITH_SCENE = `${ROOT}:has(${h.chatPage},${h.newPage})`;
 
 /** The area right of the sidebar, best match first. */
 export const MAIN_AREA = [h.chatPage, h.newPage, '[data-stage]'];
+/** What holds the sidebar and the page next to it: the app frame, and on the Code page the stage. */
+export const FRAMES = ['[data-app-frame]', '[data-stage]:not([data-app-frame] *)'];
+/** The room the sidebar takes in the app frame while it is open. Closed, it takes none, also while it shows over the page. */
+export const OPEN_SIDEBAR = '[data-app-frame]:not([data-shut]) > aside';
+/** The whole sidebar. On the Code page `h.sidebar` is only a part of it. */
+export const SIDEBAR_BOX = '.dframe-sidebar';
+/** What can be clicked in the sidebar: pages and chats. */
+export const SIDEBAR_ROWS = '.sb-row';
+export const CURRENT_ROW = `${SIDEBAR_ROWS}[data-selected]`;
+/** An open artifact or file, next to the chat page. */
+export const SIDE_PANE = '[data-testid=chat-side-pane]';
+/** The activity panel as a column next to the messages. With any other width it is a card over them, or on its way out. */
+export const ACTIVITY_COLUMN = '[data-testid=activity-panel][style*="width: 17.5rem"]';
 /** A see-through, blurred layer that claude.ai puts over the title bar's own background. */
 export const TITLE_BAR_LAYER = `${h.titleBar}::before`;
 /** The variable that limits the width of the messages on claude.ai. */
@@ -92,8 +106,9 @@ export const EDITOR_BOX = `${EDITED} ${h.userBubble}`;
 export const SENT = { message: `${h.userMessage}:not(${EDITED})`, bubble: `${h.userBubble}:not(${EDITED} *)`, text: `${h.userBubble} ${h.userText}` };
 /** The columns that hold the parts of a message. Without a limit, a long word makes them wider than the chat. */
 export const TEXT_GRIDS = [h.userText, '.standard-markdown'];
-/** Your message and a reply in the list, each with the space around it. */
-export const ARTICLES = { yours: 'article[data-perf-row=human]', reply: 'article[data-perf-row=assistant]' };
+const REPLY = 'article[data-perf-row=assistant]';
+/** Your message and a reply in the list, each with the space around it. Most replies start with a line that says what Claude did. */
+export const ARTICLES = { yours: 'article[data-perf-row=human]', reply: REPLY, replyWithStatus: `${REPLY}:has([data-testid=TurnStatus])` };
 const inReply = (tags: string) => `${h.replyText} :is(${tags}):not([data-not-prose] *)`;
 /** Headings that belong to the text of a reply, not to a card or a widget in it. */
 export const REPLY_HEADINGS = { large: inReply('h1, h2'), small: inReply('h3, h4, h5, h6') };
@@ -113,6 +128,8 @@ export const BOX_NOTICES = '[data-testid=notice-region-slot-shift]';
 export const BELOW_BOX_CONTENT = `${h.belowBox} > * > :not(:empty)`;
 /** The same while there is something in it. Without a section, an empty part stays in there. */
 export const BELOW_BOX_FILLED = `${BELOW_BOX_CONTENT}:has(> :not(:empty))`;
+/** The cards in that section. */
+export const BELOW_BOX_CARDS = `${h.belowBox} [data-cds=Card]`;
 /** What a private chat says below the message box. */
 export const PRIVATE_NOTE = '[data-incognito-note]';
 /** The files of a sent message, above its bubble. */

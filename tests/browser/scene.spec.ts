@@ -8,9 +8,9 @@ const aurora = (tweaks: object = {}) => ({ on: true, theme: 'aurora', tweaks: { 
 const OFF = { on: false, theme: 'paper', tweaks: {} };
 
 /** A part of the window with only background in it, on every kind of page: right of the sidebar, clear of the sheet and its shadow, and with paper edges crossing it. */
-const AREA = { x: 264, y: 440, width: 44, height: 260 };
+const AREA = { x: 292, y: 440, width: 36, height: 260 };
 /** On New chat, above the greeting: the part of the window where the northern lights are. */
-const SKY = { x: 264, y: 60, width: 1000, height: 180 };
+const SKY = { x: 292, y: 60, width: 972, height: 180 };
 const SLOW = { timeout: 15_000 };
 test.describe.configure({ timeout: 90_000 });
 
@@ -105,6 +105,16 @@ test('Paper is drawn behind chat and new chat, and hidden on other pages', async
   await claude.open('new');
   await expectPaper(claude.page);
   expect(errors).toEqual([]);
+});
+
+// It has a part with one of the names of the chat page.
+test('nothing is drawn on the Code page', async ({ claude }) => {
+  await claude.save(paper({ motion: 2 }));
+  await claude.open('code');
+  await expect(canvasOf(claude.page)).toBeHidden();
+  await count(claude);
+  await claude.page.waitForTimeout(1500);
+  expect(await ran(claude)).toEqual(NOTHING);
 });
 
 test('the page wrappers are see-through on chat and new chat only', async ({ claude }) => {
@@ -229,7 +239,7 @@ test('gives up when the page keeps removing the canvas, until the settings chang
 test('keeps moving while the focus is inside a frame', async ({ claude }) => {
   // A window wide enough, and a sheet narrow enough, to keep some scene beside it.
   await claude.save(paper({ motion: 2, width: 560 }));
-  await claude.page.setViewportSize({ width: 1500, height: 720 });
+  await claude.page.setViewportSize({ width: 2000, height: 720 });
   await claude.open('chat', { sidePane: true });
   await expectPaper(claude.page);
   await claude.page.frameLocator('iframe').locator('input').click();

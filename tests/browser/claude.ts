@@ -4,11 +4,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Rgb } from '../../src/color';
 
-type Kind = 'chat' | 'new' | 'other';
+/** `code` is claude.ai/code, which has a frame of its own. The others share one. */
+type Kind = 'chat' | 'new' | 'other' | 'code';
 
 export interface Message {
   from: 'you' | 'claude';
   html: string;
+  /** Whether a reply has claude.ai's line above it that says what Claude did. It has one if this is left out. */
+  status?: boolean;
   /** Open for editing. Only for your own messages, and the editor holds `html` as it is. */
   editing?: boolean;
   /** The name of an attached file. Only for your own messages. With an empty `html` there is no bubble. */
@@ -22,9 +25,11 @@ export interface PageOptions {
   without?: string[];
   /** The chat's title, in the title bar and the sidebar. */
   title?: string;
-  /** An artifact pane, 400px wide. */
+  /** The sidebar closed by the user. In a window of 700px and narrower it always is. */
+  closed?: boolean;
+  /** An artifact pane, as wide as the chat page. */
   sidePane?: boolean;
-  /** The activity pane, 280px wide. It lies over the chat page, and the scrolling area makes room for it. */
+  /** The activity panel. It is a column of 280px that the scrolling area makes room for, or a small card over the page if there is little room. */
   activity?: boolean;
   /** A notice above the page, and one at the message box. */
   notice?: boolean;
@@ -40,7 +45,9 @@ export interface ClaudePage {
   page: Page;
   open(kind: Kind, options?: PageOptions): Promise<void>;
   /** In-page navigation, no reload. A reload afterwards serves the page that was opened, not the one navigated to. */
-  goTo(kind: Kind): Promise<void>;
+  goTo(kind: Exclude<Kind, 'code'>): Promise<void>;
+  /** Changes the size of the window, and waits until the page has opened or closed its sidebar for it. */
+  resize(width: number, height?: number): Promise<void>;
   /** A second tab in the same browser, serving the page that was opened last. Like a second `open`, it doesn't wait for the saved settings. */
   openTab(kind: Kind): Promise<Page>;
   /** A page built the same way in a browser without the extension, to compare with. */
@@ -56,7 +63,7 @@ export interface ClaudePage {
   style(selector: string, property: string): Promise<string>;
 }
 
-const PATHS: Record<Kind, string> = { chat: '/chat/3f2a9c1e', new: '/new', other: '/projects' };
+const PATHS: Record<Kind, string> = { chat: '/chat/3f2a9c1e', new: '/new', other: '/projects', code: '/code' };
 
 const CSP =
   "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'";
@@ -154,12 +161,24 @@ html,body,[data-app-frame],[data-stage],[data-column],[data-shows=banners],main,
 *{box-sizing:border-box}
 fieldset{border:0;margin:0;padding:0;min-width:0}
 body{margin:0;overflow:hidden;color:var(--cds-text-primary);font-family:var(--cds-font-sans);--ground:var(--cds-surface-1)}
-[data-app-frame]{display:flex;height:100vh}
-.dframe-root[data-app-frame-sidebar]{width:260px;flex:none;background:var(--cds-surface-sidebar)}
-.dframe-sidebar{background:var(--cds-surface-sidebar)}
-.sb-row{padding:6px 12px}
-[data-stage]{flex:1;display:flex;position:relative;min-width:0}
+[data-frame-hosted],[data-frame-hosted]>*{height:100vh}
+[data-app-frame]{display:flow-root;position:relative}
+[data-app-frame]:not(:has(>aside)){height:calc(100vh - 58px);margin:50px 8px 8px;border-radius:16px}
+[data-app-frame]>aside{float:left;position:relative;width:288px;height:100%}
+.dframe-sidebar{position:absolute;inset:0;z-index:20;width:288px;background:var(--cds-surface-sidebar)}
+[data-shut]>aside{z-index:12;width:0}
+[data-shut]:not([data-hovering]) .dframe-sidebar{visibility:hidden;translate:-4px}
+[data-phone-sheet] .dframe-sidebar{position:fixed;width:100vw;translate:-100vw}
+.sb-row{display:block;margin:0 8px;padding:6px 12px;border-radius:8px}
+[data-stage]{display:flex;position:relative;height:100%;contain:size layout}
 [data-column]{flex:1;display:flex;flex-direction:column;min-width:0}
+[data-shows=banners]:has(>.dframe-root){flex:1;min-height:0}
+.dframe-root.cds-root{position:relative;height:100%}
+.dframe-content{height:100%;overflow:auto}
+[data-frame-hosted]>:not([data-app-frame]) .dframe-sidebar{border-right:1px solid var(--cds-border)}
+.sidebar-switch{height:41px}
+.dframe-content[role=main]{position:absolute;inset:0}
+.dframe-content-inner{padding:0 0 0 288px}
 [data-page]{flex:1;display:flex;flex-direction:column;min-height:0}
 [data-page]>header{display:flex;flex:none;align-items:center;justify-content:space-between;position:relative;z-index:6;height:45px;padding:8px 18px 9px 8px}
 [data-testid=chat-header]::before{content:"";position:absolute;inset:0;z-index:-1;height:44px;border-bottom:1px solid var(--cds-border);background:color-mix(in srgb, var(--ground) 85%, transparent);backdrop-filter:blur(12px)}
@@ -186,8 +205,8 @@ article:not(:hover) :is([data-testid=user-message-actions],[data-testid=message-
 article button{padding:0;border:0;background:none;color:inherit;font:inherit}
 [data-testid=assistant-message]{display:flex;flex-direction:column;gap:8px}
 [data-testid=assistant-message]>:first-child{display:flex;flex-direction:column;gap:20px}
-[data-cds=TurnStatus]{margin:-6px 0;color:var(--cds-text-secondary)}
-[data-cds=TurnStatus],[data-cds=Prose]{font-size:var(--cds-font-size-prose);line-height:var(--cds-leading-prose)}
+[data-cds=TurnStatus]{display:flex;align-items:center;height:28px;margin:-6px 0;padding:0 4px;color:var(--cds-text-secondary);font-size:14px;line-height:20px}
+[data-cds=Prose]{font-size:var(--cds-font-size-prose);line-height:var(--cds-leading-prose)}
 .standard-markdown{display:grid}
 .standard-markdown>*{margin:12px 0 0}
 .standard-markdown>:first-child{margin-top:0}
@@ -241,15 +260,18 @@ table{width:100%;border-collapse:collapse;text-align:left}
 .section-head h3{margin:0;font-size:13px;font-weight:500}
 .section-head button{padding:0 12px;border:0;background:none;color:var(--cds-text-secondary);font:inherit}
 [data-home-artifacts] ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0;padding:8px 4px 0;list-style:none}
-[data-cds=Card]{display:flex;align-items:flex-end;height:143px;padding:12px;border-radius:8px;background:var(--cds-surface-panel);box-shadow:0 0 0 1px var(--cds-border)}
+[data-cds=Card]{display:flex;align-items:flex-end;height:143px;padding:12px;border-radius:4px;background:var(--cds-surface-panel);box-shadow:0 0 0 1px var(--cds-border)}
 [data-notice]{padding:8px 16px}
 pre,code{font-family:var(--cds-font-mono)}
 pre{margin:0;padding:14px}
 [role=menu]{background:var(--cds-surface-popover);color:var(--cds-text-primary);padding:8px;width:160px}
 span[data-control=Panel]{display:contents}
-[data-testid=activity-panel]{position:absolute;top:45px;right:0;bottom:0;z-index:30;width:280px;background:var(--cds-surface-1)}
-[data-stage]:has([data-testid=activity-panel]) [data-claude-chat-column]{margin-right:280px}
-[data-testid=chat-side-pane]{width:400px;background:var(--cds-surface-1)}
+[data-testid=activity-panel]{position:absolute;top:45px;right:0;bottom:0;background:var(--cds-surface-1)}
+[data-testid=activity-panel][inert]{visibility:hidden;opacity:0}
+[data-testid=activity-panel][style*="19.25rem"]{top:53px;right:8px;bottom:auto;height:160px;border:1px solid var(--cds-border);border-radius:12px}
+[data-stage]:has([data-testid=activity-panel][style*="17.5rem"]:not([inert])) [data-claude-chat-column]{margin-right:280px}
+[data-testid=chat-side-pane]{flex:1 1 0%;position:relative;overflow:hidden;border-left:1px solid var(--cds-border);background:var(--cds-surface-1)}
+[data-testid=chat-side-pane]>header{height:45px;border-bottom:1px solid var(--cds-border)}
 @media(max-width:800px){
 [data-greets]>div{margin:118px 20px 0}
 [data-new-page-scroll-column] [data-chat-input-container]{margin:-98px 0 0;padding:98px 28px 0}
@@ -258,7 +280,6 @@ span[data-control=Panel]{display:contents}
 [data-below-box]>div>div{padding:0 12px}
 }
 @media(max-width:640px){
-[data-app-frame-sidebar]{display:none}
 .greeting-line{padding-right:.96em}
 [data-greets]>div{margin:118px 0 0}
 [data-new-page-scroll-column] [data-chat-input-container]{padding:98px 16px 0}
@@ -266,17 +287,21 @@ span[data-control=Panel]{display:contents}
 }
 `;
 
-function messageHtml({ from, html, editing, attachment }: Message, mode: 'dark' | 'light'): string {
+/** claude.ai has two empty elements in front of a message, which are not shown. */
+const UNSEEN = '<i hidden></i><span hidden></span>';
+
+function messageHtml({ from, html, status = true, editing, attachment }: Message, mode: 'dark' | 'light'): string {
   if (from === 'claude') {
-    return `<article data-perf-row="assistant"><div data-cds="AssistantMessage" data-testid="assistant-message" data-is-streaming="false"><div><div data-cds="TurnStatus" data-testid="TurnStatus">Thought for a moment</div><div data-reply-words="true"><div><div data-cds="Prose"><div class="standard-markdown">${html}</div></div></div></div></div><div><div data-testid="message-actions" role="toolbar"><button>Copy</button><button>Retry</button></div></div></div></article>`;
+    const turnStatus = status ? '<div data-cds="TurnStatus" data-testid="TurnStatus">Thought for a moment</div>' : '';
+    return `<article data-perf-row="assistant">${UNSEEN}<div data-cds="AssistantMessage" data-testid="assistant-message" data-is-streaming="false"><div>${turnStatus}<div data-reply-words="true"><div><div data-cds="Prose"><div class="standard-markdown">${html}</div></div></div></div></div><div><div data-testid="message-actions" role="toolbar"><button>Copy</button><button>Retry</button></div></div></div></article>`;
   }
-  const label = '<h3 class="sr-only">You said</h3>';
+  const start = `${UNSEEN}<h3 class="sr-only">You said</h3>`;
   if (editing) {
-    return `<article data-perf-row="human">${label}<span style="display:contents"><div class="cds-root" data-mode="${mode}" style="display:contents"><div data-cds="UserMessage" data-testid="message-edit-box"><div class="cds-message-bubble bg-surface-1"><div class="cds-user-message-body"><textarea data-cds="TextArea">${html}</textarea></div></div><div class="edit-actions"><button>Cancel</button><button>Save</button></div></div></div></span></article>`;
+    return `<article data-perf-row="human">${start}<span style="display:contents"><div class="cds-root" data-mode="${mode}" style="display:contents"><div data-cds="UserMessage" data-testid="message-edit-box"><div class="cds-message-bubble bg-surface-1"><div class="cds-user-message-body"><textarea data-cds="TextArea">${html}</textarea></div></div><div class="edit-actions"><button>Cancel</button><button>Save</button></div></div></div></span></article>`;
   }
   const file = attachment ? `<div><div data-cds="MessageAttachments"><div class="attachment">${attachment}</div></div></div>` : '';
   const bubble = html || !attachment ? `<div class="cds-message-bubble"><div class="cds-message-foldable"><div class="cds-user-message-body"><div data-testid="user-message">${html}</div></div></div></div>` : '';
-  return `<article data-perf-row="human">${label}<div data-cds="UserMessage">${file}${bubble}<div data-testid="user-message-actions" role="toolbar"><span>10:24</span><button>Edit</button><button>Copy</button></div></div></article>`;
+  return `<article data-perf-row="human">${start}<div data-cds="UserMessage">${file}${bubble}<div data-testid="user-message-actions" role="toolbar"><span>10:24</span><button>Edit</button><button>Copy</button></div></div></article>`;
 }
 
 /** One row of the chat, as a page adds it for a new message. */
@@ -295,6 +320,9 @@ const belowBox = `<span style="display:contents"><div data-below-box="true"><div
 const privateNote = '<p data-incognito-note="true">A private chat is not kept, and a line or two of text here says so on every private chat. <a href="/private">Learn more</a></p>';
 const greeting = '<div data-greets="true"><div><div data-testid="greeting"><div><div class="greeting-line text-balance font-voice"><div></div><span>Good evening, Sample</span></div></div></div></div></div>';
 
+const rows = (title = 'Sample chat') =>
+  `<nav class="dframe-sidebar-body" data-nav-list="true"><a class="sb-row" data-row="true" data-selected="true" href="/chat/3f2a9c1e">${title}</a><a class="sb-row" data-row="true" href="/chat/7b1d">Another chat</a></nav>`;
+
 function column(kind: Kind, { messages = defaultMessages, mode = 'dark', title = 'Sample chat', notice, privateChat }: PageOptions): string {
   const banners = `<div data-shows="banners">${notice ? '<div data-notice="true" role="status">Sample notice</div>' : ''}</div>`;
   if (kind === 'chat') {
@@ -304,12 +332,15 @@ function column(kind: Kind, { messages = defaultMessages, mode = 'dark', title =
   if (kind === 'new') {
     return `${banners}<main data-page="true" data-new-page-scroll-column="true"><header role="toolbar"><a data-cds="Button" role="button" href="/new?private" aria-label="Private chat">P</a></header>${greeting}<div data-log="true">${composer('new', { notice, below: privateChat ? privateNote : belowBox })}</div></main>`;
   }
+  if (kind === 'code') {
+    const page = `<div data-testid="primary-pane"><div data-route-outlet="true" data-holds-transcript="true"><div class="epitaxy-root"><h1>Code</h1><p>Sample session.</p><ul><li>First session</li><li>Second session</li></ul>${composer('new', {})}</div></div></div>`;
+    return `<div data-shows="banners"><div class="dframe-root cds-root" data-mode="${mode}"><div class="epitaxy-root" style="display:contents"><aside class="dframe-sidebar"><div class="sidebar-switch"></div><div data-testid="sidebar">${rows(title)}</div></aside><main class="dframe-content" role="main"><div class="dframe-content-inner">${page}</div></main></div></div></div>`;
+  }
   return `<div data-shows="banners"><div class="dframe-root cds-root" data-mode="${mode}"><main class="dframe-content"><h1>Projects</h1><p>Sample page.</p><ul><li>First project</li><li>Second project</li></ul>${composer('new', {})}</main></div></div>`;
 }
 
-function sidebar(title = 'Sample chat'): string {
-  return `<aside class="dframe-root" data-app-frame-sidebar="true"><div class="dframe-sidebar" data-testid="sidebar"><header data-sidebar-top-bar="true">Claude</header><nav class="dframe-sidebar-body" data-nav-list="true"><a class="sb-row" data-row="true" data-selected="true" href="/chat/3f2a9c1e">${title}</a><a class="sb-row" data-row="true" href="/chat/7b1d">Another chat</a></nav><footer data-sidebar-account="true">Account</footer></div></aside>`;
-}
+const sidebar = (title?: string) =>
+  `<aside class="dframe-root" data-app-frame-sidebar="true"><div class="dframe-sidebar" data-testid="sidebar"><header data-sidebar-top-bar="true">Claude</header>${rows(title)}<footer data-sidebar-account="true">Account</footer></div></aside>`;
 
 function menu(): string {
   return `<div class="cds-root" data-mode="dark" data-testid="menu-host"><div role="menu"><div role="menuitem">Rename</div><div role="menuitem">Delete</div></div></div>`;
@@ -317,9 +348,25 @@ function menu(): string {
 
 function panes({ activity, sidePane }: PageOptions): string {
   if (!activity && !sidePane) return '';
-  const side = '<div class="bg-surface-1" data-testid="chat-side-pane" data-cds="Panel">Side pane <iframe title="Artifact" srcdoc="<input>"></iframe></div>';
+  const side = '<div class="bg-surface-1" data-testid="chat-side-pane" data-cds="Panel"><header>Side pane</header><iframe title="Artifact" srcdoc="<input>"></iframe></div>';
   return `<span data-control="Panel">${activity ? '<aside data-testid="activity-panel">Activity</aside>' : ''}${sidePane ? side : ''}</span>`;
 }
+
+/** What claude.ai's own script does when the window gets another size, as far as it matters here. */
+const sizeScript = (closed = false) => `{
+  const frame = document.querySelector('[data-app-frame]:has(> aside)');
+  const panel = document.querySelector('[data-testid=activity-panel]');
+  const fit = () => {
+    const shut = ${closed} || innerWidth <= 700;
+    for (const name of ['data-shut', 'data-shut-bare', 'data-collapsed']) frame?.toggleAttribute(name, shut);
+    frame?.toggleAttribute('data-phone-sheet', innerWidth <= 620);
+    frame?.querySelector('.dframe-sidebar')?.toggleAttribute('inert', shut);
+    const isColumn = document.querySelector('[data-stage]')?.clientWidth >= 780;
+    panel?.setAttribute('style', isColumn ? 'width: 17.5rem; z-index: 30; max-width: calc(100% - 0px - 1rem);' : 'width: 19.25rem; z-index: 30; max-width: calc(100% - 0px - 1rem);');
+  };
+  fit();
+  addEventListener('resize', fit);
+}`;
 
 const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -348,8 +395,10 @@ export function buildColumn(kind: Kind, options: PageOptions = {}): string {
 
 export function buildPage(kind: Kind, options: PageOptions = {}): string {
   const mode = options.mode ?? 'dark';
-  const body = `<div data-app-frame="true">${options.privateChat ? '' : sidebar(options.title)}<div data-stage="true" data-perf-region="main"><div data-column="true">${column(kind, options)}</div>${panes(options)}</div></div>`;
-  const script = options.script ? `<script>${options.script}</script>` : '';
+  const stage = `<div data-stage="true" data-perf-region="main"><div data-column="true">${column(kind, options)}</div>${panes(options)}</div>`;
+  const frame = kind === 'code' ? `<div>${stage}</div>` : `<div data-app-frame="true">${options.privateChat ? '' : sidebar(options.title)}${stage}</div>`;
+  const body = `<div id="root"><div data-frame-hosted="true">${frame}</div></div>`;
+  const script = [sizeScript(options.closed), options.script ?? ''].map((code) => `<script>${code}</script>`).join('');
   const doc = `<!doctype html><html class="cds-root" data-mode="${mode}" data-theme="claude"><head><meta charset="utf-8"><title>Claude</title><style>${CSS}</style></head><body class="bg-surface-1 text-primary font-sans">${body}${options.menu ? menu() : ''}${script}</body></html>`;
   return applyWithout(doc, options.without ?? []);
 }
@@ -373,10 +422,18 @@ export async function pixels(page: Page, clip: { x: number; y: number; width: nu
 /** A computed color as numbers. */
 export const rgb = (color: string) => color.match(/[\d.]+/g)!.map(Number) as unknown as Rgb;
 
+/** Blended colors may be 1 off per channel, depending on what draws them. */
+export const expectBlend = (colors: string[], blend: readonly number[]) => {
+  for (const color of new Set(colors)) rgb(color).forEach((value, i) => expect(Math.abs(value - blend[i]!), color).toBeLessThanOrEqual(1));
+};
+
+/** A font that arrives later would move the text. */
+export const fontsAreLoaded = (page: Page) =>
+  expect.poll(() => page.evaluate(() => [...document.fonts].filter((font) => font.family.includes('CT ')).length), { timeout: 15_000 }).toBeGreaterThanOrEqual(8);
+
 /** Every piece of text in there, with its color and what the screen shows behind it. The text of the page is see-through afterwards. */
 export async function textIn(page: Page, selector: string) {
-  // A font that arrives later would move the text.
-  await expect.poll(() => page.evaluate(() => [...document.fonts].filter((font) => font.family.includes('CT ')).length), { timeout: 15_000 }).toBeGreaterThanOrEqual(8);
+  await fontsAreLoaded(page);
   const box = page.locator(selector).first();
   await box.scrollIntoViewIfNeeded();
   const { x, y, width, height } = (await box.boundingBox())!;
@@ -486,6 +543,11 @@ export const test = base.extend<{ claude: ClaudePage }>({
           },
           [PATHS[kind], next],
         );
+      },
+      async resize(width, height = 900) {
+        await page.setViewportSize({ width, height });
+        // The page hears of it in the next frame.
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
       },
       async save(settings) {
         const sw = await serviceWorker(context);

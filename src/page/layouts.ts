@@ -2,11 +2,11 @@ import { stacksFor } from '../fonts';
 import type { Look } from '../settings';
 import type { Theme } from '../themes/types';
 import {
-  ARTICLES, ATTACHMENTS, BELOW_BOX_CONTENT, BELOW_BOX_FILLED, BOX_BUTTONS, BOX_NOTICES, EDITOR_BOX, GREETING_AREA, GREETING_BLOCK, GREETING_LINE, h, MESSAGE_WIDTH, NEW_PAGE_BAR,
-  PRIVATE_NOTE, REPLY_HEADINGS, REPLY_LIST_MARKS, SENT, TEXT_GRIDS, TITLE_BAR_LAYER,
+  ACTIVITY_COLUMN, ARTICLES, ATTACHMENTS, BELOW_BOX_CARDS, BELOW_BOX_CONTENT, BELOW_BOX_FILLED, BOX_BUTTONS, BOX_NOTICES, CURRENT_ROW, EDITOR_BOX, FRAMES, GREETING_AREA, GREETING_BLOCK,
+  GREETING_LINE, h, MESSAGE_WIDTH, NEW_PAGE_BAR, OPEN_SIDEBAR, PRIVATE_NOTE, REPLY_HEADINGS, REPLY_LIST_MARKS, SENT, SIDE_PANE, SIDEBAR_BOX, SIDEBAR_ROWS, TEXT_GRIDS, TITLE_BAR_LAYER,
 } from './hooks';
 import { LONG } from './messages';
-import { shades } from './variables';
+import { boxRadius, shades } from './variables';
 
 /** The sheet is this much wider than the messages, in px. */
 export const SHEET_EXTRA = 112;
@@ -16,6 +16,14 @@ const SCENE_BESIDE = 80;
 const MARGIN = 24;
 /** claude.ai keeps this much of it free itself, for a scrollbar. */
 const GUTTER = 10;
+/** Between the tiles of a theme without a sheet, and around them. */
+const GAP = 5;
+/** The width claude.ai gives the activity panel, and leaves free for it next to the messages. */
+const ACTIVITY_WIDTH = 280;
+/** The room for the labels next to the messages, and how wide the messages have to be for it. */
+const LABELS = { width: 72, from: 560 };
+/** Where the text of a reply starts in its article. */
+const TEXT_START = 4;
 /** Messages fade out over this much of the area that holds the message box, right above the box. */
 const FADE = 24;
 /** claude.ai's room between the greeting and the message box. */
@@ -24,8 +32,8 @@ const BELOW_GREETING = 24;
 const PATCH_REACH = 20;
 
 /**
- * For the size of the scrolling area's background, where `100%` is the area's own width.
- * Gives `size` where the area is at least `from` px wide, and 0 where it is narrower. The 0.01px makes `from` itself count.
+ * Gives `size` where `100%` is at least `from` px, and 0 where it is less. The 0.01px makes `from` itself count.
+ * In the size of a background `100%` is the width of the element itself, and in a padding that of the element around it.
  */
 const fromWidth = (from: number, size: string) => `clamp(0px, (100% - ${from - 0.01}px) * 999999, ${size})`;
 
@@ -69,19 +77,37 @@ const raised = ({ colors }: Theme) => colors.sheet ?? colors.side;
 const weight = (value: number) => important({ 'font-weight': `${value}`, 'font-variation-settings': `"wght" ${value}` });
 const px = (value: number) => `${+value.toFixed(2)}px`;
 const corners = (radius: number) => important({ 'border-radius': px(radius) });
+const seeThrough = (color: string, solid: number) => `color-mix(in srgb, ${color} ${Math.round(solid * 100)}%, transparent)`;
+
+/**
+ * For the area of the message box, so the messages that scroll under it don't show. It reaches this far out on both sides.
+ * A border image can stick out like a shadow, without making the page wider, and can fade like a background.
+ */
+const fadesInto = (color: string, reach: number) => `background:none !important;border-image:linear-gradient(transparent, ${color} ${FADE}px) 0 fill / 0 / 0 ${reach}px !important`;
 
 /** The edge of the message box: a line, or in Paper a shadow and no line. It is drawn inside, so it takes no room. */
-function boxEdge({ layout, radius, colors }: Theme) {
+function boxEdge(theme: Theme) {
+  const { layout, colors } = theme;
   const cards = layout === 'cards';
   const shadow = cards ? `,0 1px 2px ${ink(0.24)},0 12px 26px -10px ${ink(0.4)}` : '';
   const line = (color: string) => important({ 'box-shadow': `inset 0 0 0 1px ${color}${shadow}` });
-  return { plain: `${line(cards ? 'transparent' : colors.line)};${corners(cards ? 6 : radius + 4)}`, focused: line };
+  return { plain: `${line(cards ? 'transparent' : colors.line)};${corners(cards ? 6 : boxRadius(theme))}`, focused: line };
+}
+
+/** One box around the card of the message box and the row below it. */
+function oneBox({ theme, accent }: Look, on: (...parts: string[]) => string): string[] {
+  const edge = boxEdge(theme);
+  return [
+    `${on(h.composer)}{${solid(theme.colors.field)};${edge.plain}}`,
+    `${on(h.composer)}:focus-within{${edge.focused(accent)}}`,
+    `${on(`${h.composer} ${h.composerCard}`)}{${important({ background: 'none', 'box-shadow': 'none' })}}`,
+  ];
 }
 
 /** Panes, the message box, and the width and text of a chat. */
 function shared(look: Look): string[] {
   const { theme, width, accent } = look;
-  const { field, line } = theme.colors;
+  const { field } = theme.colors;
   const edge = boxEdge(theme);
   const headings = (size: number) => `${important({ 'font-family': stacksFor(look).display, 'font-size': px(theme.textSize * size), 'line-height': '1.3' })};${weight(theme.headingWeight)}`;
   const [large, small] = theme.layout === 'headings' ? [1.5, 1.36] : [1.36, 1.22];
@@ -89,14 +115,14 @@ function shared(look: Look): string[] {
     `${h.sidePanes},${h.notices}{${solid(raised(theme))}}`,
     `${h.composerCard}{${important({ 'background-color': field })};${edge.plain}}`,
     `${h.composerCard}:focus-within{${edge.focused(accent)}}`,
-    `${BOX_BUTTONS},${inChat(h.codeCard)}{${corners(theme.radiusSmall)}}`,
+    `${BOX_BUTTONS},${SIDEBAR_ROWS},${BELOW_BOX_CARDS},${inChat(h.codeCard)}{${corners(theme.radiusSmall)}}`,
 
     `${h.chatPage}{${MESSAGE_WIDTH}:${width}px !important}`,
     // The scrolling area can be narrower than the chat page, so the width comes from there.
     `${inChat(h.messageList, h.composerHolder)}{box-sizing:border-box !important;width:min(${width}px, 100% - ${2 * (MARGIN - GUTTER)}px) !important;max-width:none !important;margin-inline:auto !important;padding-inline:0 !important}`,
     `${inChat(h.messageRow, h.messageArticle)}{max-width:none !important;padding-inline:0 !important}`,
     // Messages scroll under the title bar, so it is solid in every theme.
-    `${inChat(h.titleBar)}{${solid(raised(theme))};border-bottom:1px solid ${line} !important}`,
+    `${inChat(h.titleBar)}{${solid(raised(theme))}}`,
     `${inChat(TITLE_BAR_LAYER)}{display:none !important}`,
 
     `${inChat(EDITOR_BOX)}{${solid(field)};${important({ width: '100%', 'max-width': 'none', 'border-radius': px(theme.radius) })}}`,
@@ -117,27 +143,47 @@ function onSheet(look: Look, sheet: string): string[] {
   // At any width, one of the first two is 0 wide. A background of the scrolling area stays in place while the messages scroll.
   const background = [
     strip(sheet, solidWidth),
-    strip(`color-mix(in srgb, ${sheet} ${Math.round(shades(look).narrowSheetSolid * 100)}%, transparent)`, `calc(${sheetWidth} - ${solidWidth})`),
+    strip(seeThrough(sheet, shades(look).narrowSheetSolid), `calc(${sheetWidth} - ${solidWidth})`),
     `linear-gradient(90deg, ${stops}) center / calc(${sheetWidth} + ${2 * reach}px) 100% no-repeat`,
   ].join(', ');
   return [
     `${inChat(h.scroller)}{background:${background} !important;${pageColor(sheet)}}`,
-    // Messages scroll under the message box, so it is solid as far as the sheet reaches, also where the sheet is not.
-    // A border image can stick out like a shadow, without making the page wider, and can fade like a background.
-    `${inChat(h.composerHolder)}{background:none !important;border-image:linear-gradient(transparent, ${sheet} ${FADE}px) 0 fill / 0 / 0 ${SHEET_EXTRA / 2}px !important}`,
+    `${inChat(h.titleBar)}{border-bottom:1px solid ${theme.colors.line} !important}`,
+    // Solid as far as the sheet reaches, also where the sheet is not.
+    `${inChat(h.composerHolder)}{${fadesInto(sheet, SHEET_EXTRA / 2)}}`,
     `${inChat(h.composerChin)}{background:transparent !important}`,
+  ];
+}
+
+/** Without a sheet, the sidebar, the title bar, the chat and what is open next to it are tiles, with the scene between them. */
+function tiles(look: Look): string[] {
+  const { theme, accent } = look;
+  const { bg, line } = theme.colors;
+  return [
+    `${FRAMES.join()}{${important({ 'box-sizing': 'border-box', padding: `${GAP}px` })}}`,
+    `${OPEN_SIDEBAR}{margin-right:${GAP}px !important}`,
+    `${SIDEBAR_BOX},${inChat(h.titleBar, h.scroller)},${SIDE_PANE},${ACTIVITY_COLUMN}{${important({ 'box-sizing': 'border-box', border: `1px solid ${line}` })}}`,
+    `${CURRENT_ROW}{box-shadow:inset 2px 0 ${accent} !important}`,
+
+    // claude.ai pulls the chat up under the title bar. The margin at its right is for the activity panel, so that one stays.
+    `${inChat(h.scroller)}{${important({ 'margin-top': `${GAP}px`, 'padding-top': '0', background: seeThrough(bg, shades(look).paneSolid) })}}`,
+    // The gutters for the scrollbar are the room on both sides of the message box, so it gets as much below it.
+    `${inChat(h.composerHolder)}{${important({ width: '100%', 'padding-bottom': `${GUTTER}px` })};${fadesInto(bg, GUTTER)}}`,
+    ...oneBox(look, inChat),
+
+    `${SIDE_PANE}{margin-left:${GAP}px !important}`,
+    `${ACTIVITY_COLUMN}{${important({ width: `${ACTIVITY_WIDTH - GAP}px`, 'margin-top': `${GAP}px` })}}`,
   ];
 }
 
 /** No sheet here: the scene is behind everything, and what has text gets a solid surface of its own. */
 function newChat(look: Look): string[] {
-  const { theme, width, accent } = look;
-  const { bg, text, field } = theme.colors;
+  const { theme, width } = look;
+  const { bg, text } = theme.colors;
   const surface = raised(theme);
-  const edge = boxEdge(theme);
   const [greetingWeight, greetingSize] = GREETING[theme.layout];
   const { greetingSolid } = shades(look);
-  const patch = `color-mix(in srgb, ${bg} ${Math.round(greetingSolid * 100)}%, transparent)`;
+  const patch = seeThrough(bg, greetingSolid);
   return [
     `${NEW_PAGE_BAR.bar}{background:none !important}`,
     `${NEW_PAGE_BAR.layer}{display:none !important}`,
@@ -146,11 +192,12 @@ function newChat(look: Look): string[] {
 
     `${onNewChat(h.composerHolder)}{${important({ 'grid-template-columns': `minmax(0, ${width}px)` })}}`,
     `${onNewChat(BOX_NOTICES)}{${solid(surface)};${corners(theme.radiusSmall)}}`,
-    // One box around the card and the row below it, so the row isn't on the scene.
-    `${onNewChat(h.composer)}{${solid(field)};${edge.plain}}`,
-    `${onNewChat(h.composer)}:focus-within{${edge.focused(accent)}}`,
-    `${onNewChat(`${h.composer} ${h.composerCard}`)}{${important({ background: 'none', 'box-shadow': 'none' })}}`,
-    `${BELOW_BOX_CONTENT},${onNewChat(PRIVATE_NOTE)}{${solid(surface)};${edge.plain}}`,
+    // So the row below the card isn't on the scene.
+    ...oneBox(look, onNewChat),
+    `${BELOW_BOX_CONTENT},${onNewChat(PRIVATE_NOTE)}{${solid(surface)};${boxEdge(theme).plain}}`,
+    // As wide as the message box. In a narrow window claude.ai makes it 8px wider on each side.
+    `${h.belowBox}{margin-inline:0 !important}`,
+    `${BELOW_BOX_CONTENT}{padding-inline:4px !important}`,
     `${BELOW_BOX_FILLED}{padding-block:8px !important}`,
     `${onNewChat(PRIVATE_NOTE)}{padding:12px 16px !important}`,
 
@@ -167,9 +214,36 @@ function newChat(look: Look): string[] {
   ];
 }
 
+/** Your message as plain text at the left, where the text of a reply starts too, with its files and buttons. */
+const NO_BUBBLE = [
+  `${inChat(SENT.message)}{${important({ 'align-items': 'flex-start', 'padding-left': `${TEXT_START}px` })}}`,
+  `${inChat(ATTACHMENTS)}{justify-content:flex-start !important}`,
+  `${inChat(SENT.bubble)}{${important({ width: '100%', 'max-width': 'none', padding: '0', background: 'none', 'box-shadow': 'none', 'border-radius': '0' })}}`,
+];
+
 /** What a message looks like in each layout. */
 const messageStyles: Record<Layout, (look: Look) => string[]> = {
-  log: () => [],
+  // A label next to each message says who wrote it, or above it where there is little room.
+  log: (look) => {
+    const line = look.theme.textSize * look.theme.lineHeight;
+    const above = `(${px(line)} - ${fromWidth(LABELS.from, px(line))})`;
+    const label = (article: string, styles: Record<string, string>) => `${inChat(`${article}::before`)}{${important(styles)}}`;
+    /** `top` is claude.ai's own padding above the first line. The empty text after the slash is for screen readers, which hear who wrote it from claude.ai. */
+    const signed = (article: string, name: string, top: number, color: string) => [
+      `${inChat(article)}{padding-top:calc(${top}px + ${above}) !important}`,
+      label(article, { content: `"${name}" / ""`, top: `${top}px`, color }),
+    ];
+    return [
+      ...NO_BUBBLE,
+      `${inChat(h.messageArticle)}{${important({ position: 'relative', 'padding-left': fromWidth(LABELS.from, `${LABELS.width}px`) })}}`,
+      label(h.messageArticle, { position: 'absolute', left: `${TEXT_START}px`, font: `400 13px/${px(line)} ${stacksFor(look).code}` }),
+      ...signed(ARTICLES.yours, 'you', 24, shades(look).accentText),
+      // The variable follows claude.ai's setting for higher contrast.
+      ...signed(ARTICLES.reply, 'claude', 8, 'var(--cds-text-secondary)'),
+      // The status line is a bit higher than the text of a reply would be.
+      label(ARTICLES.replyWithStatus, { top: '4px' }),
+    ];
+  },
 
   bubbles: ({ theme }) => [`${inChat(SENT.bubble)}{${important({ 'max-width': '82%', padding: '11px 17px', 'border-radius': px(theme.radius) })}}`],
 
@@ -184,10 +258,7 @@ const messageStyles: Record<Layout, (look: Look) => string[]> = {
       `${inChat(ARTICLES.yours)}{padding-top:46px !important}`,
       // The buttons below your message keep enough room, also while they are hidden.
       `${inChat(ARTICLES.reply)}{padding-top:0 !important}`,
-      // A reply's text starts 4px in.
-      `${inChat(SENT.message)}{${important({ 'align-items': 'flex-start', 'padding-left': '4px' })}}`,
-      `${inChat(ATTACHMENTS)}{justify-content:flex-start !important}`,
-      `${inChat(SENT.bubble)}{${important({ width: '100%', 'max-width': 'none', padding: '0', background: 'none', 'box-shadow': 'none', 'border-radius': '0' })}}`,
+      ...NO_BUBBLE,
       `${inChat(SENT.text)}{${important({ color: shades(look).accentText })}}`,
       `${inChat(`${SENT.text}:not([${LONG}])`)}{${important({ 'font-family': stacksFor(look).display, 'font-size': px(size), 'line-height': '1.32', 'letter-spacing': '-.01em', 'text-wrap': 'pretty' })};${weight(400)}}`,
     ];
@@ -198,8 +269,7 @@ export function layout(look: Look): string {
   const { sheet } = look.theme.colors;
   return [
     ...shared(look),
-    // Without a sheet the scene shows behind the whole chat. claude.ai gives this area the page color.
-    ...(sheet ? onSheet(look, sheet) : [`${inChat(h.scroller)}{background:transparent !important}`]),
+    ...(sheet ? onSheet(look, sheet) : tiles(look)),
     ...newChat(look),
     ...messageStyles[look.theme.layout](look),
   ].join('\n');

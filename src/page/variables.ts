@@ -41,6 +41,9 @@ export function shades(look: Look): Shades {
   };
 }
 
+/** The corners of the message box. A theme without round corners has none there either. */
+export const boxRadius = ({ radius }: Look['theme']) => (radius === 0 ? 0 : radius + 4);
+
 /** `x` at n% over nothing. */
 const a = (x: string, n: number) => `color-mix(in srgb, ${x} ${n}%, transparent)`;
 const blend = (x: Hex, y: Hex, shareOfY: number) => toHex(mix(parseHex(x), parseHex(y), shareOfY));
@@ -155,7 +158,7 @@ export function variables(look: Look): { root: Vars; frame: Vars; codePage: Vars
   set(['backdrop'], dark ? a(c.code, 60) : a(T, 35));
 
   set(['radius'], `${theme.radiusSmall}px`);
-  set(['radius-composer'], `${theme.radius + 4}px`);
+  set(['radius-composer'], `${boxRadius(theme)}px`);
   set(['message-bubble-radius'], `${theme.radius}px`);
   set(['font-size-prose'], `${theme.textSize}px`);
   set(['leading-prose'], `${+(theme.textSize * theme.lineHeight).toFixed(2)}px`);
