@@ -1241,6 +1241,24 @@ test.describe('the place of the Theme button', () => {
     await expectCorner(page);
   });
 
+  test('looking for its place never sends the page an error', async ({ claude }) => {
+    const { page } = claude;
+    await claude.open('chat', { script: "window.errors = []; addEventListener('error', (event) => errors.push(event.message));" });
+    await expect(buttonOf(page)).toBeVisible();
+    for (const kind of ['new', 'chat', 'other', 'new'] as const) {
+      await claude.goTo(kind);
+      await expect(buttonOf(page)).toBeVisible();
+    }
+    // As when claude.ai draws everything again.
+    await page.evaluate(async () => {
+      for (let i = 0; i < 5; i++) {
+        document.body.replaceWith(document.body.cloneNode(true));
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      }
+    });
+    expect(await page.evaluate(() => (window as unknown as { errors: string[] }).errors)).toEqual([]);
+  });
+
   test("it is under claude.ai's menus and under a sidebar over the page, but over the page", async ({ claude }) => {
     const { page } = claude;
     await claude.resize(600, 800);

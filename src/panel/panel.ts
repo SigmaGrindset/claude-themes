@@ -69,7 +69,7 @@ export function createPanel(guard: Guard, store: Store, { opened, saveReport }: 
     open = true;
     update();
     focusTheme();
-    controls.announceProblems();
+    controls.announceProblem();
     opened();
   };
 
@@ -130,7 +130,7 @@ export function createPanel(guard: Guard, store: Store, { opened, saveReport }: 
     },
     /** What isn't themed on this page, in the words of the hooks' labels. */
     setProblems(labels: string[]) {
-      keepingFocus(() => controls.showProblems(labels));
+      keepingFocus(() => controls.setProblems(labels));
     },
     dispose() {
       runAll(

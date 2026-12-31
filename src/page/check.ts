@@ -72,13 +72,24 @@ const REPORT_MS = 4000;
 /** While something is reported, it may still come. */
 const AGAIN_MS = 5000;
 
-/** Looks for the parts of the page that our styles need, and says on the root element and with `report` which ones are lost. */
-export function createCheck(guard: Guard, { keepSheet, report }: { keepSheet(): void; report(labels: string[]): void }) {
+/** How often to look whether the page still has our styles. */
+const KEEP_MS = 1000;
+/** A page that throws them out this many times in this time doesn't get them again until the next page change. */
+const MAX_RETURNS = 5;
+const RETURNS_MS = 10_000;
+
+/**
+ * Looks for the parts of the page that our styles need, and says on the root element and with `report` which ones are lost.
+ * It also keeps our styles on the page. `keepSheet` puts them back if they are gone, and says whether they were.
+ */
+export function createCheck(guard: Guard, { keepSheet, report }: { keepSheet(): boolean; report(labels: string[]): void }) {
   const root = document.documentElement;
   const listening = new AbortController();
   let watching = false;
   let since = 0;
   let timer: number | undefined;
+  let keeper: number | undefined;
+  let returns: number[] = [];
   let lost: HookName[] = [];
 
   const setLost = (next: HookName[]) => {
@@ -94,7 +105,6 @@ export function createCheck(guard: Guard, { keepSheet, report }: { keepSheet(): 
   const run = () => {
     clearTimeout(timer);
     if (!canRun()) return;
-    keepSheet();
     const missing = missingHooks(document, location.pathname, innerWidth);
     // Rounded, because a timer can end a part of a millisecond early.
     const age = Math.round(performance.now() - since);
@@ -105,11 +115,21 @@ export function createCheck(guard: Guard, { keepSheet, report }: { keepSheet(): 
     else if (missing.length) timer = window.setTimeout(guard(run), age < REPORT_MS ? REPORT_MS - age : AGAIN_MS);
   };
 
+  const keep = () => {
+    if (!keepSheet()) return;
+    const now = performance.now();
+    returns = [...returns.filter((at) => now - at < RETURNS_MS), now];
+    if (returns.length === MAX_RETURNS) clearInterval(keeper);
+  };
+
   const restart = () => {
     clearTimeout(timer);
+    clearInterval(keeper);
     if (!canRun()) return;
     since = performance.now();
     timer = window.setTimeout(guard(run), FIRST_MS);
+    returns = [];
+    keeper = window.setInterval(guard(keep), KEEP_MS);
   };
 
   const watch = (next: boolean) => {
