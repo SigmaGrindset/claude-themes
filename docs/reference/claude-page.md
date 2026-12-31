@@ -181,6 +181,8 @@ article[data-perf-row=assistant]
 
 Paragraphs, headings and tables have `contain: layout paint`, which cuts off what reaches out of them, such as a shadow. The line with `TurnStatus` can also come after some text, and then it isn't the first child.
 
+Code in the text has 7.5% of the text color behind it.
+
 ### Editor for a sent message
 
 The article then holds a nested `.cds-root` with the account's mode, `display: contents`, and in it `[data-cds=UserMessage][data-testid=message-edit-box]`. `[data-testid=user-message]` is gone. The bubble has the same size as before, with the color of `--cds-surface-1` and a focus ring. The nested root sets that variable again, so a value from the chat page doesn't reach the bubble. `textarea[data-cds=TextArea]` is see-through, inside `.cds-user-message-body`, with padding 0 16px and margin 0 -16px, so it is as wide as the bubble.

@@ -10,7 +10,7 @@ A **Theme** button sits at the bottom right of claude.ai. It opens a panel with 
 
 ## Install
 
-You need [Node.js](https://nodejs.org) 22 or newer.
+You need [Node.js](https://nodejs.org) 22.12 or newer.
 
 1. Run `npm ci`, then `npm run build`.
 2. Open `chrome://extensions` and turn on **Developer mode**.
@@ -23,5 +23,7 @@ If something goes wrong on a page, the themes turn themselves off there. The too
 ## Development
 
 `npm run check` runs the linter, the type check and all tests. The browser tests use a made-up page, never the real site. Install their browser once with `npx playwright install chromium`.
+
+`npm run speed` shows how long each background takes to draw, on each graphics chip of your computer.
 
 The bundled fonts are under the SIL Open Font License. Each license is next to its font in `public/fonts`.

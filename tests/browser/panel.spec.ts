@@ -1141,6 +1141,27 @@ test.describe('the place of the Theme button', () => {
     for (const gap of gaps) expect(gap).toBeCloseTo(ROOM, 1);
   });
 
+  test('it finds its place again when its font arrives and changes its width, in the same frame', async ({ claude }) => {
+    const { page } = claude;
+    await claude.save(settings('minimal'));
+    await claude.resize(1280, 720);
+    await claude.open('new');
+    await fontsAreLoaded(page);
+    await expectCorner(page);
+    // Wider letters and narrow ones again, as from another font. The corner is right beside the cards here.
+    const places = await page.evaluate(async () => {
+      const button = document.querySelector('#ct-panel')!.shadowRoot!.querySelector<HTMLElement>('.open')!;
+      const seen = [];
+      for (const spacing of ['5px', '0px', '5px', '0px']) {
+        button.style.letterSpacing = spacing;
+        await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+        seen.push(Math.round(innerHeight - button.getBoundingClientRect().bottom) === 16 ? 'corner' : 'above');
+      }
+      return seen;
+    });
+    expect(places).toEqual(['above', 'corner', 'above', 'corner']);
+  });
+
   test('it stays above a notice at the message box, and hides when there is no room left below the title bar', async ({ claude }) => {
     const { page } = claude;
     await claude.resize(1500);
