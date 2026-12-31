@@ -167,6 +167,13 @@ Before any theme is built, a bare extension with only Paper's colors, scene and 
 
 These need a signed-in page, so Antonio loads the extension and sends screenshots or says what he sees. If a mockup detail turns out not to be possible, the closest readable version is used and Antonio is told what changed.
 
+## Themes added later
+
+- **Clouds, Mountains, Planet:** Antonio asked for clouds in pink and for the look of pixel art. Mountains and Planet are drawn with large pixels in a few colors. The planet's clouds come from an image made for this scene.
+- **Thirteen pictures:** Antonio sent wallpapers and asked for a theme from each, as close as possible. Each scene is the picture itself, and a shader moves it: waves come closer, the storm turns, gas stirs. The pictures belong to other people and the repository is public, so they stay in a folder that Git ignores, and a build has only the themes whose picture is there.
+- **Contrast in these:** how much of a picture shows behind the text was set by measuring the picture, so normal text has about 4:1 or more everywhere but on tiny bright spots. Under another background it can drop to 2.8:1 at the brightest spot, and to less over a picture with pure white. The slider "Behind text" helps there.
+- **The panel:** themes are in three columns and scroll on their own.
+
 ## Left to the builder
 
 The extension's icon, file names beyond those above, the exact shape of the theme data, how the CSS is split, test tools, and the order of the work after the first step.

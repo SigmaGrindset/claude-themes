@@ -1,10 +1,14 @@
 import type { Guard } from '../guard';
+import { PICTURE_IDS, type PictureId } from '../pictures';
 import { FONT_CHOICES, LIMITS, type Look, type Settings, type Store, type Tweaks } from '../settings';
 import { themes } from '../themes';
 import { SCENE_IDS, THEME_IDS, type SceneId, type ThemeId } from '../themes/types';
 import { createThumbnails } from './thumbnails';
 
-const SCENE_NAMES: Record<SceneId, string> = { contour: 'Contours', aurora: 'Aurora', paper: 'Cut paper', dunes: 'Dunes', clouds: 'Clouds', peaks: 'Mountains', ink: 'Planet', none: 'None' };
+const SCENE_NAMES: Record<SceneId, string> = {
+  contour: 'Contours', aurora: 'Aurora', paper: 'Cut paper', dunes: 'Dunes', clouds: 'Clouds', peaks: 'Mountains', ink: 'Planet', none: 'None',
+  ...(Object.fromEntries(PICTURE_IDS.map((id) => [id, themes[id].name])) as Record<PictureId, string>),
+};
 const FONT_NAMES: Record<Look['font'], string> = { theme: 'Theme default', system: 'System', figtree: 'Figtree', literata: 'Literata', mono: 'Plex Mono' };
 const OLD_TAB = 'Claude themes was updated. Refresh this page to save your changes.';
 /** How long a screen reader needs to know a part that has just appeared. */

@@ -1,4 +1,5 @@
 import { browser, type PublicPath } from 'wxt/browser';
+import type { Picture } from './types';
 
 /** How many pairs of random numbers the noise table has on each side. A power of two. */
 export const NOISE_SIZE = 256;
@@ -23,7 +24,8 @@ export function noiseTable(): Uint8Array {
 }
 
 /** Reads an image file of the extension. claude.ai's rules for images don't apply, because the page never gets it as one. */
-export async function loadPicture(path: PublicPath, options: ImageBitmapOptions): Promise<ImageBitmap> {
-  const response = await fetch(browser.runtime.getURL(path));
+export async function loadPicture(path: Picture['path'], options: ImageBitmapOptions): Promise<ImageBitmap> {
+  // Its types only know the files in the folder `public`.
+  const response = await fetch(browser.runtime.getURL(path as PublicPath));
   return createImageBitmap(await response.blob(), options);
 }

@@ -212,7 +212,7 @@ test('every background is drawn in a theme it was not made for', async ({ claude
   await claude.open('new');
   await expectPaper(page);
   let last = await pictureOf(page);
-  for (const [scene, colors] of [['contour', 15], ['aurora', 15], ['dunes', 15], ['clouds', 15], ['peaks', 2], ['ink', 1]] as const) {
+  for (const [scene, colors] of [['contour', 15], ['aurora', 15], ['dunes', 15], ['clouds', 15], ['peaks', 2], ['ink', 1], ['sea', 15]] as const) {
     await claude.save(paper({ scene }));
     await expect(async () => {
       const picture = await pictureOf(page);

@@ -7,10 +7,11 @@ import { dunes } from './dunes';
 import { ink } from './ink';
 import { paper } from './paper';
 import { peaks } from './peaks';
+import { photos } from './photos';
 import { BRIGHTEST, hasStars, starsOpacity } from './stars';
 import type { Scene, SceneColors } from './types';
 
-export const scenes: Record<Scene['id'], Scene> = { contour, aurora, paper, dunes, clouds, peaks, ink };
+export const scenes: Record<Scene['id'], Scene> = { contour, aurora, paper, dunes, clouds, peaks, ink, ...photos };
 
 export const sceneColors = ({ theme, accent }: Look): SceneColors => ({
   bg: parseHex(theme.colors.bg),
