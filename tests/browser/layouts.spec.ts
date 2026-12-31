@@ -1,9 +1,10 @@
 import type { Page } from '@playwright/test';
 import { contrast, parseHex, type Hex } from '../../src/color';
 import { shades } from '../../src/page/variables';
+import { behind } from '../../src/scenes';
 import { defaultLook, themes } from '../../src/themes';
 import type { ThemeId } from '../../src/themes/types';
-import { test, expect, codeCard, LAYOUT_THEMES, pixels, rgb, rowHtml, textIn, type ClaudePage, type Message } from './claude';
+import { test, expect, codeCard, fontsAreLoaded, LAYOUT_THEMES, pixels, rgb, rowHtml, textIn, type ClaudePage, type Message } from './claude';
 
 test.describe.configure({ timeout: 90_000 });
 const SLOW = { timeout: 15_000 };
@@ -16,9 +17,6 @@ const EDITOR = '[data-cds=TextArea]';
 const CARD = '[data-cds-part=composer-card]';
 const CHIN = '[data-cds=ChatComposerChin]';
 const BOX = '[data-cds=ChatComposer]';
-const GREETING = '[data-testid=greeting]';
-/** What has the patch behind it, and the line of text in there. */
-const PATCH = `${GREETING} > div`;
 const LINE = '.greeting-line';
 const BELOW = '[data-below-box]';
 /** The part below the box that holds the section, next to two empty ones. */
@@ -354,13 +352,19 @@ test.describe('the message box', () => {
 });
 
 test.describe('New chat', () => {
-  /** The lowest contrast between the greeting and what is behind it. */
-  async function greetingContrast(claude: ClaudePage) {
-    const color = rgb(await claude.style(LINE, 'color'));
-    await claude.page.addStyleTag({ content: `${LINE}{visibility:hidden !important}` });
-    const { x, y, width, height } = await boxOf(claude.page, LINE);
-    const seen = new Set((await pixels(claude.page, { x, y, width, height })).flat());
-    return Math.min(...[...seen].map((behind) => contrast(color, rgb(behind))));
+  /** The contrast of the greeting with what is right next to its letters, but for the worst 5%. The text of the page is see-through afterwards. */
+  async function greetingContrast({ page }: ClaudePage) {
+    await fontsAreLoaded(page);
+    const area = await boxOf(page, `${LINE} span`);
+    const color = rgb(await page.locator(LINE).evaluate((el) => getComputedStyle(el).color));
+    const withText = await pixels(page, area);
+    await page.addStyleTag({ content: '*{-webkit-text-fill-color:transparent !important}' });
+    const without = await pixels(page, area);
+    const isLetter = (x: number, y: number) => withText[y]?.[x] !== without[y]?.[x];
+    const near = [-2, 0, 2];
+    const around = without.flatMap((row, y) => row.filter((_, x) => !isLetter(x, y) && near.some((dy) => near.some((dx) => isLetter(x + dx, y + dy)))));
+    expect(around.length).toBeGreaterThan(1000);
+    return around.map((behind) => contrast(color, rgb(behind))).sort((a, b) => a - b)[Math.floor(around.length / 20)]!;
   }
 
   for (const theme of LAYOUT_THEMES) {
@@ -370,14 +374,13 @@ test.describe('New chat', () => {
       await claude.save(look(theme, { motion: 0 }));
       await claude.open('new', { notice: true });
       await expectScene(claude);
+      expect(await greetingContrast(claude)).toBeGreaterThanOrEqual(3);
       const { sheet, side } = themes[theme].colors;
       const parts = await textIn(page, 'main');
       const surfaces = Object.fromEntries(parts.map(({ text, behind }) => [text, behind]));
       for (const text of ['+', 'Project', 'Sample model']) expect(surfaces[text], text).toBe(colorOf(theme, 'field'));
       for (const text of ['P', 'Sample notice at the box', 'Recent things', 'View all']) expect(surfaces[text], text).toBe(css(sheet ?? side));
       for (const { text, color, behind } of parts) if (!text.startsWith('Good evening')) expect(contrast(rgb(color), rgb(behind)), `${text} in ${color} on ${behind}`).toBeGreaterThanOrEqual(4.5);
-      // What draws the page may blend up to 2 color levels off, which is less than 1%.
-      expect(await greetingContrast(claude)).toBeGreaterThanOrEqual(2.97);
     });
   }
 
@@ -417,22 +420,36 @@ test.describe('New chat', () => {
 
   for (const [theme, scene] of [['minimal', 'contour'], ['minimal', 'dunes'], ['aurora', 'none'], ['paper', 'paper'], ['dunes', 'dunes']] as const) {
     const { greetingSolid } = shades({ ...defaultLook(theme), scene });
-    test(`the greeting has ${greetingSolid > 0 ? 'a soft patch' : 'no patch'} behind it in ${theme} over ${scene}`, async ({ claude }) => {
+    test(`the greeting has ${greetingSolid > 0 ? 'a soft shadow' : 'no shadow'} in ${theme} over ${scene}`, async ({ claude }) => {
       await claude.save(look(theme, { scene, motion: 0 }));
       await claude.open('new');
       await expectTheme(claude, theme);
-      const background = await claude.style(PATCH, 'background-color');
-      const shadow = await claude.style(PATCH, 'box-shadow');
-      if (greetingSolid === 0) return expect([background, shadow]).toEqual([CLEAR, 'none']);
-      expect(Number(/([\d.]+)\)$/.exec(background)![1])).toBeCloseTo(greetingSolid, 2);
-      expect(shadow).toBe(`${background} 0px 0px 10px 10px`);
+      const shadow = await claude.style(LINE, 'text-shadow');
+      if (greetingSolid === 0) expect(shadow).toBe('none');
+      else expect(shadow.match(/0px 0px \d+px/g)).toHaveLength(6);
+    });
+  }
+
+  for (const theme of ['aurora', 'paper', 'dunes', 'sea'] as const) {
+    test(`the greeting in ${theme} can be read over the worst spot of its background`, async ({ claude }) => {
+      const { page } = claude;
+      await claude.save(look(theme, { motion: 0 }));
+      await claude.open('new');
+      await expectTheme(claude, theme);
+      const text = parseHex(themes[theme].colors.text);
+      const [worst] = behind(defaultLook(theme)).toSorted((a, b) => contrast(a, text) - contrast(b, text));
+      await page.evaluate((color) => {
+        const spot = document.createElement('div');
+        spot.style.cssText = `position:fixed;inset:0;z-index:-1;background:rgb(${color})`;
+        document.documentElement.append(spot);
+      }, worst!.map(Math.round).join(' '));
+      expect(await greetingContrast(claude)).toBeGreaterThanOrEqual(3);
     });
   }
 
   for (const theme of ['paper', 'dunes'] as const) {
-    test(`the patch in ${theme} is even around the greeting and never wider than the message box, but for 8px, at any width`, async ({ claude }) => {
+    test(`the greeting in ${theme} is in the middle and never wider than the message box, but for 8px, at any width`, async ({ claude }) => {
       const { page } = claude;
-      const REACH = 20;
       await claude.save(plain(theme, { scene: theme, motion: 0 }));
       for (const text of ['Good evening, Sample', 'Good evening, and welcome back to another day of work']) {
         await claude.open('new');
@@ -441,21 +458,17 @@ test.describe('New chat', () => {
         for (const width of [500, 620, 760, 900, 1500]) {
           await claude.resize(width);
           const at = `"${text}" at ${width}px`;
-          const patch = await boxOf(page, PATCH);
           const box = await boxOf(page, BOX);
-          const greets = await boxOf(page, '[data-greets]');
-          expect(patch.x - REACH, at).toBeGreaterThanOrEqual(box.x - 8.1);
-          expect(patch.x + patch.width + REACH, at).toBeLessThanOrEqual(box.x + box.width + 8.1);
-          expect(patch.x - REACH, at).toBeGreaterThanOrEqual(greets.x);
-          expect(patch.y + patch.height + REACH, at).toBeLessThanOrEqual(Math.min(box.y, greets.y + greets.height));
+          const line = await boxOf(page, LINE);
+          expect(line.x, at).toBeGreaterThanOrEqual(box.x - 8.1);
+          expect(line.x + line.width, at).toBeLessThanOrEqual(box.x + box.width + 8.1);
+          expect(box.y - line.y - line.height, at).toBeGreaterThanOrEqual(23.9);
           // The icon and the text together, which is what the eye sees.
           const seen = await page.locator(LINE).evaluate((el) => {
             const parts = [el.firstElementChild!, el.lastElementChild!].flatMap((part) => [...part.getClientRects()]);
             return { left: Math.min(...parts.map((r) => r.left)), right: Math.max(...parts.map((r) => r.right)) };
           });
-          const middle = patch.x + patch.width / 2;
-          expect(Math.abs((seen.left + seen.right) / 2 - middle), at).toBeLessThanOrEqual(2);
-          expect(Math.abs(box.x + box.width / 2 - middle), at).toBeLessThanOrEqual(1);
+          expect(Math.abs((seen.left + seen.right) / 2 - box.x - box.width / 2), at).toBeLessThanOrEqual(3);
           await expectNoWider(page);
         }
       }

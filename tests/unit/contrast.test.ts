@@ -74,7 +74,7 @@ describe('see-through surfaces', () => {
     expectReadableOverScene({ ...defaultLook(id), scene, accent, dim });
   });
 
-  it("show as much of Minimal's own scene as approved, and no greeting patch", () => {
+  it("show as much of Minimal's own scene as approved, and no shadow around the greeting", () => {
     expect(shades(defaultLook('minimal')).paneSolid).toBe(0.55);
     expect(shades(defaultLook('minimal')).greetingSolid).toBe(0);
   });

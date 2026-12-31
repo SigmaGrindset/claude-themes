@@ -2,7 +2,7 @@ import { stacksFor } from '../fonts';
 import type { Look } from '../settings';
 import type { Theme } from '../themes/types';
 import {
-  ACTIVITY_COLUMN, ARTICLES, ATTACHMENTS, BELOW_BOX_CARDS, BELOW_BOX_CONTENT, BELOW_BOX_FILLED, BOX_BUTTONS, BOX_NOTICES, CURRENT_ROW, EDITOR_BOX, FRAMES, GREETING_AREA, GREETING_BLOCK,
+  ACTIVITY_COLUMN, ARTICLES, ATTACHMENTS, BELOW_BOX_CARDS, BELOW_BOX_CONTENT, BELOW_BOX_FILLED, BOX_BUTTONS, BOX_NOTICES, CURRENT_ROW, EDITOR_BOX, FRAMES, GREETING_AREA,
   GREETING_LINE, h, MESSAGE_WIDTH, NEW_PAGE_BAR, OPEN_SIDEBAR, PRIVATE_NOTE, REPLY_HEADINGS, REPLY_LIST_MARKS, SENT_BUBBLE, SIDE_PANE, SIDEBAR_BOX, SIDEBAR_ROWS, TEXT_GRIDS, TITLE_BAR_LAYER, UNWRAPPED,
 } from './hooks';
 import { LONG } from './messages';
@@ -32,8 +32,8 @@ const FADE = 24;
 const BELOW_BOX = { tiles: 10, sheet: 12 };
 /** claude.ai's room between the greeting and the message box. */
 const BELOW_GREETING = 24;
-/** The patch behind the greeting fades out over this much, so it ends above the message box. */
-const PATCH_REACH = 20;
+/** The shadow around the letters of the greeting, over the brightest scene: how far each layer reaches, in px, and how strong it is. claude.ai cuts it off after the room below the greeting, where hardly any of it is left. */
+const GREETING_SHADOW = [[3, 0.9], [6, 0.8], [12, 0.9], [20, 1], [28, 1], [28, 0.6]] as const;
 
 /**
  * Gives `size` where `100%` is at least `from` px, and 0 where it is less. The 0.01px makes `from` itself count.
@@ -180,7 +180,9 @@ function newChat(look: Look): string[] {
   const surface = raised(theme);
   const [greetingWeight, greetingSize] = GREETING[theme.layout];
   const { greetingSolid } = shades(look);
-  const patch = seeThrough(bg, greetingSolid);
+  // Weaker over darker scenes. With 0.4 the text next to its shadow keeps the contrast it needs, which the browser tests measure.
+  const strength = Math.min(1, greetingSolid / 0.4);
+  const shadow = GREETING_SHADOW.map(([reach, solid]) => `0 0 ${reach}px ${seeThrough(bg, solid * strength)}`).join();
   return [
     `${NEW_PAGE_BAR.bar}{background:none !important}`,
     `${NEW_PAGE_BAR.layer}{display:none !important}`,
@@ -202,12 +204,7 @@ function newChat(look: Look): string[] {
     // As wide as the message box, and 8px more on each side. A greeting on two lines takes all of it.
     `${GREETING_AREA} > *{max-width:min(${width + 16}px, 100% - 16px) !important}`,
     `${GREETING_LINE}{${important({ padding: '0', color: text, 'font-family': stacksFor(look).display, 'font-size': greetingSize, 'line-height': '1.15', 'letter-spacing': '-.02em', 'text-wrap': 'balance' })};${weight(greetingWeight)}}`,
-    ...(greetingSolid > 0
-      ? [
-          `${h.greeting}{padding-inline:${PATCH_REACH}px !important}`,
-          `${GREETING_BLOCK}{${important({ 'background-color': patch, 'box-shadow': `0 0 ${PATCH_REACH / 2}px ${PATCH_REACH / 2}px ${patch}`, 'border-radius': '16px' })}}`,
-        ]
-      : []),
+    ...(greetingSolid > 0 ? [`${GREETING_LINE}{text-shadow:${shadow} !important}`] : []),
   ];
 }
 
