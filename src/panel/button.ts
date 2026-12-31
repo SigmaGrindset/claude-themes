@@ -58,7 +58,8 @@ export function createButton(guard: Guard, open: () => void) {
     if (!wanted) return;
     const messageBox = findMessageBox();
     // One by one, because a single selector for all of them takes 10ms on a long chat.
-    const sized = [messageBox, ...AROUND_BOX.map((selector) => document.querySelector(selector))].filter((part) => part !== null);
+    // The button itself gets another width when its font arrives.
+    const sized = [element, messageBox, ...AROUND_BOX.map((selector) => document.querySelector(selector))].filter((part) => part !== null);
     if (sized.length !== observed.length || sized.some((part, i) => part !== observed[i])) {
       sizes.disconnect();
       for (const part of sized) sizes.observe(part);
