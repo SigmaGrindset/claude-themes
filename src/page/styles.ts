@@ -26,9 +26,10 @@ export function styleSheet(look: Look): string {
     `${ROOTS_MORE_CONTRAST}{${moreContrast}}`,
     `${h.frame},${h.frameParts}{${declarations(frame)}}`,
     `${h.codePage}{${declarations(codePage)}}`,
-    `${ROOT},${h.wrappers}{background-color:${colors.bg} !important}`,
-    `${ROOT_WITH_SCENE} ${h.wrappers}{background-color:transparent !important}`,
-    `${ROOT_WITH_SCENE}{--ct-scene:block}`,
+    `${ROOT}{background-color:${colors.bg} !important}`,
+    // Not with `ROOT_WITH_SCENE` in front, because then Chrome looks for the wrappers in the whole chat for each part that a reply gets.
+    `${h.wrappers}{background-color:var(--ct-wrappers, ${colors.bg}) !important}`,
+    `${ROOT_WITH_SCENE}{--ct-scene:block;--ct-wrappers:transparent}`,
     `${h.sidebar}{background-color:${colors.side} !important}`,
     code(look),
     layout(look),
