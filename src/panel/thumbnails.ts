@@ -48,7 +48,7 @@ export function createThumbnails(guard: Guard) {
       const look = defaultLook(id);
       const scene = look.scene === 'none' ? null : scenes[look.scene];
       const status = scene && source.painter.check(scene);
-      if (status === 'compiling') continue;
+      if (status === 'waiting') continue;
       waiting.delete(id);
       if (!scene || status !== 'ready') continue;
       Object.assign(source.canvas, size);

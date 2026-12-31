@@ -55,8 +55,8 @@ export function shades(look: Look): Shades {
   };
 }
 
-/** The corners of the message box. A theme without round corners has none there either. */
-export const boxRadius = ({ radius }: Look['theme']) => (radius === 0 ? 0 : radius + 4);
+/** The corners of the message box. A theme without round corners has none there either. Messages pass under the box, and would show beside larger ones. */
+export const boxRadius = ({ radius }: Look['theme']) => (radius === 0 ? 0 : Math.min(radius + 4, 14));
 
 /** `x` at n% over nothing. */
 const a = (x: string, n: number) => `color-mix(in srgb, ${x} ${n}%, transparent)`;

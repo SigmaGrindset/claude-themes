@@ -7,7 +7,7 @@ import type { Scene, SceneView } from './types';
 
 export const CANVAS_ID = 'ct-scene';
 export const STARS_ID = 'ct-stars';
-const COMPILE_CHECK_MS = 50;
+const CHECK_MS = 50;
 const MAX_TRIES = 5;
 const WINDOW_MS = 2000;
 
@@ -37,8 +37,11 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
   const listening = new AbortController();
   let scene: Scene;
   let view: SceneView;
+  /** The size of the canvas on the page, in CSS pixels. */
+  let box = { width: 0, height: 0 };
   let width = 0;
   let height = 0;
+  /** How many of its own pixels the canvas has for each CSS pixel. */
   let ratio = 1;
   /** The canvases this view needs, from bottom to top. */
   let layers = [canvas];
@@ -46,7 +49,7 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
   let drawnStars = '';
   let gl: WebGL2RenderingContext | null | undefined;
   let painter: Painter | null = null;
-  let compileCheck: number | undefined;
+  let nextCheck: number | undefined;
   let tries: number[] = [];
 
   const visible = () => !document.hidden && width > 0 && height > 0;
@@ -71,7 +74,7 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
     for (const layer of [canvas, stars]) layer.style.setProperty('visibility', shown ? 'visible' : 'hidden', 'important');
   };
 
-  /** Whether the scene can be drawn right now. If it is still compiling, `refresh` runs again soon. */
+  /** Whether the scene can be drawn right now. If it isn't ready yet, `refresh` runs again soon. */
   const ready = () => {
     if (gl === undefined) {
       gl = openContext(canvas);
@@ -80,14 +83,14 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
     if (!gl || gl.isContextLost()) return false;
     painter ??= createPainter(gl);
     const status = painter.check(scene);
-    if (status === 'compiling') compileCheck = window.setTimeout(guard(refresh), COMPILE_CHECK_MS);
+    if (status === 'waiting') nextCheck = window.setTimeout(guard(refresh), CHECK_MS);
     else if (status !== 'ready') on.failed(status.error);
     return status === 'ready';
   };
 
   /** Brings the canvases in line with the view, the page and the graphics context. */
   const refresh = () => {
-    clearTimeout(compileCheck);
+    clearTimeout(nextCheck);
     if (!visible()) return loop.stop();
     const drawable = ready();
     if (drawable) loop.redraw();
@@ -100,16 +103,21 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
     reveal(drawable);
   };
 
+  /** Sets the size of the picture for this scene and window. Says whether that is a new one. */
+  const fit = () => {
+    const { cell } = scene;
+    // In pixel art a pixel covers a whole number of pixels of the screen, or many of them would look larger than the others.
+    const nextRatio = cell ? devicePixelRatio / Math.max(1, Math.round(cell * devicePixelRatio)) : Math.min(devicePixelRatio, MAX_RATIO);
+    const [nextWidth, nextHeight] = [Math.round(box.width * nextRatio), Math.round(box.height * nextRatio)];
+    const changed = nextWidth !== width || nextHeight !== height || nextRatio !== ratio;
+    [width, height, ratio] = [nextWidth, nextHeight, nextRatio];
+    return changed;
+  };
+
   const measure = guard((entries: ResizeObserverEntry[]) => {
-    const { contentRect } = entries.at(-1)!;
-    const nextRatio = Math.min(devicePixelRatio, MAX_RATIO);
-    const [nextWidth, nextHeight] = [Math.round(contentRect.width * nextRatio), Math.round(contentRect.height * nextRatio)];
+    box = entries.at(-1)!.contentRect;
     // Most changes reach both observers, and one drawing is enough.
-    if (nextWidth === width && nextHeight === height && nextRatio === ratio) return;
-    width = nextWidth;
-    height = nextHeight;
-    ratio = nextRatio;
-    refresh();
+    if (fit()) refresh();
   });
   const cssSize = new ResizeObserver(measure);
   const screenSize = new ResizeObserver(measure);
@@ -171,6 +179,8 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
       layers = hasStars(view.scene, view.colors.light) ? [canvas, stars] : [canvas];
       if (!layers.includes(stars)) stars.remove();
       stars.style.setProperty('opacity', `${starsOpacity(view.dim)}`, 'important');
+      canvas.style.setProperty('image-rendering', scene.cell ? 'pixelated' : 'auto', 'important');
+      fit();
       if (!inPlace()) place();
       refresh();
     },
@@ -180,7 +190,7 @@ function createStage(guard: Guard, on: { failed(why: string): void; removed(): v
         () => cssSize.disconnect(),
         () => screenSize.disconnect(),
         () => keeper.disconnect(),
-        () => clearTimeout(compileCheck),
+        () => clearTimeout(nextCheck),
         () => loop.stop(),
         () => canvas.remove(),
         () => stars.remove(),

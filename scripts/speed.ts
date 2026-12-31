@@ -1,7 +1,8 @@
 import { chromium } from '@playwright/test';
-import { rm } from 'node:fs/promises';
+import { readdir, readFile, rm } from 'node:fs/promises';
 import { build, type Rolldown } from 'vite';
 import { newProfile } from '../tests/browser/profile.ts';
+import type { SceneId } from '../src/themes/types.ts';
 import type * as SpeedPage from './speed-page.ts';
 
 // Shows how long each scene takes to draw, on each graphics chip of this computer.
@@ -11,7 +12,7 @@ const CHIPS = ['--force_low_power_gpu', '--force_high_performance_gpu'];
 /** Puts the window left of the screens, where it is in nobody's way. The numbers are the same as in one you can see. */
 const OUT_OF_SIGHT = ['--window-position=-3000,0', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding', '--disable-features=CalculateNativeWinOcclusion'];
 /** In ms, on the AMD chip: what the mockup took plus 10%. */
-const LIMITS = { aurora: 5.4, dunes: 2.5, paper: 7.5, contour: 1.9 };
+const LIMITS: Partial<Record<Exclude<SceneId, 'none'>, number>> = { aurora: 5.4, dunes: 2.5, paper: 7.5, contour: 1.9 };
 
 async function bundle(): Promise<string> {
   const result = await build({
@@ -23,6 +24,12 @@ async function bundle(): Promise<string> {
   return (result as Rolldown.RolldownOutput[])[0]!.output[0].code;
 }
 
+/** The files that scenes load, by their path in the extension. */
+async function pictures(): Promise<Record<string, string>> {
+  const names = await readdir('public/textures');
+  return Object.fromEntries(await Promise.all(names.map(async (name) => [`/textures/${name}`, `data:image/webp;base64,${await readFile(`public/textures/${name}`, 'base64')}`])));
+}
+
 async function measureOn(chip: string, script: string) {
   // Full Chromium needs this profile, or it tries to sign in to Windows. See newProfile.
   const profile = await newProfile();
@@ -30,6 +37,8 @@ async function measureOn(chip: string, script: string) {
     const context = await chromium.launchPersistentContext(profile, { headless: false, viewport: SIZE, args: [chip, ...OUT_OF_SIGHT] });
     try {
       const page = context.pages()[0] ?? (await context.newPage());
+      // There is no extension here to ask for its files.
+      await page.evaluate((files) => Object.assign(globalThis, { chrome: { runtime: { getURL: (path: string) => files[path] } } }), await pictures());
       await page.addScriptTag({ content: script });
       return await page.evaluate(({ width, height }) => (globalThis as unknown as { speed: typeof SpeedPage }).speed.measure(width, height), SIZE);
     } finally {
@@ -55,7 +64,7 @@ async function run() {
     if (name === last) return console.log(`\nBoth runs used ${name}, so the second one is left out.`);
     last = name;
     for (const [scene, time] of times) {
-      const limit = name.includes('AMD') ? LIMITS[scene] : null;
+      const limit = (name.includes('AMD') && LIMITS[scene]) || null;
       const shown = time.toFixed(1);
       printRow([name, scene, shown, limit?.toFixed(1) ?? '-', limit === null ? '-' : Number(shown) <= limit ? 'ok' : 'too slow']);
     }

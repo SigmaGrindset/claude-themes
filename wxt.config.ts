@@ -10,6 +10,6 @@ export default defineConfig({
     permissions: ['storage'],
     host_permissions: ['https://claude.ai/*'],
     action: { default_title: 'Claude themes' },
-    web_accessible_resources: [{ resources: ['fonts/*'], matches: ['https://claude.ai/*'] }],
+    web_accessible_resources: [{ resources: ['fonts/*', 'textures/*'], matches: ['https://claude.ai/*'] }],
   },
 });

@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 import { contrast, parseHex, type Hex } from '../../src/color';
 import { shades } from '../../src/page/variables';
 import { defaultLook, themes } from '../../src/themes';
-import { THEME_IDS, type ThemeId } from '../../src/themes/types';
-import { test, expect, codeCard, pixels, rgb, rowHtml, textIn, type ClaudePage, type Message } from './claude';
+import type { ThemeId } from '../../src/themes/types';
+import { test, expect, codeCard, LAYOUT_THEMES, pixels, rgb, rowHtml, textIn, type ClaudePage, type Message } from './claude';
 
 test.describe.configure({ timeout: 90_000 });
 const SLOW = { timeout: 15_000 };
@@ -271,7 +271,7 @@ test.describe('replies', () => {
 
   test('rows are spaced by padding, never by margins', async ({ claude }) => {
     const { page } = claude;
-    for (const theme of THEME_IDS) {
+    for (const theme of LAYOUT_THEMES) {
       await claude.save(plain(theme));
       await claude.open('chat', { messages: [you('<p>One</p>'), reply('<p>Two</p>'), you('Three', { editing: true })] });
       await expectTheme(claude, theme);
@@ -309,7 +309,7 @@ test.describe('replies', () => {
       return found;
     });
 
-  for (const theme of THEME_IDS) {
+  for (const theme of LAYOUT_THEMES) {
     test(`wide tables, long code and long words stay inside the messages in ${theme}`, async ({ claude }) => {
       const { page } = claude;
       await claude.save(plain(theme, { width: 560 }));
@@ -326,7 +326,7 @@ test.describe('replies', () => {
 });
 
 test.describe('the message box', () => {
-  for (const theme of THEME_IDS) {
+  for (const theme of LAYOUT_THEMES) {
     test(`is a field with ${theme === 'paper' ? 'a shadow' : 'a thin line around it'} in ${theme}, and has the accent color around it while it has the focus`, async ({ claude }) => {
       const { radiusSmall, defaults } = themes[theme];
       const SHADOW = theme === 'paper' ? ['rgba(20, 45, 62, 0.24) 0px 1px 2px 0px', 'rgba(20, 45, 62, 0.4) 0px 12px 26px -10px'] : [];
@@ -363,7 +363,7 @@ test.describe('New chat', () => {
     return Math.min(...[...seen].map((behind) => contrast(color, rgb(behind))));
   }
 
-  for (const theme of THEME_IDS) {
+  for (const theme of LAYOUT_THEMES) {
     test(`everything but the greeting is on a solid surface in ${theme}, and all of it is readable`, async ({ claude }) => {
       const { page } = claude;
       await page.setViewportSize({ width: 1500, height: 900 });
@@ -484,7 +484,7 @@ test.describe('New chat', () => {
     expect(seen.flatMap((row, y) => row.filter((color, x) => differs(color, expected[y]![x]!))).length, `pixels that differ in ${what}`).toBe(0);
   };
 
-  for (const theme of THEME_IDS) {
+  for (const theme of LAYOUT_THEMES) {
     test(`the section below the box is on a surface of its own in ${theme}, with the scene above it, in a wide and a narrow window`, async ({ claude }) => {
       const { page } = claude;
       await claude.save(look(theme, { motion: 0 }));
@@ -514,7 +514,7 @@ test.describe('New chat', () => {
     });
   }
 
-  for (const theme of THEME_IDS) {
+  for (const theme of LAYOUT_THEMES) {
     test(`the section below the box is as wide as the box in ${theme}, at any width, with the corners of the theme on it and its cards`, async ({ claude }) => {
       const { page } = claude;
       const { radiusSmall } = themes[theme];
@@ -575,7 +575,7 @@ test.describe('New chat', () => {
     }
   });
 
-  for (const theme of THEME_IDS) {
+  for (const theme of LAYOUT_THEMES) {
     test(`the message box of a private chat has nothing dashed around it in ${theme}, only above the row below the card`, async ({ claude }) => {
       const { page } = claude;
       await claude.save(plain(theme));
@@ -636,7 +636,7 @@ test('other pages are solid, without a scene, and keep their own layout', async 
     // Minimal's gaps make the page narrower, and nothing else.
     await plainPage.setViewportSize({ width: 1280 - gaps.both, height: 720 });
     const narrower = (await layoutOf(plainPage)).map(({ what, width, left }) => ({ what, width, left: left + gaps.left }));
-    for (const theme of THEME_IDS) {
+    for (const theme of LAYOUT_THEMES) {
       await claude.save(look(theme));
       await claude.open(kind);
       await expectTheme(claude, theme);
@@ -649,7 +649,7 @@ test('other pages are solid, without a scene, and keep their own layout', async 
 
 test("muted text has the color of the main text with claude.ai's higher contrast on", async ({ claude }) => {
   const MUTED = ['blockquote p', `${CHIN} span`, '[data-cds=TurnStatus]', '.code-head span'];
-  for (const theme of THEME_IDS) {
+  for (const theme of LAYOUT_THEMES) {
     await claude.save(plain(theme));
     await claude.open('chat', { messages: [you('<p>One</p>'), reply(`<blockquote><p>A quote</p></blockquote>${codeCard}`)] });
     await expectTheme(claude, theme);

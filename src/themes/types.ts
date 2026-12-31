@@ -1,8 +1,8 @@
 import type { Hex } from '../color';
 
-export const THEME_IDS = ['minimal', 'aurora', 'paper', 'dunes'] as const;
+export const THEME_IDS = ['minimal', 'aurora', 'paper', 'dunes', 'clouds', 'peaks', 'ink'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
-export const SCENE_IDS = ['contour', 'aurora', 'paper', 'dunes', 'none'] as const;
+export const SCENE_IDS = ['contour', 'aurora', 'paper', 'dunes', 'clouds', 'peaks', 'ink', 'none'] as const;
 export type SceneId = (typeof SCENE_IDS)[number];
 export type Family = 'figtree' | 'hanken' | 'instrument' | 'literata' | 'newsreader' | 'plexSans' | 'plexMono';
 

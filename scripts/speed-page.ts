@@ -28,7 +28,9 @@ export async function measure(width: number, height: number) {
     const look = defaultLook(id);
     if (look.scene === 'none') continue;
     const scene = scenes[look.scene];
-    while (painter.check(scene) === 'compiling') await new Promise((resolve) => setTimeout(resolve, 20));
+    const { cell = 1 } = scene;
+    Object.assign(canvas, { width: Math.round(width / cell), height: Math.round(height / cell) });
+    while (painter.check(scene) === 'waiting') await new Promise((resolve) => setTimeout(resolve, 20));
     const view = { colors: sceneColors(look), dim: look.dim };
     const taken = Array.from({ length: DRAWS }, (_, i) => {
       const start = performance.now();

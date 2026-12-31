@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Four themes for claude.ai",
+  "description": "Themes for claude.ai",
   "scripts": {
     "postinstall": "wxt prepare",
     "build": "wxt build",
