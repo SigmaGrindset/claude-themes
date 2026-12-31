@@ -15,7 +15,7 @@ export interface Shades {
   // How solid the see-through surfaces are, from 0 to 1.
   /** The chat pane of a theme without a sheet, in the page color. */
   paneSolid: number;
-  /** The patch behind the greeting, in the page color. */
+  /** How solid the page color would have to be behind the greeting. */
   greetingSolid: number;
 }
 type CodeToken = keyof typeof CODE_TOKENS;

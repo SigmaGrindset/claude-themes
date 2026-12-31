@@ -148,9 +148,8 @@ export const REPLY_LIST_MARKS = `${inReply('li')}::marker`;
 export const NEW_PAGE_BAR = { bar: `${h.newPage} > header`, layer: `${h.newPage} > header::before`, buttons: `${h.newPage} > header :is(a, button, [role=button])` };
 /** Around the greeting. What reaches out of it is cut off. */
 export const GREETING_AREA = '[data-greets]';
-/** In the greeting: what holds its line, and the line, which has the font size. The icon in there is sized by it. */
-export const GREETING_BLOCK = `${h.greeting} > *`;
-export const GREETING_LINE = `${GREETING_BLOCK} > *`;
+/** The line of the greeting, which has the font size. The icon in there is sized by it. */
+export const GREETING_LINE = `${h.greeting} > * > *`;
 /** The message box, best match first. The holder has room around the box, and on New chat it reaches up behind the greeting. */
 export const MESSAGE_BOX = [h.composer, `${h.composerHolder} form`, h.composerCard, h.composerHolder];
 /** Send, + and the others in the message box. */
