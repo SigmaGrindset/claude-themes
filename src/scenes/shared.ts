@@ -48,6 +48,8 @@ export function createPainter(gl: WebGL2RenderingContext) {
       return shader;
     });
     gl.linkProgram(program);
+    // Or Chrome may send this only after 100 more commands. Each `check` is one, which can take 6 seconds.
+    gl.flush();
     return { program, shaders, status: 'compiling' };
   };
 

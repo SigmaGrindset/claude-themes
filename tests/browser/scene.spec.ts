@@ -492,6 +492,39 @@ test('shows the plain color while a shader compiles, then the newest settings', 
   expect(colors.brightest - colors.darkest).toBeLessThan(45);
 });
 
+test('sends a shader to the compiler at once, without waiting for more to do', async ({ claude }) => {
+  await claude.save(paper());
+  await claude.open('other');
+  // A browser may keep what it is told until there is more of it, and a page that only waits never tells it more.
+  await claude.inExtension(() => {
+    const COMPLETION_STATUS_KHR = 0x91b1;
+    const webgl: {
+      getExtension(name: string): unknown;
+      getProgramParameter(program: WebGLProgram, name: number): unknown;
+      linkProgram(program: WebGLProgram): void;
+      flush(): void;
+    } = WebGL2RenderingContext.prototype;
+    const { getExtension, getProgramParameter, linkProgram, flush } = webgl;
+    let sent = false;
+    webgl.getExtension = function (name) {
+      return name === 'KHR_parallel_shader_compile' ? { COMPLETION_STATUS_KHR } : getExtension.call(this, name);
+    };
+    webgl.getProgramParameter = function (program, name) {
+      return name === COMPLETION_STATUS_KHR ? sent : getProgramParameter.call(this, program, name);
+    };
+    webgl.linkProgram = function (program) {
+      sent = false;
+      linkProgram.call(this, program);
+    };
+    webgl.flush = function () {
+      sent = true;
+      flush.call(this);
+    };
+  });
+  await claude.goTo('chat');
+  await expectPaper(claude.page);
+});
+
 test('draws the scene where shaders can not compile in the background', async ({ claude }) => {
   const errors = errorsOf(claude.page);
   await claude.save(paper());
