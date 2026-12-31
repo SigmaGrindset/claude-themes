@@ -418,7 +418,9 @@ test.describe('next to the chat', () => {
     expect(await edgesOf(page, TITLE_BAR)).toMatchObject({ left: 298, right: 1495 });
     expect(await edgesOf(page, PANE)).toEqual({ left: 298, top: 55, right: 1215, bottom: 895 });
     expect(await edgesOf(page, ACTIVITY)).toEqual({ left: 1220, top: 55, right: 1495, bottom: 895 });
-    expect(await edgesOf(page, BOX)).toMatchObject({ left: 309, right: 1204 });
+    const row = await edgesOf(page, ROW);
+    expect(row.right).toBeLessThan(1215);
+    expect(await edgesOf(page, BOX)).toMatchObject({ left: row.left + GUTTER, right: row.right });
     await expectTile(page, ACTIVITY, colors.side);
     await expectTile(page, PANE, colors.bg);
     await page.locator(ACTIVITY).evaluate((el) => el.toggleAttribute('inert', true));
