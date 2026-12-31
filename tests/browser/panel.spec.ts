@@ -284,8 +284,8 @@ test.describe('controls', () => {
 
   test('dim and motion change the scene at once, and survive a reload', async ({ claude }) => {
     const { page } = claude;
-    // Scene only, between the sidebar and the sheet.
-    const area = { x: 320, y: 100, width: 60, height: 200 };
+    // Scene only, between the sidebar and where the shade begins.
+    const area = { x: 290, y: 100, width: 50, height: 200 };
     /** How far the scene is from the page color at most, per channel. */
     const depth = async () => Math.max(...(await pixels(page, area)).flat().flatMap((color) => rgb(color).map((value, i) => Math.abs(value - parseHex(themes.paper.colors.bg)[i]!))));
     await claude.save(settings('paper', { paper: { width: 560 } }));

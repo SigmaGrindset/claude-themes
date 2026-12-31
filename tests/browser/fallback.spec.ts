@@ -146,7 +146,7 @@ test.describe('a part that claude.ai has renamed', () => {
       await expect(scene(page)).toBeHidden();
       const { x, y, height } = await boxOf(page, '[data-cds=ChatComposer]');
       await expectSolid(page, theme, BESIDE);
-      // Right beside the message box, where the sheet would be.
+      // Right beside the message box, where the shade would be.
       await expectSolid(page, theme, { x: x - 50, y, width: 20, height });
     });
 
