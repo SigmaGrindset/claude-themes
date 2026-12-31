@@ -18,5 +18,5 @@ export const aurora: Theme = {
   textSize: 16,
   lineHeight: 1.66,
   headingWeight: 600,
-  defaults: { scene: 'aurora', accents: ['#74d6b8', '#a9a4f5', '#7cc4ee', '#e6a0c8'], width: 720, dim: 0, motion: 1 },
+  defaults: { scene: 'aurora', accents: ['#74d6b8', '#a9a4f5', '#7cc4ee', '#e6a0c8'], width: 720, dim: 0, through: 0.42, motion: 1 },
 };

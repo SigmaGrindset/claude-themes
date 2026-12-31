@@ -13,14 +13,16 @@ export interface Look {
   font: (typeof FONT_CHOICES)[number];
   width: number;
   dim: number;
+  /** How much of the scene shows behind the text of a chat, from 0 to 1, in a theme with a sheet. */
+  through: number;
   motion: number;
 }
 
-export interface Tweaks { scene?: SceneId; accent?: Hex; font?: Look['font']; width?: number; dim?: number; motion?: number }
+export interface Tweaks { scene?: SceneId; accent?: Hex; font?: Look['font']; width?: number; dim?: number; through?: number; motion?: number }
 export interface Settings { on: boolean; theme: ThemeId; tweaks: Partial<Record<ThemeId, Tweaks>> }
 
 export const FIRST_RUN: Settings = { on: true, theme: 'minimal', tweaks: {} };
-export const LIMITS = { width: [560, 1100], dim: [0, 0.9], motion: [0, 2] } as const;
+export const LIMITS = { width: [560, 1100], dim: [0, 0.9], through: [0, 1], motion: [0, 2] } as const;
 
 const STORAGE_KEY = 'settings';
 const COPY_KEY = 'claude-themes';
@@ -39,6 +41,7 @@ function cleanTweaks(raw: unknown): Tweaks | null {
   if (oneOf(FONT_CHOICES, raw.font)) tweaks.font = raw.font;
   if (inRange(raw.width, LIMITS.width)) tweaks.width = raw.width;
   if (inRange(raw.dim, LIMITS.dim)) tweaks.dim = raw.dim;
+  if (inRange(raw.through, LIMITS.through)) tweaks.through = raw.through;
   if (inRange(raw.motion, LIMITS.motion)) tweaks.motion = raw.motion;
   return Object.keys(tweaks).length ? tweaks : null;
 }
@@ -70,6 +73,7 @@ export function resolve(settings: Settings, reducedMotion: boolean): Look | null
     font: tweaks.font ?? base.font,
     width: tweaks.width ?? base.width,
     dim: tweaks.dim ?? base.dim,
+    through: tweaks.through ?? base.through,
     motion: tweaks.motion ?? (reducedMotion ? 0 : base.motion),
   };
 }

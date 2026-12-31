@@ -41,7 +41,7 @@ const you = (html: string, more: Partial<Message> = {}): Message => ({ from: 'yo
 const reply = (html: string): Message => ({ from: 'claude', html });
 
 test.describe('your messages', () => {
-  test('Aurora has them in navy bubbles on the right, and replies plain on the sheet', async ({ claude }) => {
+  test('Aurora has them in navy bubbles on the right, and replies plain on the shade', async ({ claude }) => {
     const { page } = claude;
     await claude.save(plain('aurora'));
     await claude.open('chat', { messages: [you('<p>Short one</p>'), reply('<p>An answer.</p>'), you(`<p>${'Some words of a longer question. '.repeat(5)}</p>`)] });
@@ -331,14 +331,14 @@ test.describe('the message box', () => {
       const { radiusSmall, defaults } = themes[theme];
       const SHADOW = theme === 'paper' ? ['rgba(20, 45, 62, 0.24) 0px 1px 2px 0px', 'rgba(20, 45, 62, 0.4) 0px 12px 26px -10px'] : [];
       await claude.save(plain(theme));
-      // On New chat the row below the card is inside the box too, and in Minimal everywhere.
-      for (const [kind, box, height] of [['chat', theme === 'minimal' ? BOX : CARD, theme === 'minimal' ? 84 : 44], ['new', BOX, 147]] as const) {
+      // The row below the card is inside the box too.
+      for (const [kind, height] of [['chat', 84], ['new', 147]] as const) {
         await claude.open(kind);
         await expectTheme(claude, theme);
-        expect(await claude.style(box, 'background-color')).toBe(colorOf(theme, 'field'));
-        expect(await claude.style(box, 'border-radius')).toBe({ minimal: '0px', aurora: '14px', paper: '6px', dunes: '6px' }[theme]);
+        expect(await claude.style(BOX, 'background-color')).toBe(colorOf(theme, 'field'));
+        expect(await claude.style(BOX, 'border-radius')).toBe({ minimal: '0px', aurora: '14px', paper: '6px', dunes: '6px' }[theme]);
         expect(await claude.style(`${CARD} button`, 'border-radius')).toBe(`${radiusSmall}px`);
-        const edge = async () => (await claude.style(box, 'box-shadow')).split(/, (?=rgb)/);
+        const edge = async () => (await claude.style(BOX, 'box-shadow')).split(/, (?=rgb)/);
         const [line, ...shadow] = await edge();
         expect(line).toMatch(/^rgba\(.*\) 0px 0px 0px 1px inset$/);
         expect(line!.startsWith(CLEAR)).toBe(theme === 'paper');
@@ -346,8 +346,8 @@ test.describe('the message box', () => {
         await claude.page.locator('[role=textbox]').focus();
         expect(await edge()).toEqual([`${css(defaults.accents[0])} 0px 0px 0px 1px inset`, ...SHADOW]);
         // As high as claude.ai has it.
-        expect((await boxOf(claude.page, box)).height).toBe(height);
-        if (box === BOX) expect([await claude.style(CARD, 'background-color'), await claude.style(CARD, 'box-shadow')]).toEqual([CLEAR, 'none']);
+        expect((await boxOf(claude.page, BOX)).height).toBe(height);
+        expect([await claude.style(CARD, 'background-color'), await claude.style(CARD, 'box-shadow')]).toEqual([CLEAR, 'none']);
       }
     });
   }

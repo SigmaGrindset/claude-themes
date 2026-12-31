@@ -18,5 +18,5 @@ export const minimal: Theme = {
   textSize: 15,
   lineHeight: 1.65,
   headingWeight: 600,
-  defaults: { scene: 'contour', accents: ['#e0b04a', '#8fc1a9', '#dd8d6d', '#c9d2ce'], width: 800, dim: 0.3, motion: 0 },
+  defaults: { scene: 'contour', accents: ['#e0b04a', '#8fc1a9', '#dd8d6d', '#c9d2ce'], width: 800, dim: 0.3, through: 0, motion: 0 },
 };

@@ -6,12 +6,14 @@ import {
   GREETING_LINE, h, MESSAGE_WIDTH, NEW_PAGE_BAR, OPEN_SIDEBAR, PRIVATE_NOTE, REPLY_HEADINGS, REPLY_LIST_MARKS, SENT_BUBBLE, SIDE_PANE, SIDEBAR_BOX, SIDEBAR_ROWS, TEXT_GRIDS, TITLE_BAR_LAYER, UNWRAPPED,
 } from './hooks';
 import { LONG } from './messages';
-import { boxRadius, shades } from './variables';
+import { boxRadius, CHAT_MUTED, MUTED_VARIABLES, shades } from './variables';
 
-/** The sheet is this much wider than the messages, in px. */
-export const SHEET_EXTRA = 112;
-/** With less scene than this on each side, the sheet lets it show through a little. */
-const SCENE_BESIDE = 80;
+/** The shade behind the messages starts to fade out this far beside them, in px. */
+const SHADE_EXTRA = 10;
+/** It fades out over this much, slowly at both ends, so it has no edge. */
+const SHADE_FADE = 260;
+/** Parts of that way, and how much of the shade is left there. */
+const SHADE_STEPS = [[0, 1], [0.12, 0.97], [0.25, 0.86], [0.38, 0.69], [0.5, 0.5], [0.62, 0.31], [0.75, 0.14], [0.88, 0.03], [1, 0]] as const;
 /** What stays free on each side of the messages in a narrow window. Where scrollbars take no room it is 14px, without the gutter below. */
 const MARGIN = 24;
 /** claude.ai keeps this much of it free itself, for a scrollbar. */
@@ -26,8 +28,8 @@ const LABELS = { width: 72, from: 560 };
 const TEXT_START = 4;
 /** Messages fade out over this much of the area that holds the message box, right above the box. */
 const FADE = 24;
-/** Between the message box and the end of the chat, in a theme without a sheet. */
-const BELOW_BOX = 10;
+/** Between the message box and the end of the chat. */
+const BELOW_BOX = { tiles: 10, sheet: 12 };
 /** claude.ai's room between the greeting and the message box. */
 const BELOW_GREETING = 24;
 /** The patch behind the greeting fades out over this much, so it ends above the message box. */
@@ -39,21 +41,7 @@ const PATCH_REACH = 20;
  */
 const fromWidth = (from: number, size: string) => `clamp(0px, (100% - ${from - 0.01}px) * 999999, ${size})`;
 
-const SHADOW_REACH = 40;
-/** The mockup's shadows added up: px from the sheet, then the strength on the left and on the right. */
-const SHADOW = [[0, 0.223, 0.282], [2, 0.157, 0.222], [4, 0.112, 0.181], [8, 0.069, 0.137], [16, 0.024, 0.078], [24, 0.006, 0.038], [SHADOW_REACH, 0, 0]] as const;
 const ink = (strength: number) => `rgb(20 45 62/${strength})`;
-const SHADOWS = [
-  ...SHADOW.toReversed().map(([at, left]) => `${ink(left)} ${SHADOW_REACH - at}px`),
-  `transparent ${SHADOW_REACH}px calc(100% - ${SHADOW_REACH}px)`,
-  ...SHADOW.map(([at, , right]) => `${ink(right)} calc(100% - ${SHADOW_REACH - at}px)`),
-].join(', ');
-
-/** What the sheet has along its left and right edge: the color stops from one side to the other, and how far they stick out. */
-const edges = ({ layout, colors }: Theme) =>
-  layout === 'cards'
-    ? { stops: SHADOWS, reach: SHADOW_REACH }
-    : { stops: `${colors.line} 1px, transparent 1px calc(100% - 1px), ${colors.line} calc(100% - 1px)`, reach: 1 };
 
 type Layout = Theme['layout'];
 
@@ -79,7 +67,7 @@ const raised = ({ colors }: Theme) => colors.sheet ?? colors.side;
 const weight = (value: number) => important({ 'font-weight': `${value}`, 'font-variation-settings': `"wght" ${value}` });
 const px = (value: number) => `${+value.toFixed(2)}px`;
 const corners = (radius: number) => important({ 'border-radius': px(radius) });
-const seeThrough = (color: string, solid: number) => `color-mix(in srgb, ${color} ${Math.round(solid * 100)}%, transparent)`;
+const seeThrough = (color: string, solid: number) => `color-mix(in srgb, ${color} ${+(solid * 100).toFixed(1)}%, transparent)`;
 
 /**
  * For the area of the message box, so the messages that scroll under it don't show. It reaches this far out on both sides.
@@ -144,29 +132,20 @@ function shared(look: Look): string[] {
   ];
 }
 
-/** The strip behind the messages, and the solid area around the message box in it. */
+/** The scene is behind the whole chat. Between it and the text is a shade in the color of the sheet, which lets as much of it through as the user wants. */
 function onSheet(look: Look, sheet: string): string[] {
-  const { theme, width, accent } = look;
-  const { stops, reach } = edges(theme);
-  const edge = boxEdge(theme);
-  const box = `${h.scroller} ${h.composerCard}`;
-  const sheetWidth = `min(100%, ${width + SHEET_EXTRA}px)`;
-  const strip = (color: string, size: string) => `linear-gradient(${color}, ${color}) center / ${size} 100% no-repeat`;
-  const solidWidth = fromWidth(width + SHEET_EXTRA + 2 * SCENE_BESIDE, sheetWidth);
-  // At any width, one of the first two is 0 wide. A background of the scrolling area stays in place while the messages scroll.
-  const background = [
-    strip(sheet, solidWidth),
-    strip(seeThrough(sheet, shades(look).narrowSheetSolid), `calc(${sheetWidth} - ${solidWidth})`),
-    `linear-gradient(90deg, ${stops}) center / calc(${sheetWidth} + ${2 * reach}px) 100% no-repeat`,
-  ].join(', ');
+  const { theme, width, through } = look;
+  const side = (sign: '-' | '+') => SHADE_STEPS.map(([way, left]) => `${seeThrough(sheet, (1 - through) * left)} calc(50% ${sign} ${width / 2 + SHADE_EXTRA + way * SHADE_FADE}px)`);
+  const shade = `linear-gradient(90deg, ${[...side('-').reverse(), ...side('+')].join(', ')})`;
   return [
-    `${inChat(h.scroller)}{background:${background} !important;${pageColor(sheet)}}`,
+    // A background of the scrolling area stays in place while the messages scroll. It goes on behind the border, where the messages end, so nothing shows below the message box.
+    `${inChat(h.scroller)}{${important({ 'box-sizing': 'border-box', 'border-bottom': `${BELOW_BOX.sheet}px solid transparent`, background: shade })};${pageColor(sheet)};${important({ ...Object.fromEntries(MUTED_VARIABLES.map((name) => [name, `var(${CHAT_MUTED})`])), '--cds-prose-code-color': shades(look).chatInlineCode })}}`,
     `${inChat(h.titleBar)}{border-bottom:1px solid ${theme.colors.line} !important}`,
-    // Solid as far as the sheet reaches, also where the sheet is not. Without the scrolling area there is no sheet at all.
-    `${inChat(`${h.scroller} ${h.composerHolder}`)}{${fadesInto(sheet, SHEET_EXTRA / 2)}}`,
-    `${inChat(h.composerChin)}{background:transparent !important}`,
-    `${inChat(box)}{${edge.plain}}`,
-    `${inChat(box)}:focus-within{${edge.focused(accent)}}`,
+    // The box is solid itself. Only where it isn't found, the messages fade out above it. Without the scrolling area there is no shade at all.
+    `${inChat(`${h.scroller} ${h.composerHolder}`)}{padding-bottom:0 !important;${fadesInto(sheet, SHADE_EXTRA)}}`,
+    `${inChat(`${h.scroller} ${h.composerHolder}:has(${h.composer})`)}{border-image:none !important}`,
+    `${inChat(BOX_NOTICES)}{${solid(raised(theme))};${corners(theme.radiusSmall)}}`,
+    ...oneBox(look, inChat),
   ];
 }
 
@@ -183,9 +162,9 @@ function tiles(look: Look): string[] {
     // claude.ai pulls the chat up under the title bar. The margin at its right is for the activity panel, so that one stays.
     `${inChat(h.scroller)}{${important({ 'margin-top': `${GAP}px`, 'padding-top': '0', background: seeThrough(bg, shades(look).paneSolid) })}}`,
     // The message box starts where the text does, next to the room for the labels. Here `100%` is the scrolling area.
-    `${inChat(h.composerHolder)}{${important({ 'padding-left': fromWidth(LABELS.from + 2 * (MARGIN - GUTTER), `${LABELS.width}px`), 'padding-bottom': `${BELOW_BOX}px` })};${fadesInto(bg, 0)}}`,
+    `${inChat(h.composerHolder)}{${important({ 'padding-left': fromWidth(LABELS.from + 2 * (MARGIN - GUTTER), `${LABELS.width}px`), 'padding-bottom': `${BELOW_BOX.tiles}px` })};${fadesInto(bg, 0)}}`,
     // The box is solid itself. Below it, a strip in the page color hides what scrolls there.
-    `${inChat(`${h.composerHolder}:has(${h.composer})`)}{border-image:none !important;background:linear-gradient(${bg}, ${bg}) right bottom / calc(100% - ${fromWidth(LABELS.from, `${LABELS.width}px`)}) ${BELOW_BOX}px no-repeat !important}`,
+    `${inChat(`${h.composerHolder}:has(${h.composer})`)}{border-image:none !important;background:linear-gradient(${bg}, ${bg}) right bottom / calc(100% - ${fromWidth(LABELS.from, `${LABELS.width}px`)}) ${BELOW_BOX.tiles}px no-repeat !important}`,
     `${inChat(BOX_NOTICES)}{${solid(raised(theme))}}`,
     ...oneBox(look, inChat),
 
@@ -267,7 +246,7 @@ const messageStyles: Record<Layout, (look: Look) => string[]> = {
 
   cards: () => [
     `${inChat(SENT_BUBBLE)}{${important({ 'max-width': '82%', padding: '11px 17px', 'border-radius': '4px' })}}`,
-    // Only on the sheet, where the time below the bubble can still be read in it.
+    // Only on the shade, where the time below the bubble can still be read in it.
     `${inChat(`${h.scroller} ${SENT_BUBBLE}`)}{box-shadow:0 1px 2px ${ink(0.22)},0 8px 18px -8px ${ink(0.34)} !important}`,
   ],
 

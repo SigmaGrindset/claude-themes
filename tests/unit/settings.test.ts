@@ -21,9 +21,9 @@ describe('clean', () => {
 
   it('drops numbers outside the limits instead of clamping them, and numbers that are not finite', () => {
     const tweaks = (t: object) => clean({ theme: 'paper', tweaks: { paper: t } }).tweaks.paper;
-    expect(tweaks({ width: 559, dim: 0.91, motion: 2.1 })).toBeUndefined();
-    expect(tweaks({ width: Infinity, dim: NaN, motion: '1' })).toBeUndefined();
-    expect(tweaks({ width: 560, dim: 0.9, motion: 0 })).toEqual({ width: 560, dim: 0.9, motion: 0 });
+    expect(tweaks({ width: 559, dim: 0.91, through: 1.01, motion: 2.1 })).toBeUndefined();
+    expect(tweaks({ width: Infinity, dim: NaN, through: null, motion: '1' })).toBeUndefined();
+    expect(tweaks({ width: 560, dim: 0.9, through: 1, motion: 0 })).toEqual({ width: 560, dim: 0.9, through: 1, motion: 0 });
     expect(LIMITS.width).toEqual([560, 1100]);
   });
 
@@ -49,13 +49,13 @@ describe('resolve', () => {
   it('uses the theme defaults and returns null when off', () => {
     const look = resolve(on('paper'), false)!;
     expect(look.theme.id).toBe('paper');
-    expect(look).toMatchObject({ scene: 'paper', accent: '#0f6283', font: 'theme', width: 720, dim: 0, motion: 0 });
+    expect(look).toMatchObject({ scene: 'paper', accent: '#0f6283', font: 'theme', width: 720, dim: 0, through: 0.38, motion: 0 });
     expect(resolve({ ...on('paper'), on: false }, false)).toBeNull();
   });
 
   it('applies the tweaks of the chosen theme', () => {
-    const look = resolve(on('paper', { paper: { accent: '#a8482c', width: 800, dim: 0.3, font: 'mono', scene: 'none' } }), false)!;
-    expect(look).toMatchObject({ accent: '#a8482c', width: 800, dim: 0.3, font: 'mono', scene: 'none' });
+    const look = resolve(on('paper', { paper: { accent: '#a8482c', width: 800, dim: 0.3, through: 0, font: 'mono', scene: 'none' } }), false)!;
+    expect(look).toMatchObject({ accent: '#a8482c', width: 800, dim: 0.3, through: 0, font: 'mono', scene: 'none' });
   });
 
   it('gives motion 0 under reduced motion unless the user set motion', () => {

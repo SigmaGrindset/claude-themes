@@ -14,6 +14,7 @@ interface Slider { label: string; step: number; /** What a screen reader says fo
 const SLIDERS: Record<keyof typeof LIMITS, Slider> = {
   width: { label: 'Chat width', step: 20, say: (value) => `${value} pixels` },
   dim: { label: 'Dim scene', step: 0.05, say: (value) => `${Math.round(value * 100)}%` },
+  through: { label: 'Behind text', step: 0.02, say: (value) => `${Math.round(value * 100)}% of the background shows` },
   motion: { label: 'Motion', step: 0.1, say: (value) => (value === 0 ? '0, still' : `${value}`) },
 };
 
@@ -69,9 +70,12 @@ export function createControls(guard: Guard, store: Store, { close, saveReport }
     const [min, max] = LIMITS[key];
     const input = el('input', { id: key, type: 'range', min: `${min}`, max: `${max}`, step: `${step}` });
     input.addEventListener('input', guard(() => tweakSoon({ [key]: input.valueAsNumber })));
+    const element = row(key, label, input);
     return {
-      element: row(key, label, input),
+      element,
       show(look) {
+        // Without a sheet, nothing is between the scene and the text that could let more or less of it through.
+        if (key === 'through') element.hidden = !look.theme.colors.sheet;
         input.valueAsNumber = look[key];
         input.ariaValueText = say(look[key]);
         input.style.setProperty('--at', `${(look[key] - min) / (max - min)}`);
