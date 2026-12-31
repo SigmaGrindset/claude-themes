@@ -1,7 +1,6 @@
 import { contrast, parseHex } from '../../src/color';
 import { themes } from '../../src/themes';
-import { THEME_IDS } from '../../src/themes/types';
-import { test, expect, rgb, textIn } from './claude';
+import { test, expect, LAYOUT_THEMES, rgb, textIn } from './claude';
 
 test.describe.configure({ timeout: 90_000 });
 test.beforeEach(({ claude }) => claude.save({ on: true, theme: 'paper', tweaks: {} }));
@@ -17,7 +16,7 @@ const COLORS: Record<string, string> = {
 };
 const CARD = '[data-not-prose]';
 
-for (const theme of THEME_IDS) {
+for (const theme of LAYOUT_THEMES) {
   for (const mode of ['dark', 'light'] as const) {
     test(`every part of a code block is readable in ${theme} while the account is on ${mode}`, async ({ claude }) => {
       await claude.save({ on: true, theme, tweaks: {} });

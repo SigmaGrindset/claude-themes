@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 import { contrast, parseHex, type Hex } from '../../src/color';
 import { hooks, LOST, type HookName } from '../../src/page/hooks';
 import { themes } from '../../src/themes';
-import { THEME_IDS, type ThemeId } from '../../src/themes/types';
-import { test, expect, codeCard, expectBlend, pixels, RENAMED, rgb, rowHtml, textIn, type ClaudePage, type Kind, type Message, type PageOptions } from './claude';
+import type { ThemeId } from '../../src/themes/types';
+import { test, expect, codeCard, expectBlend, LAYOUT_THEMES, pixels, RENAMED, rgb, rowHtml, textIn, type ClaudePage, type Kind, type Message, type PageOptions } from './claude';
 
 test.describe.configure({ timeout: 90_000, mode: 'parallel' });
 /** Reported after 4 seconds, and taken back within 5. */
@@ -102,7 +102,7 @@ test.describe('a part that claude.ai has renamed', () => {
       await claude.clickToolbarIcon();
       await expect(panel(page)).toBeHidden();
 
-      for (const theme of THEME_IDS) {
+      for (const theme of LAYOUT_THEMES) {
         const { colors } = themes[theme];
         await claude.save(look(theme));
         await expect(html(page)).toHaveAttribute('data-ct', theme);

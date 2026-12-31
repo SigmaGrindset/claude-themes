@@ -9,6 +9,8 @@ const BUTTON_LEVEL = 1;
 const PANEL_LEVEL = 2147483647;
 /** How large the handle of a slider is, in px. */
 const HANDLE = 14;
+/** How far the marks around a chosen theme with the focus reach out, in px. */
+const MARK_ROOM = 4;
 
 /** The styles inside our shadow root, in the colors of `look`. Only the rules for the host have to win against the page. */
 export function panelStyles(look: Look): string {
@@ -30,19 +32,23 @@ button{padding:0;border:0;background:none;text-align:left;cursor:pointer}
 
 .open,.panel{position:fixed;right:${EDGE}px;bottom:${EDGE}px;border:${line};background:${colors.menu};color:${colors.text};font:400 14.5px/21px ${stacksFor(look).body}}
 .open{padding:6px 13px;border-radius:${radiusSmall}px;font-weight:500;white-space:nowrap;visibility:hidden}
-.panel{width:min(296px, 100% - ${2 * EDGE}px);max-height:calc(100% - ${2 * EDGE}px);overflow:hidden auto;scrollbar-width:thin;scrollbar-color:${faint} transparent;padding:14px;border-radius:${Math.min(radius, 12)}px;box-shadow:0 22px 50px -22px rgb(0 0 0/.6);font-size:13.5px;line-height:20px}
+.panel{display:flex;flex-direction:column;width:min(328px, 100% - ${2 * EDGE}px);max-height:calc(100% - ${2 * EDGE}px);padding:14px;border-radius:${Math.min(radius, 12)}px;box-shadow:0 22px 50px -22px rgb(0 0 0/.6);font-size:13.5px;line-height:20px}
 .open:hover,.theme:hover,.off:hover,select:hover{background:linear-gradient(${colors.hover}, ${colors.hover}) ${colors.menu}}
 
-.themes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* The panel only scrolls as a whole where the themes would get too little room. */
+.panel,.themes{overflow:hidden auto;scrollbar-width:thin;scrollbar-color:${faint} transparent}
+.panel>*{flex:none}
+.themes{display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));grid-auto-rows:max-content;gap:8px;flex:0 1 auto;min-height:178px;max-height:400px;margin:-${MARK_ROOM}px;padding:${MARK_ROOM}px}
 .theme,.off{overflow:hidden;border:${line};border-radius:${small};font-weight:500}
-.theme canvas{display:block;width:100%;height:62px}
-.theme span{display:block;padding:6px 9px}
-.off{display:block;width:100%;margin:8px 0 14px;padding:6px 9px;text-align:center}
+.theme{font-size:12px;line-height:18px}
+.theme canvas{display:block;width:100%;height:50px}
+.theme span{display:block;overflow:hidden;padding:4px 6px 5px;text-overflow:ellipsis;white-space:nowrap}
+.off{width:100%;margin:12px 0 14px;padding:6px 9px;text-align:center}
 [aria-pressed=true]{outline:2px solid ${accent};outline-offset:1px}
 [aria-pressed=false]:focus-visible{outline-color:${colors.text}}
 [aria-pressed=true]:focus-visible{box-shadow:0 0 0 3px ${colors.menu},0 0 0 4px ${colors.text}}
 
-.row{display:grid;grid-template-columns:86px minmax(0, 1fr);gap:10px;align-items:center;min-height:36px}
+.row{display:grid;grid-template-columns:92px minmax(0, 1fr);gap:10px;align-items:center;min-height:36px}
 .row>:first-child,.note{color:${muted}}
 .choice{position:relative}
 .choice::after{content:"";position:absolute;top:50%;right:11px;width:6px;height:6px;margin-top:-5px;border:solid ${muted};border-width:0 1.5px 1.5px 0;transform:rotate(45deg);pointer-events:none}

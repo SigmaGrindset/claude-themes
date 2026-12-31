@@ -3,7 +3,11 @@ import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import type { Rgb } from '../../src/color';
 import type { HookName } from '../../src/page/hooks';
+import type { ThemeId } from '../../src/themes/types';
 import { newProfile } from './profile';
+
+/** One theme for each layout. The others differ from these only in colors, fonts, corners and scenes, so most tests that need a page for each theme leave them out. */
+export const LAYOUT_THEMES = ['minimal', 'aurora', 'paper', 'dunes'] as const satisfies ThemeId[];
 
 /** `code` is claude.ai/code, which has a frame of its own, and `login` has none. The others share one. */
 export type Kind = 'chat' | 'new' | 'other' | 'code' | 'login';

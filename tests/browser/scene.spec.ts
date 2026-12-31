@@ -1,6 +1,5 @@
 import type { Page } from '@playwright/test';
-import { THEME_IDS } from '../../src/themes/types';
-import { test, expect, fontsAreLoaded, pixels, type ClaudePage } from './claude';
+import { test, expect, fontsAreLoaded, LAYOUT_THEMES, pixels, type ClaudePage } from './claude';
 
 const BG = 'rgb(207, 220, 226)';
 const CLEAR = 'rgba(0, 0, 0, 0)';
@@ -164,7 +163,7 @@ for (const theme of ['minimal', 'paper']) {
   });
 }
 
-for (const theme of THEME_IDS) {
+for (const theme of [...LAYOUT_THEMES, 'clouds']) {
   test(`nothing on the page changes for 5 seconds with ${theme} at full motion while unfocused`, async ({ claude }) => {
     const { page } = claude;
     await claude.save({ on: true, theme, tweaks: { [theme]: { motion: 2 } } });
@@ -213,12 +212,12 @@ test('every background is drawn in a theme it was not made for', async ({ claude
   await claude.open('new');
   await expectPaper(page);
   let last = await pictureOf(page);
-  for (const scene of ['contour', 'aurora', 'dunes']) {
+  for (const [scene, colors] of [['contour', 15], ['aurora', 15], ['dunes', 15], ['clouds', 15], ['peaks', 2], ['ink', 1]] as const) {
     await claude.save(paper({ scene }));
     await expect(async () => {
       const picture = await pictureOf(page);
       expect(picture.equals(last)).toBe(false);
-      expect((await colorsOf(page)).count).toBeGreaterThan(15);
+      expect((await colorsOf(page)).count).toBeGreaterThan(colors);
       last = picture;
     }, scene).toPass(SLOW);
   }
@@ -563,6 +562,47 @@ test('draws at the screen resolution, but at no more than 1.5 pixels per pixel',
     await expect(canvasOf(claude.page)).toHaveJSProperty('width', width);
     await expect(canvasOf(claude.page)).toHaveJSProperty('height', height);
   }
+});
+
+test('pixel art has pixels of the same size on every screen, and the next scene is sharp again', async ({ claude }) => {
+  const { page } = claude;
+  await claude.save(paper({ scene: 'peaks' }));
+  await claude.open('chat');
+  const cdp = await page.context().newCDPSession(page);
+  // They are 3 CSS pixels large, or as close to that as whole pixels of the screen get.
+  for (const [cssWidth, ratio, width, height] of [[900, 1, 300, 200], [800, 1.5, 240, 180], [900, 2, 300, 200]] as const) {
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: cssWidth, height: 600, deviceScaleFactor: ratio, mobile: false });
+    await expect(canvasOf(page)).toHaveJSProperty('width', width);
+    await expect(canvasOf(page)).toHaveJSProperty('height', height);
+  }
+  await expect(canvasOf(page)).toHaveCSS('image-rendering', 'pixelated');
+  await claude.save(paper());
+  await expect(canvasOf(page)).toHaveJSProperty('width', 1350);
+  await expect(canvasOf(page)).toHaveCSS('image-rendering', 'auto');
+});
+
+test('a scene whose picture does not load shows the plain color and says so once, and is tried again after another scene', async ({ claude }) => {
+  const { page } = claude;
+  const errors = errorsOf(page);
+  await claude.save(paper());
+  await claude.open('chat');
+  await expectPaper(page);
+  await claude.inExtension(() => {
+    const world = globalThis as unknown as { realFetch: typeof fetch };
+    world.realFetch = fetch;
+    globalThis.fetch = () => Promise.reject(new Error('made up'));
+  });
+  await claude.save(paper({ scene: 'ink' }));
+  await expect.poll(() => errors.length, SLOW).toBe(1);
+  expect(errors[0]).toContain('planet.webp');
+  await expectFlat(page);
+  await claude.inExtension(() => void (globalThis.fetch = (globalThis as unknown as { realFetch: typeof fetch }).realFetch));
+  await claude.save(paper());
+  await expectPaper(page);
+  await claude.save(paper({ scene: 'ink' }));
+  await expect.poll(async () => (await canvasOf(page).isVisible()) && (await colorsOf(page)).count > 1, SLOW).toBe(true);
+  await expect(page.locator('html')).toHaveAttribute('data-ct', 'paper');
+  expect(errors).toHaveLength(1);
 });
 
 for (const [before, after] of [[1, 3], [3, 1]] as const) {

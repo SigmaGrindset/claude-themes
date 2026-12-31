@@ -1,11 +1,14 @@
 import type { Look } from '../settings';
 import { aurora } from './aurora';
+import { clouds } from './clouds';
 import { dunes } from './dunes';
+import { ink } from './ink';
 import { minimal } from './minimal';
 import { paper } from './paper';
+import { peaks } from './peaks';
 import type { Theme, ThemeId } from './types';
 
-export const themes: Record<ThemeId, Theme> = { minimal, aurora, paper, dunes };
+export const themes: Record<ThemeId, Theme> = { minimal, aurora, paper, dunes, clouds, peaks, ink };
 
 export function defaultLook(id: ThemeId): Look {
   const theme = themes[id];

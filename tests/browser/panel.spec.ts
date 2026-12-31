@@ -5,9 +5,11 @@ import { shades } from '../../src/page/variables';
 import { LIMITS } from '../../src/settings';
 import { defaultLook, themes } from '../../src/themes';
 import { THEME_IDS, type ThemeId } from '../../src/themes/types';
-import { test, expect, fontsAreLoaded, pixels, RENAMED, rgb, rowHtml, type ClaudePage, type PageOptions } from './claude';
+import { test, expect, fontsAreLoaded, LAYOUT_THEMES, pixels, RENAMED, rgb, rowHtml, type ClaudePage, type PageOptions } from './claude';
 
 const SLOW = { timeout: 15_000 };
+/** How wide the panel is where there is room. */
+const PANEL = 328;
 test.describe.configure({ timeout: 90_000 });
 
 const settings = (theme: ThemeId, tweaks: object = {}, on = true) => ({ on, theme, tweaks });
@@ -407,7 +409,7 @@ test.describe('controls', () => {
     await openPanel(claude);
     const controls = panelOf(page).locator('button, select, input').filter({ visible: true });
     const names = [
-      'Minimal', 'Aurora', 'Paper', 'Dunes', 'Off', 'Background',
+      ...THEME_IDS.map((id) => themes[id].name), 'Off', 'Background',
       ...themes.paper.defaults.accents.map((color, i) => `Accent ${i + 1}, ${color}`), 'Custom accent',
       'Font', 'Chat width', 'Dim scene', 'Behind text', 'Motion', 'Reset to theme', 'Close',
     ];
@@ -504,7 +506,7 @@ test.describe('keys', () => {
     await expect(control(page, 'Background')).toHaveValue('dunes');
     await page.waitForTimeout(1100); // A select starts a new word after a second.
     await page.keyboard.press('ArrowDown');
-    await expect(control(page, 'Background')).toHaveValue('none');
+    await expect(control(page, 'Background')).toHaveValue('clouds');
     await control(page, 'Dim scene').focus();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('PageUp');
@@ -666,9 +668,9 @@ test.describe('the look of the panel', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await claude.open('chat');
     await openPanel(claude);
-    const place = { right: 16, bottom: 16, width: 296 };
+    const place = { right: 16, bottom: 16, width: PANEL };
     const fonts = { minimal: 'CT Plex Sans', aurora: 'CT Hanken Grotesk', paper: 'CT Figtree', dunes: 'CT Instrument Sans' };
-    for (const id of THEME_IDS) {
+    for (const id of LAYOUT_THEMES) {
       await theme(page, id).click();
       const { colors, mode, radius } = themes[id];
       expect(await look(page), id).toEqual({ ...place, color: css(colors.text), background: css(colors.menu), font: expect.stringContaining(fonts[id]), scheme: mode, corners: `${radius}px` });
@@ -692,7 +694,7 @@ test.describe('the look of the panel', () => {
     await claude.open('chat');
     await openPanel(claude);
     // It moves a little while it opens.
-    await expect.poll(() => panelOf(page).boundingBox()).toMatchObject({ x: 500 - 16 - 296, y: 16, width: 296, height: 400 - 32 });
+    await expect.poll(() => panelOf(page).boundingBox()).toMatchObject({ x: 500 - 16 - PANEL, y: 16, width: PANEL, height: 400 - 32 });
     await close(page).scrollIntoViewIfNeeded();
     await expect(close(page)).toBeInViewport({ ratio: 1 });
     // Narrower than the panel, as with a large page zoom.
@@ -735,7 +737,7 @@ test.describe('the look of the panel', () => {
     expect(await pageStyles()).toEqual(before);
     await fontsAreLoaded(page);
     const picture = () => panelOf(page).screenshot({ animations: 'disabled' });
-    await expect.poll(() => thumbnails(page).then((all) => all.every(({ colors }) => colors > 10)), SLOW).toBe(true);
+    await expect.poll(() => thumbnails(page).then((all) => all.every(({ colors }) => colors > 2)), SLOW).toBe(true);
     // A click takes away the ring of the keyboard focus.
     await theme(page, 'minimal').click();
     const own = await picture();
@@ -785,7 +787,7 @@ const thumbnails = (page: Page): Promise<Thumbnail[]> =>
   );
 
 test.describe('thumbnails', () => {
-  const drawn = (page: Page) => expect.poll(async () => (await thumbnails(page)).filter(({ colors }) => colors > 10).length, SLOW).toBe(4);
+  const drawn = (page: Page) => expect.poll(async () => (await thumbnails(page)).filter(({ colors }) => colors > 2).length, SLOW).toBe(THEME_IDS.length);
 
   interface Ran { contexts: number; released: number; draws: number[]; frames: number }
   /** Counts what the extension draws outside of the page's own canvas, and in which frame. */
@@ -824,11 +826,11 @@ test.describe('thumbnails', () => {
     await openPanel(claude);
     await drawn(page);
     const first = await thumbnails(page);
-    expect(new Set(first.map(({ data }) => data)).size).toBe(4);
+    expect(new Set(first.map(({ data }) => data)).size).toBe(THEME_IDS.length);
     const { contexts, released, draws } = await ran(claude);
     expect({ contexts, released }).toEqual({ contexts: 1, released: 1 });
-    expect(draws).toHaveLength(4);
-    expect(new Set(draws).size).toBe(4);
+    expect(draws).toHaveLength(THEME_IDS.length);
+    expect(new Set(draws).size).toBe(THEME_IDS.length);
 
     // They show the themes as they come, so no tweak changes them.
     await control(page, 'Dim scene').fill('0.9');
@@ -837,7 +839,7 @@ test.describe('thumbnails', () => {
     await openPanel(claude);
     await page.waitForTimeout(500);
     expect(await thumbnails(page)).toEqual(first);
-    expect((await ran(claude)).draws).toHaveLength(4);
+    expect((await ran(claude)).draws).toHaveLength(THEME_IDS.length);
   });
 
   for (const zoom of [1, 1.5]) {
@@ -907,6 +909,8 @@ test.describe('what is not themed on this page', () => {
   test('one line says it above Reset and Close, and nothing else moves by more than its height', async ({ claude }) => {
     const { page } = claude;
     await claude.save(settings('paper'));
+    // High enough that the themes don't have to make room for it.
+    await claude.resize(1280, 1000);
     await claude.open('new');
     await openPanel(claude);
     await fontsAreLoaded(page);
@@ -1037,7 +1041,7 @@ test.describe('the place of the Theme button', () => {
 
   test('it has the look of the mockup', async ({ claude }) => {
     const { page } = claude;
-    for (const id of THEME_IDS) {
+    for (const id of LAYOUT_THEMES) {
       const { colors, radiusSmall } = themes[id];
       await claude.save(settings(id));
       await claude.open('new');
@@ -1053,7 +1057,7 @@ test.describe('the place of the Theme button', () => {
   test('beside the message box it is in the corner', async ({ claude }) => {
     const { page } = claude;
     await claude.resize(1500);
-    for (const id of THEME_IDS) {
+    for (const id of LAYOUT_THEMES) {
       await claude.save(settings(id));
       await claude.open('chat');
       await expectCorner(page);

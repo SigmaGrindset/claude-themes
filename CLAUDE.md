@@ -1,6 +1,6 @@
 # Claude themes
 
-A Chrome extension with four themes for claude.ai. The design is in `docs/superpowers/specs/`.
+A Chrome extension with themes for claude.ai. The design is in `docs/superpowers/specs/`.
 
 ## Git
 
