@@ -26,8 +26,12 @@ async function bundle(): Promise<string> {
 
 /** The files that scenes load, by their path in the extension. */
 async function pictures(): Promise<Record<string, string>> {
-  const names = await readdir('public/textures');
-  return Object.fromEntries(await Promise.all(names.map(async (name) => [`/textures/${name}`, `data:image/webp;base64,${await readFile(`public/textures/${name}`, 'base64')}`])));
+  const inFolder = async (folder: string, url: string) => {
+    // Not everyone has the folder `pictures`.
+    const names = await readdir(folder).catch(() => []);
+    return Promise.all(names.map(async (name) => [`${url}/${name}`, `data:image/webp;base64,${await readFile(`${folder}/${name}`, 'base64')}`]));
+  };
+  return Object.fromEntries([...(await inFolder('public/textures', '/textures')), ...(await inFolder('pictures', '/pictures'))]);
 }
 
 async function measureOn(chip: string, script: string) {

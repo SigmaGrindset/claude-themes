@@ -31,6 +31,8 @@ export async function measure(width: number, height: number) {
     const { cell = 1 } = scene;
     Object.assign(canvas, { width: Math.round(width / cell), height: Math.round(height / cell) });
     while (painter.check(scene) === 'waiting') await new Promise((resolve) => setTimeout(resolve, 20));
+    // Its picture isn't on this computer.
+    if (scene.still && painter.check(scene) !== 'ready') continue;
     const view = { colors: sceneColors(look), dim: look.dim };
     const taken = Array.from({ length: DRAWS }, (_, i) => {
       const start = performance.now();

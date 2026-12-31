@@ -1,9 +1,14 @@
 import type { Hex } from '../color';
+import { pictures, type PictureId } from '../pictures';
 
-export const THEME_IDS = ['minimal', 'aurora', 'paper', 'dunes', 'clouds', 'peaks', 'ink'] as const;
-export type ThemeId = (typeof THEME_IDS)[number];
-export const SCENE_IDS = ['contour', 'aurora', 'paper', 'dunes', 'clouds', 'peaks', 'ink', 'none'] as const;
-export type SceneId = (typeof SCENE_IDS)[number];
+const THEMES = ['minimal', 'aurora', 'paper', 'dunes', 'clouds', 'peaks', 'ink'] as const;
+export type ThemeId = (typeof THEMES)[number] | PictureId;
+const SCENES = ['contour', 'aurora', 'paper', 'dunes', 'clouds', 'peaks', 'ink'] as const;
+export type SceneId = (typeof SCENES)[number] | PictureId | 'none';
+
+/** What there is to choose from, in this order. */
+export const THEME_IDS: readonly ThemeId[] = [...THEMES, ...pictures];
+export const SCENE_IDS: readonly SceneId[] = [...SCENES, ...pictures, 'none'];
 export type Family = 'figtree' | 'hanken' | 'instrument' | 'literata' | 'newsreader' | 'plexSans' | 'plexMono';
 
 export interface Theme {

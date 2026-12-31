@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { contrast, mix, parseHex, toHex, type Hex, type Rgb } from '../../src/color';
 import { shades } from '../../src/page/variables';
+import { PICTURE_IDS } from '../../src/pictures';
 import { behind } from '../../src/scenes';
 import type { Look } from '../../src/settings';
 import { defaultLook, themes } from '../../src/themes';
@@ -8,6 +9,7 @@ import { SCENE_IDS, THEME_IDS } from '../../src/themes/types';
 
 const HARD_ACCENTS = ['#000000', '#ffffff', '#ff0000'] as const;
 const DIMS = [0, 0.5, 0.9];
+const isPicture = (id: string) => (PICTURE_IDS as readonly string[]).includes(id);
 
 const expectReadable = (color: Hex, surface: Rgb, min: number, what: string) => expect(contrast(parseHex(color), surface), what).toBeGreaterThanOrEqual(min);
 
@@ -96,10 +98,18 @@ describe('see-through surfaces', () => {
 describe('the shade behind the text', () => {
   const onShade = (look: Look, color: Hex) => Math.min(...behind(look).map((scene) => contrast(parseHex(color), over(scene, look.theme.colors.sheet!, 1 - look.through))));
 
-  it.each(THEME_IDS.filter((id) => themes[id].colors.sheet))('keeps the text of %s at 4:1 or more over the worst spot of its background, and close to that over any other, as it comes', (id) => {
+  it.each(THEME_IDS.filter((id) => themes[id].colors.sheet && !isPicture(id)))('keeps the text of %s at 4:1 or more over the worst spot of its background, and close to that over any other, as it comes', (id) => {
     for (const scene of SCENE_IDS) {
-      const min = scene === defaultLook(id).scene ? 4 : 3.4;
+      // Pictures can have pure white, which no drawn scene has.
+      const min = scene === defaultLook(id).scene ? 4 : isPicture(scene) ? 3.2 : 3.4;
       for (const accent of themes[id].defaults.accents) expect(onShade({ ...defaultLook(id), scene, accent }, themes[id].colors.text), `${scene} with ${accent}`).toBeGreaterThanOrEqual(min);
+    }
+  });
+
+  // How much of its own picture such a theme lets through is measured by hand, because the pictures aren't here.
+  it.each(PICTURE_IDS)('keeps the text of %s at 2.8:1 or more over the worst spot of any drawn background, as it comes', (id) => {
+    for (const scene of SCENE_IDS.filter((other) => !isPicture(other))) {
+      for (const accent of themes[id].defaults.accents) expect(onShade({ ...defaultLook(id), scene, accent }, themes[id].colors.text), `${scene} with ${accent}`).toBeGreaterThanOrEqual(2.8);
     }
   });
 

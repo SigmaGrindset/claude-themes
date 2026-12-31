@@ -75,7 +75,7 @@ for (const scene of Object.values(scenes)) {
     const inputs = {
       fragment, size: SIZE, times: TIMES,
       noise: { size: NOISE_SIZE, data: [...noiseTable()] },
-      picture: picture ? `data:image/webp;base64,${await readFile(`public${picture.path}`, 'base64')}` : null,
+      picture: picture ? `data:image/webp;base64,${await readFile(scene.still ? 'tests/browser/picture.webp' : `public${picture.path}`, 'base64')}` : null,
     };
     // The scene's own themes, and one of each kind that it wasn't made for.
     const ids = THEME_IDS.filter((id) => themes[id].defaults.scene === scene.id || (LAYOUT_THEMES as readonly string[]).includes(id));

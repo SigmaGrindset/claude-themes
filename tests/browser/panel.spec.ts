@@ -4,6 +4,7 @@ import { contrast, type Hex, parseHex } from '../../src/color';
 import { shades } from '../../src/page/variables';
 import { LIMITS } from '../../src/settings';
 import { defaultLook, themes } from '../../src/themes';
+import { PICTURE_IDS } from '../../src/pictures';
 import { THEME_IDS, type ThemeId } from '../../src/themes/types';
 import { test, expect, fontsAreLoaded, LAYOUT_THEMES, pixels, RENAMED, rgb, rowHtml, type ClaudePage, type PageOptions } from './claude';
 
@@ -818,6 +819,10 @@ test.describe('thumbnails', () => {
     });
   const ran = (claude: ClaudePage) => claude.inExtension(() => (globalThis as unknown as { ran: Ran }).ran);
 
+  const isPicture = (id: string) => (PICTURE_IDS as readonly string[]).includes(id);
+  /** How many the graphics chip draws. The others are only made smaller. */
+  const DRAWN = THEME_IDS.length - PICTURE_IDS.length;
+
   test('each is drawn once, one per frame, with one graphics context that is let go', async ({ claude }) => {
     const { page } = claude;
     await claude.save(settings('paper', { paper: { scene: 'none' }, aurora: { scene: 'none', dim: 0.9 } }));
@@ -826,11 +831,12 @@ test.describe('thumbnails', () => {
     await openPanel(claude);
     await drawn(page);
     const first = await thumbnails(page);
-    expect(new Set(first.map(({ data }) => data)).size).toBe(THEME_IDS.length);
+    // The others all have the same picture here.
+    expect(new Set(first.slice(0, DRAWN).map(({ data }) => data)).size).toBe(DRAWN);
     const { contexts, released, draws } = await ran(claude);
     expect({ contexts, released }).toEqual({ contexts: 1, released: 1 });
-    expect(draws).toHaveLength(THEME_IDS.length);
-    expect(new Set(draws).size).toBe(THEME_IDS.length);
+    expect(draws).toHaveLength(DRAWN);
+    expect(new Set(draws).size).toBe(DRAWN);
 
     // They show the themes as they come, so no tweak changes them.
     await control(page, 'Dim scene').fill('0.9');
@@ -839,7 +845,7 @@ test.describe('thumbnails', () => {
     await openPanel(claude);
     await page.waitForTimeout(500);
     expect(await thumbnails(page)).toEqual(first);
-    expect((await ran(claude)).draws).toHaveLength(THEME_IDS.length);
+    expect((await ran(claude)).draws).toHaveLength(DRAWN);
   });
 
   for (const zoom of [1, 1.5]) {
@@ -862,7 +868,7 @@ test.describe('thumbnails', () => {
     for (const { size, shown } of await thumbnails(page)) size.forEach((value, i) => expect(Math.abs(value - shown[i]! * 0.75)).toBeLessThanOrEqual(0.5));
   });
 
-  test("without WebGL, each place shows the theme's background color", async ({ claude }) => {
+  test("without WebGL, each place shows the theme's background color or its picture", async ({ claude }) => {
     const { page } = claude;
     const errors = errorsOf(page);
     await claude.save(settings('paper', { paper: { scene: 'none' } }));
@@ -874,9 +880,8 @@ test.describe('thumbnails', () => {
       } as typeof getContext;
     });
     await openPanel(claude);
-    await page.waitForTimeout(500);
-    const all = await thumbnails(page);
-    expect(all.map(({ colors, background }) => ({ colors, background }))).toEqual(THEME_IDS.map((id) => ({ colors: 1, background: css(themes[id].colors.bg) })));
+    const expected = THEME_IDS.map((id) => ({ empty: !isPicture(id), background: css(themes[id].colors.bg) }));
+    await expect.poll(async () => (await thumbnails(page)).map(({ colors, background }) => ({ empty: colors === 1, background })), SLOW).toEqual(expected);
     await theme(page, 'dunes').click();
     await expect(html(page)).toHaveAttribute('data-ct', 'dunes');
     // The page's own scene says that it can't be drawn, the thumbnails don't.

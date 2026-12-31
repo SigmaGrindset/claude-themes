@@ -2,10 +2,15 @@ import { runAll, type Guard } from '../guard';
 import { sceneColors, scenes } from '../scenes';
 import { START_TIME } from '../scenes/loop';
 import { closeContext, createPainter, MAX_RATIO, openContext } from '../scenes/shared';
+import { loadPicture } from '../scenes/textures';
+import type { Picture } from '../scenes/types';
 import { defaultLook, themes } from '../themes';
 import { THEME_IDS, type ThemeId } from '../themes/types';
 
-/** One graphics context draws all pictures. Without WebGL there is none. */
+interface Size { width: number; height: number }
+const textOf = ({ width, height }: Size) => `${width},${height}`;
+
+/** One graphics context draws all scenes that are drawn. Without WebGL there is none. */
 function openSource() {
   const canvas = document.createElement('canvas');
   const gl = openContext(canvas);
@@ -27,9 +32,12 @@ export function createThumbnails(guard: Guard) {
   ) as Record<ThemeId, HTMLCanvasElement>;
   /** The sizes of the pictures that are there, and of the ones that are still to be drawn. */
   const drawn = new Map<ThemeId, string>();
-  const waiting = new Map<ThemeId, { width: number; height: number }>();
+  const waiting = new Map<ThemeId, Size>();
+  /** The same for scenes that are a picture. That only has to be made smaller. */
+  const shrinking = new Map<ThemeId, Size & { picture: Picture }>();
   let source: ReturnType<typeof openSource> = null;
   let frame: number | null = null;
+  let busy = false;
 
   const end = () => {
     if (frame !== null) cancelAnimationFrame(frame);
@@ -37,6 +45,31 @@ export function createThumbnails(guard: Guard) {
     waiting.clear();
     if (source) closeContext(source.gl);
     source = null;
+  };
+
+  /** Shows the middle of an image, as much of it as fits. */
+  const fill = (id: ThemeId, { width, height }: Size, image: HTMLCanvasElement | ImageBitmap) => {
+    const scale = Math.max(width / image.width, height / image.height);
+    const [w, h] = [image.width * scale, image.height * scale];
+    Object.assign(canvases[id], { width, height });
+    canvases[id].getContext('2d')!.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
+    drawn.set(id, textOf({ width, height }));
+  };
+
+  /** One after another, because all of them in full size at once would need a lot of memory. */
+  const shrinkAll = async () => {
+    if (busy) return;
+    busy = true;
+    // Goes on with the ones that are added meanwhile.
+    for (const [id, { picture, ...size }] of shrinking) {
+      shrinking.delete(id);
+      // Twice as wide as the place, so it also fills one that is higher than the picture.
+      const image = await loadPicture(picture.path, { resizeWidth: size.width * 2, resizeQuality: 'high' }).catch(() => null);
+      // Without its file the place stays as it is. The page's own scene says what is wrong.
+      if (image) fill(id, size, image);
+      image?.close();
+    }
+    busy = false;
   };
 
   /** Draws one picture, if one can be drawn already. Stars would be too small to see, so there are none. */
@@ -53,9 +86,7 @@ export function createThumbnails(guard: Guard) {
       if (!scene || status !== 'ready') continue;
       Object.assign(source.canvas, size);
       source.painter.draw(scene, { colors: sceneColors(look), dim: look.dim }, START_TIME);
-      Object.assign(canvases[id], size);
-      canvases[id].getContext('2d')!.drawImage(source.canvas, 0, 0);
-      drawn.set(id, Object.values(size).join());
+      fill(id, size, source.canvas);
       break;
     }
     if (waiting.size) frame = requestAnimationFrame(guard(drawNext));
@@ -70,8 +101,13 @@ export function createThumbnails(guard: Guard) {
         const { inlineSize, blockSize } = devicePixelContentBoxSize[0]!;
         const size = { width: Math.round(inlineSize * scale), height: Math.round(blockSize * scale) };
         // Empty while the panel is closed.
-        if (size.width && size.height && drawn.get(id) !== Object.values(size).join()) waiting.set(id, size);
+        if (!size.width || !size.height || drawn.get(id) === textOf(size)) continue;
+        const { scene } = themes[id].defaults;
+        const { still, picture } = scene === 'none' ? {} : scenes[scene];
+        if (still && picture) shrinking.set(id, { ...size, picture });
+        else waiting.set(id, size);
       }
+      if (shrinking.size) guard(shrinkAll)();
       if (waiting.size) frame ??= requestAnimationFrame(guard(drawNext));
     }),
   );
@@ -79,6 +115,6 @@ export function createThumbnails(guard: Guard) {
 
   return {
     canvases,
-    dispose: () => runAll(() => sizes.disconnect(), end),
+    dispose: () => runAll(() => sizes.disconnect(), () => shrinking.clear(), end),
   };
 }

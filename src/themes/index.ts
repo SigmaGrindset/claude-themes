@@ -6,9 +6,10 @@ import { ink } from './ink';
 import { minimal } from './minimal';
 import { paper } from './paper';
 import { peaks } from './peaks';
+import { photos } from './photos';
 import type { Theme, ThemeId } from './types';
 
-export const themes: Record<ThemeId, Theme> = { minimal, aurora, paper, dunes, clouds, peaks, ink };
+export const themes: Record<ThemeId, Theme> = { minimal, aurora, paper, dunes, clouds, peaks, ink, ...photos };
 
 export function defaultLook(id: ThemeId): Look {
   const theme = themes[id];
