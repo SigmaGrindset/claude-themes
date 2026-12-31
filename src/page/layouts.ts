@@ -32,7 +32,7 @@ const FADE = 24;
 const BELOW_BOX = { tiles: 10, sheet: 12 };
 /** claude.ai's room between the greeting and the message box. */
 const BELOW_GREETING = 24;
-/** The shadow around the letters of the greeting, over the brightest scene: how far each layer reaches, in px, and how strong it is. claude.ai cuts off what reaches further than the room below. */
+/** The shadow around the letters of the greeting, over the brightest scene: how far each layer reaches, in px, and how strong it is. claude.ai cuts it off after the room below the greeting, where hardly any of it is left. */
 const GREETING_SHADOW = [[3, 0.9], [6, 0.8], [12, 0.9], [20, 1], [28, 1], [28, 0.6]] as const;
 
 /**
@@ -180,6 +180,7 @@ function newChat(look: Look): string[] {
   const surface = raised(theme);
   const [greetingWeight, greetingSize] = GREETING[theme.layout];
   const { greetingSolid } = shades(look);
+  // Weaker over darker scenes. With 0.4 the text next to its shadow keeps the contrast it needs, which the browser tests measure.
   const strength = Math.min(1, greetingSolid / 0.4);
   const shadow = GREETING_SHADOW.map(([reach, solid]) => `0 0 ${reach}px ${seeThrough(bg, solid * strength)}`).join();
   return [
