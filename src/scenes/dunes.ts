@@ -14,7 +14,8 @@ void main(){
  vec2 uv=gl_FragCoord.xy/R;float x=(uv.x-.5)*R.x/R.y,y=uv.y,px=1./R.y;
  vec3 ink=mix(AC,FG,.25);
  vec3 sky=mix(BG*.92,mix(BG,AC,.17),smoothstep(1.,.5,y));vec3 c=sky;
- vec2 mc=vec2(.56,.775);float md=length(vec2(x,y)-mc),mr=.085;
+ // In a wide window the moon stands further right, clear of the text of a chat.
+ vec2 mc=vec2(max(.56,.5*R.x/R.y-.2),.775);float md=length(vec2(x,y)-mc),mr=.085;
  c=mix(c,mix(ink,FG,.35),smoothstep(px,-px,md-mr));
  for(int j=0;j<6;j++){float i=float(j),h=rd(x,i);
   if(y<h+2.*px){

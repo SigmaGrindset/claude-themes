@@ -2,7 +2,7 @@
 
 A Chrome extension that gives claude.ai four complete looks, switchable live from a small panel on the page.
 
-Approved by Antonio on 2026-12-29. Items marked **(my call)** were proposed by Claude and approved as part of the whole; they are open to change.
+Approved by Antonio on 2026-12-29, and changed on 2026-12-31 after trying it out: the background now also shows behind the text of a chat. Items marked **(my call)** were proposed by Claude and approved as part of the whole; they are open to change.
 
 ## Why
 
@@ -15,7 +15,7 @@ An earlier mockup round was rejected as "low quality". Those versions had blurry
 - Four finished themes: Minimal, Aurora, Paper, Dunes.
 - Switching is live, with no page reload.
 - Theme and tweaks survive a refresh, with no flash of the default look on load.
-- Chat text always sits on a solid or nearly solid surface.
+- Chat text always sits on a surface or a shade that keeps it readable. How much of the background the shade lets through is up to the user.
 - Backgrounds don't noticeably load the laptop, including on its integrated AMD graphics.
 - When claude.ai changes its page, the extension loses detail but stays readable and usable.
 
@@ -47,13 +47,13 @@ An earlier mockup round was rejected as "low quality". Those versions had blurry
 | Theme | Mode | Background | Fonts | Messages |
 |---|---|---|---|---|
 | Minimal | dark | Contour lines, still | IBM Plex Sans, Plex Mono labels | A log: "you" and "claude" labels in a left gutter, no bubbles, square tiled panes with 5px gaps |
-| Aurora | dark | Northern lights, stars, mountains, pines | Hanken Grotesk | Your messages in solid navy bubbles on the right, replies plain on the sheet |
-| Paper | light | Layers of cut paper, still | Figtree | Your messages on lifted white cards, the chat is the top sheet |
+| Aurora | dark | Northern lights, stars, mountains, pines | Hanken Grotesk | Your messages in solid navy bubbles on the right, replies plain on the shade |
+| Paper | light | Layers of cut paper, still | Figtree | Your messages on lifted white cards, replies plain on the shade |
 | Dunes | dark | Engraved dunes under a moon, slow drift | Instrument Sans, Newsreader for display | Your message is a large heading above each reply, no bubble |
 
 All four use IBM Plex Mono for code.
 
-In Aurora, Paper and Dunes, the chat column is a solid sheet with the scene visible on both sides. On the new chat page the sheet is gone and the scene fills everything behind the greeting and the message box. In Minimal, the scene shows faintly through the chat pane.
+In Aurora, Paper and Dunes, the scene is behind the whole chat, with a soft shade behind the text. The mockup still has a solid sheet there, which Antonio found hid too much of the background. On the new chat page the shade is gone and the scene fills everything behind the greeting and the message box. In Minimal, the scene shows faintly through the chat pane.
 
 In Dunes, a message over 200 characters or with more than one paragraph uses normal text size in the accent color, so a pasted log doesn't become a page-high heading. **(my call)**
 
@@ -70,6 +70,7 @@ A small "Theme" button sits on the page at the bottom right. The mockup's top ri
 | Font | Theme default, System, Figtree, Literata, Plex Mono |
 | Chat width | 560 to 1100px |
 | Dim scene | 0 to 90%, fades the scene toward the theme's background color |
+| Behind text | 0 to 100%, how much of the background shows behind the text of a chat. Not in Minimal. It starts at 42% in Aurora, 38% in Paper and 34% in Dunes, which Antonio chose |
 | Motion | 0 to 2x. 0 is a still image |
 | Reset to theme | Clears this theme's tweaks only |
 
@@ -95,11 +96,12 @@ Each part can be understood and changed alone.
 - **Light and dark:** claude.ai keeps its mode in `data-mode` (`light`, `dark` or `system`), on the root element and again on several nested `.cds-root` elements. Antonio's account is on dark, so Paper has to work on a dark page. Our variables are therefore set on every `.cds-root` in every mode, and never depend on the site's mode being right. The root's mode is also switched to match the theme, for the few parts that check it directly, and put back when themes are turned off. The account's setting is never changed.
 - **Navigation:** claude.ai changes pages without reloading. Page type comes from the page itself (`data-holds-transcript` on `main` for a chat, `data-new-page-scroll-column` for new chat), so CSS handles the change with no script. A check that all hooks still match runs shortly after each page load or page change, and when the panel opens. It decides the fallbacks in the hook table. Beyond that, script watches only for new messages from the user, for the Dunes length rule.
 - **Page types:** the scene shows on chat and new chat. Every other page (chat list, projects, artifacts, settings, claude.ai/code) gets the theme's colors and fonts on a solid page in the theme's background color, with no scene and no layout changes, and the scene stops drawing there. Antonio chose this over showing the scene on every page. Minimal's gaps around the sidebar stay on every page, so the sidebar doesn't jump. Artifact contents are never touched.
-- **The sheet:** in Aurora, Paper and Dunes it is a centered strip painted behind the scrolling area, as wide as the chat width setting plus 112px, and it doesn't scroll with the messages. Messages and the message box line up inside it. It is not the background of the whole chat page or the whole scrolling area, since both are full width and would hide the scene.
-- **The title bar:** on the real page it runs across the whole main area and also holds Share, Activity and the side panel button. It becomes a slim solid bar in the sheet's color with a thin line under it, and the sheet and scene start below it. This differs from the mockup, where the title sat inside the sheet. **(my call)**
-- **Text outside the sheet:** the contrast minimums apply everywhere, for every theme with every background at zero dimming. On new chat, notices and the section below the message box get the theme's solid surface. The greeting is large text, so it needs 3:1, and gets a soft patch of the background color behind it where a scene is too close in brightness. Minimal's chat pane is 55% solid over its own contours, as approved, and more solid over a brighter background, as much as the minimums need.
-- **Side panes open:** the artifact and activity panes narrow the chat page. The sheet is centered in the scrolling area and never wider than it, so it follows.
-- **Narrow windows:** Antonio tiles his windows, and in a half-width window the sheet would cover the whole scene. When there is less than about 80px of scene on each side of the sheet, the sheet becomes slightly see-through (88% solid), so the scene shows faintly behind the chat, as it does in Minimal. The contrast minimums still apply there. **(my call)**
+- **The shade:** in Aurora, Paper and Dunes the theme's sheet color is painted behind the scrolling area, as see-through as the Behind text control says, and it doesn't scroll with the messages. It is equally strong behind the whole chat width and 10px more on each side, and then fades out over 260px, so it has no edge. Chat width moves it along.
+- **The message box:** it is one solid box, with the row below the card inside it, as on new chat. It floats 12px above the end of the chat, and messages scroll behind it and end there. If the box isn't found, the messages fade out above it instead.
+- **The title bar:** on the real page it runs across the whole main area and also holds Share, Activity and the side panel button. It becomes a slim solid bar in the sheet's color with a thin line under it, and the shade and scene start below it. This differs from the mockup, where the title sat inside the sheet. **(my call)**
+- **Contrast:** the contrast minimums apply everywhere, for every theme with every background at zero dimming, except to text right on the shade, where the user decides. As the themes come, normal text there keeps at least 4:1 over the brightest or darkest spot any background can have, and far more over the rest. Muted text there comes closer to the normal text color as more of the background shows. Notices at the message box are solid. On new chat, notices and the section below the message box get the theme's solid surface. The greeting is large text, so it needs 3:1, and gets a soft patch of the background color behind it where a scene is too close in brightness. Minimal's chat pane is 55% solid over its own contours, as approved, and more solid over a brighter background, as much as the minimums need.
+- **Side panes open:** the artifact and activity panes narrow the chat page. The shade is centered in the scrolling area, so it follows.
+- **Narrow windows:** Antonio tiles his windows. In a half-width window the shade covers the whole chat at full strength, and the scene shows through it like in a wide one.
 - **Higher contrast:** when claude.ai's own higher-contrast setting is on (`data-cds-contrast="more"`), muted text uses the theme's main text color. **(my call)**
 - **Long chats:** claude.ai only keeps nearby messages on the page and measures their height. Message spacing uses padding inside a row, never margins or anything that shifts rows, or scrolling will jump.
 - **Fonts:** bundled as files with Latin and Latin Extended characters, so č, ć, ž, š and đ work. claude.ai's security rules only allow fonts from its own servers, so ours are read from the extension and added from script as data. The site also sets very light variable font weights (360 for body text), so each theme sets those weight variables too. Nothing is loaded from the network. All chosen fonts have open licenses, and the license files are included.
@@ -126,7 +128,7 @@ Access to `https://claude.ai/*` and storage only. No network requests, no analyt
 
 ## Checking that it works
 
-- **Automatic:** every theme's text, muted text and code comments reach 4.5:1 on their surfaces, and main text reaches 7:1. See-through surfaces are checked against the brightest and darkest parts of every background, not just the theme's own. Every theme defines every role. Settings survive a save and load, and broken settings fall back.
+- **Automatic:** every theme's text, muted text and code comments reach 4.5:1 on their surfaces, and main text reaches 7:1. See-through surfaces are checked against the brightest and darkest parts of every background, not just the theme's own, and the shade as the themes come with it at 4:1. Every theme defines every role. Settings survive a save and load, and broken settings fall back.
 - **Test page:** a made-up page built from the attributes in the hook table below, with invented chat text. Browser tests check that hooks match, each theme applies, switching leaves nothing behind, Off restores the page, and missing hooks fall back.
 - **By eye, on the real site, in every theme:** new chat, a long chat with code, tables and lists, a reply while it streams, attachments, the artifact pane, menus and dialogs, settings, a narrow window, and a hard refresh.
 
@@ -161,7 +163,7 @@ Before any theme is built, a bare extension with only Paper's colors, scene and 
 2. A bundled font shows up on the real site.
 3. The background can sit behind the page, which means claude.ai's own page surfaces can be made see-through without breaking anything.
 
-4. The sheet: a centered strip behind the messages, the scene visible on both sides, the solid title bar, and scrolling that still feels normal.
+4. The sheet: a centered strip behind the messages, the scene visible on both sides, the solid title bar, and scrolling that still feels normal. (The shade has replaced it since.)
 
 These need a signed-in page, so Antonio loads the extension and sends screenshots or says what he sees. If a mockup detail turns out not to be possible, the closest readable version is used and Antonio is told what changed.
 

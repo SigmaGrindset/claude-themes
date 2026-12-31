@@ -20,15 +20,16 @@ const over = (scene: Rgb, surface: Hex, solid: number) => parseHex(toHex(mix(par
 
 function expectReadableOverScene(look: Look) {
   const { colors } = look.theme;
-  const { muted, accentText, narrowSheetSolid, paneSolid, greetingSolid } = shades(look);
-  const [surface, solid] = colors.sheet ? [colors.sheet, narrowSheetSolid] : [colors.bg, paneSolid];
+  const { muted, accentText, paneSolid, greetingSolid } = shades(look);
   for (const color of behind(look)) {
     const what = `accent ${look.accent}, dim ${look.dim}, over ${color.join(' ')}`;
-    const under = over(color, surface, solid);
+    expectReadable(colors.text, over(color, colors.bg, greetingSolid), 3, `greeting, ${what}`);
+    // How solid the shade in a theme with a sheet is, is up to the user.
+    if (colors.sheet) continue;
+    const under = over(color, colors.bg, paneSolid);
     expectReadable(colors.text, under, 7, `text, ${what}`);
     expectReadable(muted, under, 4.5, `muted text, ${what}`);
     expectReadable(accentText, under, 4.5, `accent text, ${what}`);
-    expectReadable(colors.text, over(color, colors.bg, greetingSolid), 3, `greeting, ${what}`);
   }
 }
 
@@ -87,7 +88,37 @@ describe('see-through surfaces', () => {
 
   it('are never more see-through than the design allows', () => {
     for (const id of THEME_IDS) {
-      expect(shades({ ...defaultLook(id), scene: 'none' })).toMatchObject({ narrowSheetSolid: 0.88, paneSolid: 0.55, greetingSolid: 0 });
+      expect(shades({ ...defaultLook(id), scene: 'none' })).toMatchObject({ paneSolid: 0.55, greetingSolid: 0 });
     }
+  });
+});
+
+describe('the shade behind the text', () => {
+  const onShade = (look: Look, color: Hex) => Math.min(...behind(look).map((scene) => contrast(parseHex(color), over(scene, look.theme.colors.sheet!, 1 - look.through))));
+
+  it.each(['aurora', 'paper', 'dunes'] as const)('keeps the text of %s at 4:1 or more over the worst spot of any background, as it comes', (id) => {
+    for (const scene of SCENE_IDS) {
+      for (const accent of themes[id].defaults.accents) expect(onShade({ ...defaultLook(id), scene, accent }, themes[id].colors.text), `${scene} with ${accent}`).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it.each((['aurora', 'paper', 'dunes'] as const).flatMap((id) => [[id, 'muted text', 'chatMuted', 'muted'], [id, 'inline code', 'chatInlineCode', 'inlineCode']] as const))('gets, in %s, %s that is easier to read the more of the scene shows, but never the same as normal text', (id, _, inChat, elsewhere) => {
+    const look = defaultLook(id);
+    const { text, sheet } = themes[id].colors;
+    const steps = [0, 0.1, 0.34, 0.5, 0.8, 1].map((through) => shades({ ...look, through })[inChat]);
+    expect(steps[0]).toBe(shades(look)[elsewhere]);
+    const strength = steps.map((color) => contrast(parseHex(color), parseHex(sheet!)));
+    expect(strength).toEqual([...strength].sort((a, b) => a - b));
+    expect(strength[2]!).toBeGreaterThan(strength[0]! + 0.5);
+    expect(strength.at(-1)!).toBeLessThan(contrast(parseHex(text), parseHex(sheet!)) - 0.5);
+  });
+
+  it('leaves these alone where they can be read anyway', () => {
+    for (const change of [{ scene: 'none' }, { dim: 0.9 }] as const) {
+      const { muted, chatMuted, inlineCode, chatInlineCode } = shades({ ...defaultLook('dunes'), ...change });
+      expect([chatMuted, chatInlineCode]).toEqual([muted, inlineCode]);
+    }
+    const { muted, chatMuted, inlineCode, chatInlineCode } = shades(defaultLook('minimal'));
+    expect([chatMuted, chatInlineCode]).toEqual([muted, inlineCode]);
   });
 });

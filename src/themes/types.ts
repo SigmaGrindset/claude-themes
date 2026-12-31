@@ -23,5 +23,5 @@ export interface Theme {
   textSize: number;
   lineHeight: number;
   headingWeight: 500 | 600;
-  defaults: { scene: SceneId; accents: [Hex, Hex, Hex, Hex]; width: number; dim: number; motion: number };
+  defaults: { scene: SceneId; accents: [Hex, Hex, Hex, Hex]; width: number; dim: number; through: number; motion: number };
 }

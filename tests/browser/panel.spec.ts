@@ -373,6 +373,33 @@ test.describe('controls', () => {
     await expect(reset(page)).toBeEnabled();
   });
 
+  test('the slider for the background behind the text changes the chat at once, survives a reload, and is only there in themes that have it', async ({ claude }) => {
+    const { page } = claude;
+    const shade = () => page.locator('[data-claude-chat-column]').evaluate((el) => getComputedStyle(el).backgroundImage);
+    await claude.save(settings('dunes'));
+    await claude.open('chat');
+    await openPanel(claude);
+    await expect(control(page, 'Behind text')).toHaveValue('0.34');
+    const before = await shade();
+    await control(page, 'Behind text').fill('0.7');
+    let after = '';
+    await survives(claude, async () => {
+      await expect.poll(shade).not.toBe(before);
+      after ||= await shade();
+      expect(await shade()).toBe(after);
+    });
+    expect(await savedIn(page)).toEqual(settings('dunes', { dunes: { through: 0.7 } }));
+    await theme(page, 'aurora').click();
+    await expect(control(page, 'Behind text')).toHaveValue('0.42');
+    await theme(page, 'minimal').click();
+    await expect(control(page, 'Motion')).toBeVisible();
+    await expect(control(page, 'Behind text')).toBeHidden();
+    await theme(page, 'dunes').click();
+    await expect(control(page, 'Behind text')).toHaveValue('0.7');
+    await reset(page).click();
+    await expect(control(page, 'Behind text')).toHaveValue('0.34');
+  });
+
   test('every control has a name, says its value, and is reached and used with the keyboard', async ({ claude }) => {
     const { page } = claude;
     await claude.save(settings('paper'));
@@ -382,14 +409,15 @@ test.describe('controls', () => {
     const names = [
       'Minimal', 'Aurora', 'Paper', 'Dunes', 'Off', 'Background',
       ...themes.paper.defaults.accents.map((color, i) => `Accent ${i + 1}, ${color}`), 'Custom accent',
-      'Font', 'Chat width', 'Dim scene', 'Motion', 'Reset to theme', 'Close',
+      'Font', 'Chat width', 'Dim scene', 'Behind text', 'Motion', 'Reset to theme', 'Close',
     ];
     await expect(controls).toHaveCount(names.length);
     for (const [i, name] of names.entries()) await expect(controls.nth(i)).toHaveAccessibleName(name);
 
     const [[narrow, wide], [, dimmest], [, fastest]] = [LIMITS.width, LIMITS.dim, LIMITS.motion];
     for (const [label, value, says] of [
-      ['Chat width', narrow, '560 pixels'], ['Chat width', wide, '1100 pixels'], ['Dim scene', 0.3, '30%'], ['Dim scene', dimmest, '90%'], ['Motion', 0, '0, still'], ['Motion', fastest, '2'],
+      ['Chat width', narrow, '560 pixels'], ['Chat width', wide, '1100 pixels'], ['Dim scene', 0.3, '30%'], ['Dim scene', dimmest, '90%'],
+      ['Behind text', 0, '0% of the background shows'], ['Behind text', 0.42, '42% of the background shows'], ['Behind text', 1, '100% of the background shows'], ['Motion', 0, '0, still'], ['Motion', fastest, '2'],
     ] as const) {
       await control(page, label).fill(`${value}`);
       await expect(control(page, label), label).toHaveAttribute('aria-valuetext', says);

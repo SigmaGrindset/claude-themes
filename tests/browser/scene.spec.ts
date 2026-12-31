@@ -4,11 +4,12 @@ import { test, expect, fontsAreLoaded, pixels, type ClaudePage } from './claude'
 
 const BG = 'rgb(207, 220, 226)';
 const CLEAR = 'rgba(0, 0, 0, 0)';
-const paper = (tweaks: object = {}) => ({ on: true, theme: 'paper', tweaks: { paper: tweaks } });
-const aurora = (tweaks: object = {}) => ({ on: true, theme: 'aurora', tweaks: { aurora: tweaks } });
+// Without the shade behind the text of a chat, which would lie over the scene.
+const paper = (tweaks: object = {}) => ({ on: true, theme: 'paper', tweaks: { paper: { through: 1, ...tweaks } } });
+const aurora = (tweaks: object = {}) => ({ on: true, theme: 'aurora', tweaks: { aurora: { through: 1, ...tweaks } } });
 const OFF = { on: false, theme: 'paper', tweaks: {} };
 
-/** A part of the window with only background in it, on every kind of page: right of the sidebar, clear of the sheet and its shadow, and with paper edges crossing it. */
+/** A part of the window with only background in it, on every kind of page: right of the sidebar, clear of the messages, and with paper edges crossing it. */
 const AREA = { x: 292, y: 440, width: 36, height: 260 };
 /** On New chat, above the greeting: the part of the window where the northern lights are. */
 const SKY = { x: 292, y: 60, width: 972, height: 180 };

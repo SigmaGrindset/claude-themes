@@ -10,9 +10,9 @@ export interface Shades {
   inlineCode: Hex;
   /** The solid ones. */
   surfaces: Hex[];
-  // How solid the see-through ones are, from 0 to 1.
-  /** The sheet, in a narrow window only. */
-  narrowSheetSolid: number;
+  /** Muted text and inline code on the shade behind a chat. */
+  chatMuted: Hex; chatInlineCode: Hex;
+  // How solid the see-through surfaces are, from 0 to 1.
   /** The chat pane of a theme without a sheet, in the page color. */
   paneSolid: number;
   /** The patch behind the greeting, in the page color. */
@@ -21,6 +21,10 @@ export interface Shades {
 type CodeToken = keyof typeof CODE_TOKENS;
 /** How much of the text color claude.ai puts behind code in the text. */
 const CODE_TINT = 0.075;
+/** For muted text and code on the shade: how fast they come closer to normal text as more of the scene shows, and how close at most. Both by eye. */
+const CHAT_BOOST = { speed: 1.7, most: 0.75 };
+/** Muted text on the shade behind a chat. The variable follows claude.ai's setting for higher contrast. */
+export const CHAT_MUTED = '--ct-chat-muted';
 type Vars = Record<string, string>;
 
 export function shades(look: Look): Shades {
@@ -33,14 +37,19 @@ export function shades(look: Look): Shades {
   const needs = (color: Hex, min: number) => ({ color, min: min * 1.01 });
   const chat = [needs(colors.text, 7), needs(muted, 4.5), needs(accentText, 4.5)];
   const scene = behind(look);
+  /** With more of the scene than this, plain muted text is hard to read where the scene is at its brightest. */
+  const mutedUpTo = colors.sheet ? 1 - solidity([needs(muted, 4.5)], colors.sheet, scene, 0) : 1;
+  const boost = Math.min(CHAT_BOOST.most, Math.max(0, look.through - mutedUpTo) * CHAT_BOOST.speed);
+  const inlineCode = readable(colors.keyword, [colors.bg, colors.sheet ?? colors.bg].map((surface) => blend(surface, colors.text, CODE_TINT)));
   return {
     muted,
+    chatMuted: blend(muted, colors.text, boost),
     accentText,
     onAccent: textOn(look.accent, colors.onAccent),
     code: { keyword: onCode(colors.keyword), string: onCode(colors.string), number: onCode(colors.number), comment: onCode(colors.comment) },
-    inlineCode: readable(colors.keyword, [colors.bg, colors.sheet ?? colors.bg].map((surface) => blend(surface, colors.text, CODE_TINT))),
+    inlineCode,
+    chatInlineCode: blend(inlineCode, colors.text, boost),
     surfaces,
-    narrowSheetSolid: solidity(chat, colors.sheet ?? colors.bg, scene, 0.88),
     paneSolid: solidity(chat, colors.bg, scene, 0.55),
     greetingSolid: solidity([needs(colors.text, 3)], colors.bg, scene, 0),
   };
@@ -126,7 +135,7 @@ export function variables(look: Look): { root: Vars; frame: Vars; codePage: Vars
   const c = theme.colors;
   const T = c.text;
   const dark = theme.mode === 'dark';
-  const { muted: M, accentText: At, onAccent, inlineCode, surfaces } = shades(look);
+  const { muted: M, chatMuted, accentText: At, onAccent, inlineCode, surfaces } = shades(look);
   const accentHover = blend(A, T, 0.12);
   const raised = c.sheet ?? c.side;
   const root: Vars = {};
@@ -142,6 +151,7 @@ export function variables(look: Look): { root: Vars; frame: Vars; codePage: Vars
   set(['fill-primary-layer'], a(c.bg, 10));
   set(['on-primary'], c.bg);
   set(MUTED_VARIABLES.map((n) => n.slice(6)), M);
+  root[CHAT_MUTED] = chatMuted;
   set(['text-disabled', 'text-button-disabled', 'text-button-icon-disabled'], a(T, 40));
   set(['text-accent', 'text-link-color', 'chat-composer-link', 'chat-composer-link-hover', 'prose-marker-color'], At);
   for (const [name, value] of Object.entries(STATUS_TEXT)) set([name], readable(value, surfaces));

@@ -18,5 +18,5 @@ export const paper: Theme = {
   textSize: 16,
   lineHeight: 1.68,
   headingWeight: 600,
-  defaults: { scene: 'paper', accents: ['#0f6283', '#a8482c', '#2c6e49', '#5d4a94'], width: 720, dim: 0, motion: 0 },
+  defaults: { scene: 'paper', accents: ['#0f6283', '#a8482c', '#2c6e49', '#5d4a94'], width: 720, dim: 0, through: 0.38, motion: 0 },
 };

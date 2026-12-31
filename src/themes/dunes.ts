@@ -18,5 +18,5 @@ export const dunes: Theme = {
   textSize: 16,
   lineHeight: 1.68,
   headingWeight: 500,
-  defaults: { scene: 'dunes', accents: ['#eba676', '#e58f87', '#cfc08a', '#c9a3bd'], width: 700, dim: 0, motion: 0.6 },
+  defaults: { scene: 'dunes', accents: ['#eba676', '#e58f87', '#cfc08a', '#c9a3bd'], width: 700, dim: 0, through: 0.34, motion: 0.6 },
 };
