@@ -48,8 +48,9 @@ function setup({ hz = 60, visible = true, focused = true } = {}) {
 const steps = (draws: { time: number }[]) => draws.slice(1).map((d, i) => d.time - draws[i]!.time);
 
 describe('loop', () => {
-  for (const hz of [60, 144]) {
-    it(`draws 28 to 30 times in a second on a ${hz} Hz screen`, () => {
+  // A drawing waits for the screen's next frame, so on some screens fewer of them fit into a second.
+  for (const [hz, least] of [[60, 28], [75, 25], [100, 25], [144, 28], [165, 25]] as const) {
+    it(`draws ${least} to 30 times in a second on a ${hz} Hz screen`, () => {
       const { loop, draws, run } = setup({ hz });
       loop.setMotion(1);
       loop.redraw();
@@ -57,7 +58,7 @@ describe('loop', () => {
       const first = draws.length;
       run(1000);
       for (const count of [first, draws.length - first]) {
-        expect(count).toBeGreaterThanOrEqual(28);
+        expect(count).toBeGreaterThanOrEqual(least);
         expect(count).toBeLessThanOrEqual(30);
       }
     });

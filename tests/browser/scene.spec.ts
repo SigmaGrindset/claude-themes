@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
-import { test, expect, pixels, type ClaudePage } from './claude';
+import { THEME_IDS } from '../../src/themes/types';
+import { test, expect, fontsAreLoaded, pixels, type ClaudePage } from './claude';
 
 const BG = 'rgb(207, 220, 226)';
 const CLEAR = 'rgba(0, 0, 0, 0)';
@@ -11,6 +12,7 @@ const OFF = { on: false, theme: 'paper', tweaks: {} };
 const AREA = { x: 292, y: 440, width: 36, height: 260 };
 /** On New chat, above the greeting: the part of the window where the northern lights are. */
 const SKY = { x: 292, y: 60, width: 972, height: 180 };
+const WHOLE_WINDOW = { x: 0, y: 0, width: 1280, height: 720 };
 const SLOW = { timeout: 15_000 };
 test.describe.configure({ timeout: 90_000 });
 
@@ -42,7 +44,7 @@ const expectMoving = async (page: Page, area = AREA) => {
 };
 
 /** Waits until the picture stands still, then checks that it stays that way. */
-const expectStill = async (page: Page, area = AREA) => {
+const expectStill = async (page: Page, area = AREA, ms = 1200) => {
   let last = await pictureOf(page, area);
   await expect
     .poll(async () => {
@@ -51,7 +53,7 @@ const expectStill = async (page: Page, area = AREA) => {
       return previous.equals(last);
     }, SLOW)
     .toBe(true);
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(ms);
   expect(last.equals(await pictureOf(page, area))).toBe(true);
 };
 
@@ -149,6 +151,30 @@ test('the scene stands still with motion 0', async ({ claude }) => {
   await claude.page.waitForTimeout(1000);
   expect(before.equals(await pictureOf(claude.page))).toBe(true);
 });
+
+for (const theme of ['minimal', 'paper']) {
+  test(`nothing on the page changes for 5 seconds with ${theme} as it comes`, async ({ claude }) => {
+    const { page } = claude;
+    await claude.save({ on: true, theme, tweaks: {} });
+    await claude.open('new');
+    await expect(canvasOf(page)).toBeVisible(SLOW);
+    await fontsAreLoaded(page);
+    await expectStill(page, WHOLE_WINDOW, 5000);
+  });
+}
+
+for (const theme of THEME_IDS) {
+  test(`nothing on the page changes for 5 seconds with ${theme} at full motion while unfocused`, async ({ claude }) => {
+    const { page } = claude;
+    await claude.save({ on: true, theme, tweaks: { [theme]: { motion: 2 } } });
+    await claude.open('new');
+    await expect(canvasOf(page)).toBeVisible(SLOW);
+    await fontsAreLoaded(page);
+    await expectMoving(page, WHOLE_WINDOW);
+    await page.evaluate(() => document.documentElement.setAttribute('data-ct-test-unfocused', ''));
+    await expectStill(page, WHOLE_WINDOW, 5000);
+  });
+}
 
 test('the scene follows a change to reduced motion while the tab is open, but not once the user has set the motion', async ({ claude }) => {
   const { page } = claude;

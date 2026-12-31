@@ -11,7 +11,8 @@
     "types": "tsc --noEmit",
     "test": "vitest run",
     "test:browser": "wxt build --mode test && playwright test",
-    "check": "npm run lint && npm run types && npm test && npm run test:browser"
+    "check": "npm run lint && npm run types && npm test && npm run test:browser",
+    "speed": "node --experimental-strip-types scripts/speed.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",

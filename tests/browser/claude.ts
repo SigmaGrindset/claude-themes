@@ -1,9 +1,9 @@
 import { test as base, chromium, expect, type BrowserContext, type Page, type Worker } from '@playwright/test';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 import type { Rgb } from '../../src/color';
 import type { HookName } from '../../src/page/hooks';
+import { newProfile } from './profile';
 
 /** `code` is claude.ai/code, which has a frame of its own, and `login` has none. The others share one. */
 export type Kind = 'chat' | 'new' | 'other' | 'code' | 'login';
@@ -514,18 +514,6 @@ export const copyIsWritten = () => {
     return false;
   }
 };
-
-/**
- * A new browser profile that already says the Windows password isn't blank. Without that, full Chromium checks by signing in
- * with an empty password, and Windows locks the account after a few of those. The answer has to be newer than the last password change.
- */
-async function newProfile(): Promise<string> {
-  const profile = await mkdtemp(path.join(tmpdir(), 'claude-themes-profile-'));
-  const microsecondsSince1601 = `${Date.now() + 11_644_473_600_000}000`;
-  const state = { password_manager: { os_password_blank: false, os_password_last_changed: microsecondsSince1601 } };
-  await writeFile(path.join(profile, 'Local State'), JSON.stringify(state));
-  return profile;
-}
 
 /** Playwright hides scrollbars, and with them the room claude.ai keeps for one on each side of the chat. */
 const SHOW_SCROLLBARS = ['--hide-scrollbars'];
