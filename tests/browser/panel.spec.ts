@@ -5,7 +5,7 @@ import { shades } from '../../src/page/variables';
 import { LIMITS } from '../../src/settings';
 import { defaultLook, themes } from '../../src/themes';
 import { THEME_IDS, type ThemeId } from '../../src/themes/types';
-import { test, expect, fontsAreLoaded, pixels, RENAMED, rgb, rowHtml, type ClaudePage } from './claude';
+import { test, expect, fontsAreLoaded, pixels, RENAMED, rgb, rowHtml, type ClaudePage, type PageOptions } from './claude';
 
 const SLOW = { timeout: 15_000 };
 test.describe.configure({ timeout: 90_000 });
@@ -995,6 +995,11 @@ test.describe('the place of the Theme button', () => {
     const { x, y, width, height } = await box(buttonOf(page));
     return Math.abs(page.viewportSize()!.width - 16 - x - width) < 0.1 && Math.abs((await box(composer(page))).y - ROOM - y - height) < 0.1;
   };
+  /** With a message box that is wider than the messages, so that there is room above it but not in the corner. */
+  const openWide = async (claude: ClaudePage, options: PageOptions = {}) => {
+    await claude.open('chat', options);
+    await claude.page.addStyleTag({ content: '#root [data-chat-input-container]{width:100% !important}' });
+  };
   const expectCorner = (page: Page) => expect.poll(async () => (await buttonOf(page).isVisible()) && inCorner(page), SLOW).toBe(true);
   const expectAbove = (page: Page) => expect.poll(async () => (await buttonOf(page).isVisible()) && aboveBox(page), SLOW).toBe(true);
   const expectHidden = async (page: Page) => {
@@ -1017,21 +1022,14 @@ test.describe('the place of the Theme button', () => {
     }
   });
 
-  test('beside the message box it is in the corner, and in Minimal it is above the box', async ({ claude }) => {
+  test('beside the message box it is in the corner', async ({ claude }) => {
     const { page } = claude;
     await claude.resize(1500);
-    for (const id of ['aurora', 'paper', 'dunes'] as const) {
+    for (const id of THEME_IDS) {
       await claude.save(settings(id));
       await claude.open('chat');
       await expectCorner(page);
     }
-    await claude.save(settings('minimal'));
-    await claude.open('chat');
-    await expectAbove(page);
-    const list = await box(page.locator('[data-testid=transcript-list]'));
-    expect((await box(buttonOf(page))).x).toBeGreaterThanOrEqual(list.x + list.width);
-    await claude.open('new');
-    await expectCorner(page);
   });
 
   test('it hides where it would lie over the messages, and the toolbar icon still works', async ({ claude }) => {
@@ -1045,7 +1043,7 @@ test.describe('the place of the Theme button', () => {
       await close(page).click();
       await expectHidden(page);
       await claude.resize(1500);
-      await (id === 'minimal' ? expectAbove : expectCorner)(page);
+      await expectCorner(page);
     }
   });
 
@@ -1122,7 +1120,7 @@ test.describe('the place of the Theme button', () => {
   test('it moves with the message box when a long text makes it grow, in the same frame', async ({ claude }) => {
     const { page } = claude;
     await claude.resize(1500);
-    await claude.open('chat');
+    await openWide(claude);
     await expectAbove(page);
     const gaps = await page.evaluate(async () => {
       const button = document.querySelector('#ct-panel')!.shadowRoot!.querySelector('.open')!;
@@ -1165,11 +1163,11 @@ test.describe('the place of the Theme button', () => {
   test('it stays above a notice at the message box, and hides when there is no room left below the title bar', async ({ claude }) => {
     const { page } = claude;
     await claude.resize(1500);
-    await claude.open('chat', { notice: true });
+    await openWide(claude, { notice: true });
     const notice = page.locator('[data-testid=notice-region-slot-shift]');
     await expect.poll(async () => (await box(notice)).y - (await box(buttonOf(page))).y - (await box(buttonOf(page))).height, SLOW).toBeCloseTo(ROOM, 1);
 
-    await claude.open('chat');
+    await openWide(claude);
     await claude.resize(1500, 200);
     await expectAbove(page);
     await claude.resize(1500, 160);
@@ -1179,7 +1177,7 @@ test.describe('the place of the Theme button', () => {
   test('it finds its place when the message box comes long after the page', async ({ claude }) => {
     const { page } = claude;
     await claude.resize(1500);
-    await claude.open('chat', {
+    await openWide(claude, {
       script: `const holder = document.querySelector('[data-chat-input-container]'); const parent = holder.parentNode; holder.remove();
         window.bring = () => parent.append(holder);`,
     });
@@ -1196,7 +1194,7 @@ test.describe('the place of the Theme button', () => {
       const form = page.locator('[data-composer-card-holder]');
       const gap = async () => (await box(form)).y - (await box(buttonOf(page))).y - (await box(buttonOf(page))).height;
       await claude.resize(1500);
-      await claude.open('chat', { without });
+      await openWide(claude, { without });
       await expect(buttonOf(page)).toBeVisible();
       await expect.poll(gap, SLOW).toBeCloseTo(ROOM, 1);
       await page.locator('.composer-row').evaluate((row) => (row.style.height = '200px'));
@@ -1221,7 +1219,7 @@ test.describe('the place of the Theme button', () => {
   test('it follows the page to another page, and a change of the width', async ({ claude }) => {
     const { page } = claude;
     await claude.resize(1500);
-    await claude.open('chat');
+    await openWide(claude);
     await expectAbove(page);
     await claude.goTo('new');
     await expectCorner(page);
@@ -1285,7 +1283,7 @@ test.describe('the place of the Theme button', () => {
     const { page } = claude;
     await claude.resize(1500);
     await claude.open('chat');
-    await expectAbove(page);
+    await expectCorner(page);
     // By then the page has been checked for missing parts, which asks for the message box too.
     await page.waitForTimeout(3000);
     const row = rowHtml({ from: 'claude', html: '<p>A streamed line.</p>' }, 9);

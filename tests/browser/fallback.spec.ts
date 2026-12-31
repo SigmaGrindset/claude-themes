@@ -145,7 +145,6 @@ test.describe('a part that claude.ai has renamed', () => {
       await expectLost(page, 'scroller');
       await expect(scene(page)).toBeHidden();
       const { x, y, height } = await boxOf(page, '[data-cds=ChatComposer]');
-      if (theme === 'minimal') return expectSolid(page, theme, { ...BESIDE, height: y - BESIDE.y }); // Its message box is as wide as the page.
       await expectSolid(page, theme, BESIDE);
       // Right beside the message box, where the sheet would be.
       await expectSolid(page, theme, { x: x - 50, y, width: 20, height });

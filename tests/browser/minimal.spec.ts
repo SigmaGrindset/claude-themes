@@ -15,7 +15,6 @@ const TITLE_BAR = '[data-testid=chat-header]';
 const PANE = '[data-claude-chat-column]';
 const SIDE_PANE = '[data-testid=chat-side-pane]';
 const ACTIVITY = '[data-testid=activity-panel]';
-const HOLDER = '[data-chat-input-container]';
 const BOX = '[data-cds=ChatComposer]';
 const CARD = '[data-cds-part=composer-card]';
 const ROW = '[data-testid=transcript-row]';
@@ -206,14 +205,19 @@ test.describe('the chat', () => {
 });
 
 test.describe('the message box', () => {
-  test('is one square box at the bottom of the chat, with 10px around it and an accent line while it has the focus', async ({ claude }) => {
+  test('is one square box in line with the content of the messages, 10px above the end of the chat, with an accent line while it has the focus', async ({ claude }) => {
     const { page } = claude;
-    await open(claude, 'chat', { messages: longChat });
-    for (const width of [1500, 900, 500]) {
+    await open(claude, 'chat', { messages: [...longChat, reply(codeCard)] });
+    // The labels are next to the content, or above it where there is little room.
+    for (const [width, gutter] of [[1500, GUTTER], [900, 0], [620, GUTTER], [619, 0], [500, 0]] as const) {
       await claude.resize(width);
-      const pane = await edgesOf(page, PANE);
+      const row = await edgesOf(page, ROW);
+      const code = await page.locator('[data-not-prose] > [role=group]').last().evaluate((el) => [el.getBoundingClientRect().left, el.getBoundingClientRect().right]);
+      const { left, right, bottom } = await edgesOf(page, BOX);
+      expect([left, right], `at ${width}px`).toEqual([row.left + gutter, row.right]);
+      expect([left, right], `code at ${width}px`).toEqual(code);
       // The pane's own line is 1px.
-      expect(await edgesOf(page, BOX), `at ${width}px`).toMatchObject({ left: pane.left + 11, right: pane.right - 11, bottom: pane.bottom - 11 });
+      expect(bottom, `at ${width}px`).toBe((await edgesOf(page, PANE)).bottom - 11);
       await expectTile(page, BOX, colors.field);
     }
     expect([await claude.style(CARD, 'background-color'), await claude.style(CARD, 'box-shadow')]).toEqual([CLEAR, 'none']);
@@ -221,28 +225,38 @@ test.describe('the message box', () => {
     await expectTile(page, BOX, colors.field, parseHex(themes.minimal.defaults.accents[0]));
   });
 
-  test('hides the messages that scroll under it, out to the lines of the chat, and they fade out above it', async ({ claude }) => {
+  for (const width of [560, 1100]) {
+    test(`is in line with the content at a chat width of ${width}px`, async ({ claude }) => {
+      await open(claude, 'chat', { messages: SHORT_CHAT }, { width });
+      const row = await edgesOf(claude.page, ROW);
+      expect(row.right - row.left).toBe(width);
+      expect(await edgesOf(claude.page, BOX)).toMatchObject({ left: row.left + GUTTER, right: row.right });
+    });
+  }
+
+  test('hides the messages that scroll under it and below it, and has no band of color beside it', async ({ claude }) => {
     const { page } = claude;
-    const FADE = 24;
-    await open(claude, 'chat', { messages: [reply('<div style="height:3000px;margin:0 -400px;background:rgb(255, 0, 0)"></div>')] });
-    // It lies over the end of the fade, and is no part of the page.
-    await page.locator('#ct-panel .open').evaluate((button) => (button.style.opacity = '0'));
+    const RED = 'rgb(255, 0, 0)';
+    await open(claude, 'chat', { messages: [reply(`<div style="height:3000px;margin:0 -400px;background:${RED}"></div>`)] });
     for (const width of [1500, 500]) {
       await claude.resize(width);
       await scrollTo(page, 0.5);
       const pane = await edgesOf(page, PANE);
-      const { top } = await edgesOf(page, HOLDER);
-      // Up to the scrollbar.
-      const seen = await pixels(page, { x: pane.left + 1, y: top, width: pane.right - pane.left - 12, height: pane.bottom - 1 - top });
-      for (const x of [0, 9, seen[0]!.length - 1]) {
-        const reds = seen.slice(0, FADE).map((row) => rgb(row[x]!)[0]);
-        expect(reds[0], `top row at ${x}`).toBeGreaterThan(240);
-        expect(reds, `going down at ${x}`).toEqual([...reds].sort((a, b) => b - a));
-      }
       const box = await edgesOf(page, BOX);
-      const beside = seen.slice(FADE).flatMap((row) => [...row.slice(0, 10), ...row.slice(box.right - pane.left)]);
-      expectBlend([...beside, ...seen.slice(-10).flat()], parseHex(colors.bg));
+      const seen = await pixels(page, { x: box.left - 10, y: box.top - 10, width: box.right - box.left + 20, height: pane.bottom - 1 - box.top + 10 });
+      const inside = (row: string[]) => row.slice(10, -10);
+      expect(new Set(seen.slice(0, 10).flatMap(inside)), `above it at ${width}px`).toEqual(new Set([RED]));
+      expect(new Set(seen.map((row) => row[0])), `beside it at ${width}px`).toEqual(new Set([RED]));
+      expect(seen.slice(10).flatMap(inside), `in it at ${width}px`).not.toContain(RED);
+      expectBlend(seen.slice(-10).flatMap(inside), parseHex(colors.bg));
     }
+  });
+
+  test('has a notice above it on a surface of its own, so no message shows through', async ({ claude }) => {
+    const { page } = claude;
+    await open(claude, 'chat', { messages: longChat, notice: true });
+    await scrollTo(page, 0.5);
+    expect(await claude.style('[data-testid=notice-region-slot-shift]', 'background-color')).toBe(css(colors.side));
   });
 });
 
@@ -404,7 +418,9 @@ test.describe('next to the chat', () => {
     expect(await edgesOf(page, TITLE_BAR)).toMatchObject({ left: 298, right: 1495 });
     expect(await edgesOf(page, PANE)).toEqual({ left: 298, top: 55, right: 1215, bottom: 895 });
     expect(await edgesOf(page, ACTIVITY)).toEqual({ left: 1220, top: 55, right: 1495, bottom: 895 });
-    expect(await edgesOf(page, BOX)).toMatchObject({ left: 309, right: 1204 });
+    const row = await edgesOf(page, ROW);
+    expect(row.right).toBeLessThan(1215);
+    expect(await edgesOf(page, BOX)).toMatchObject({ left: row.left + GUTTER, right: row.right });
     await expectTile(page, ACTIVITY, colors.side);
     await expectTile(page, PANE, colors.bg);
     await page.locator(ACTIVITY).evaluate((el) => el.toggleAttribute('inert', true));

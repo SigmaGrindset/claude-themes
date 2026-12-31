@@ -26,6 +26,8 @@ const LABELS = { width: 72, from: 560 };
 const TEXT_START = 4;
 /** Messages fade out over this much of the area that holds the message box, right above the box. */
 const FADE = 24;
+/** Between the message box and the end of the chat, in a theme without a sheet. */
+const BELOW_BOX = 10;
 /** claude.ai's room between the greeting and the message box. */
 const BELOW_GREETING = 24;
 /** The patch behind the greeting fades out over this much, so it ends above the message box. */
@@ -180,8 +182,11 @@ function tiles(look: Look): string[] {
 
     // claude.ai pulls the chat up under the title bar. The margin at its right is for the activity panel, so that one stays.
     `${inChat(h.scroller)}{${important({ 'margin-top': `${GAP}px`, 'padding-top': '0', background: seeThrough(bg, shades(look).paneSolid) })}}`,
-    // The room on both sides of the message box is the gutters for the scrollbar, so it is only there where scrollbars take room. Below the box it always is.
-    `${inChat(h.composerHolder)}{${important({ width: '100%', 'padding-bottom': `${GUTTER}px` })};${fadesInto(bg, GUTTER)}}`,
+    // The message box starts where the text does, next to the room for the labels. Here `100%` is the scrolling area.
+    `${inChat(h.composerHolder)}{${important({ 'padding-left': fromWidth(LABELS.from + 2 * (MARGIN - GUTTER), `${LABELS.width}px`), 'padding-bottom': `${BELOW_BOX}px` })};${fadesInto(bg, 0)}}`,
+    // The box is solid itself. Below it, a strip in the page color hides what scrolls there.
+    `${inChat(`${h.composerHolder}:has(${h.composer})`)}{border-image:none !important;background:linear-gradient(${bg}, ${bg}) right bottom / calc(100% - ${fromWidth(LABELS.from, `${LABELS.width}px`)}) ${BELOW_BOX}px no-repeat !important}`,
+    `${inChat(BOX_NOTICES)}{${solid(raised(theme))}}`,
     ...oneBox(look, inChat),
 
     `${SIDE_PANE}{margin-left:${GAP}px !important}`,
