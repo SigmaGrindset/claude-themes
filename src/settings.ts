@@ -120,9 +120,9 @@ export function createStore(guard: Guard) {
         await browser.storage.local.set({ [STORAGE_KEY]: value });
         saved = value;
       } catch (error) {
-        if (connected()) throw error;
         // The change is already in the copy, and would show for a moment after a refresh.
         writeCopy(saved);
+        if (connected()) throw error;
         notify();
       }
     })();
@@ -151,8 +151,9 @@ export function createStore(guard: Guard) {
 
   browser.storage.onChanged.addListener(
     guard((changes, area) => {
-      if (area !== 'local' || !changes[STORAGE_KEY] || waiting) return;
+      if (area !== 'local' || !changes[STORAGE_KEY]) return;
       const incoming = clean(changes[STORAGE_KEY].newValue);
+      if (waiting) return void (saved = incoming);
       if (!loaded) {
         newer = incoming;
         if (kept.length) return;

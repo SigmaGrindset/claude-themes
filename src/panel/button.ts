@@ -58,8 +58,7 @@ export function createButton(guard: Guard, open: () => void) {
     if (!wanted) return;
     const messageBox = findMessageBox();
     // One by one, because a single selector for all of them takes 10ms on a long chat.
-    // The button itself gets another width when its font arrives.
-    const sized = [element, messageBox, ...AROUND_BOX.map((selector) => document.querySelector(selector))].filter((part) => part !== null);
+    const sized = [messageBox, ...AROUND_BOX.map((selector) => document.querySelector(selector))].filter((part) => part !== null);
     if (sized.length !== observed.length || sized.some((part, i) => part !== observed[i])) {
       sizes.disconnect();
       for (const part of sized) sizes.observe(part);
@@ -70,8 +69,11 @@ export function createButton(guard: Guard, open: () => void) {
     if (bottom !== null) element.style.bottom = `${bottom}px`;
   };
   const sizes = new ResizeObserver(guard(place));
+  /** The button gets another width when its font arrives. In one observer with the parts above, Chrome would send the page an error when they are replaced. */
+  const ownSize = new ResizeObserver(guard(place));
 
   const dispose = () => {
+    ownSize.disconnect();
     sizes.disconnect();
     observed = [];
   };
@@ -80,7 +82,10 @@ export function createButton(guard: Guard, open: () => void) {
     element,
     show(next: boolean) {
       wanted = next;
-      if (wanted) return place();
+      if (wanted) {
+        ownSize.observe(element);
+        return place();
+      }
       element.style.visibility = 'hidden';
       dispose();
     },

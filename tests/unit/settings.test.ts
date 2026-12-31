@@ -416,6 +416,19 @@ describe('store', () => {
       expect(onError).not.toHaveBeenCalled();
     });
 
+    it('leaves in the copy what another tab has saved while a change was waiting', async () => {
+      const store = await open();
+      setTheme(store, 'aurora');
+      setTheme(store, 'dunes');
+      await flush();
+      await storage().set({ settings: on('minimal') });
+      await flush();
+      disconnect();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(store.current).toEqual(on('dunes'));
+      expect(await kept()).toEqual([on('minimal'), on('minimal')]);
+    });
+
     it('notices it when the connection goes right before the save, and tells the listeners again', async () => {
       const store = await open();
       const heard: boolean[] = [];
@@ -445,7 +458,7 @@ describe('store', () => {
     });
   });
 
-  it('takes a save that fails while the extension is there for an error', async () => {
+  it('takes a save that fails while the extension is there for an error, and takes the change back out of the copy', async () => {
     const onError = vi.fn();
     const store = createStore(createGuard(onError));
     await store.load();
@@ -453,6 +466,7 @@ describe('store', () => {
     store.update((s) => ({ ...s, on: false }));
     await flush();
     expect(onError).toHaveBeenCalledExactlyOnceWith(new Error('disk full'));
+    expect(JSON.parse(copy.get('claude-themes')!)).toEqual(FIRST_RUN);
   });
 
   it('calls listeners through the guard', () => {
