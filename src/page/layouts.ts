@@ -184,7 +184,7 @@ function tiles(look: Look): string[] {
     `${inChat(h.scroller)}{${important({ 'margin-top': `${GAP}px`, 'padding-top': '0', background: seeThrough(bg, shades(look).paneSolid) })}}`,
     // The message box starts where the text does, next to the room for the labels. Here `100%` is the scrolling area.
     `${inChat(h.composerHolder)}{${important({ 'padding-left': fromWidth(LABELS.from + 2 * (MARGIN - GUTTER), `${LABELS.width}px`), 'padding-bottom': `${BELOW_BOX}px` })};${fadesInto(bg, 0)}}`,
-    // The box is solid, so what scrolls under it is only seen below it.
+    // The box is solid itself. Below it, a strip in the page color hides what scrolls there.
     `${inChat(`${h.composerHolder}:has(${h.composer})`)}{border-image:none !important;background:linear-gradient(${bg}, ${bg}) right bottom / calc(100% - ${fromWidth(LABELS.from, `${LABELS.width}px`)}) ${BELOW_BOX}px no-repeat !important}`,
     `${inChat(BOX_NOTICES)}{${solid(raised(theme))}}`,
     ...oneBox(look, inChat),
