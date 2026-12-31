@@ -74,10 +74,15 @@ export function resolve(settings: Settings, reducedMotion: boolean): Look | null
   };
 }
 
+/** False in a tab that is older than the extension. Loading a new build cuts such a tab off until it is refreshed, and every save fails there. */
+const connected = () => browser.runtime?.id !== undefined;
+
 const same = (a: Settings, b: Settings) => JSON.stringify(a) === JSON.stringify(b);
 
 export function createStore(guard: Guard) {
   let current: Settings = FIRST_RUN;
+  /** What storage has, as far as this tab knows. */
+  let saved: Settings = FIRST_RUN;
   let hadCopy = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let waiting = false;
@@ -91,9 +96,9 @@ export function createStore(guard: Guard) {
   const notify = () => listeners.forEach((listener) => listener(current));
 
   /** Reading or writing local storage can be blocked. Then there is simply no copy. */
-  const writeCopy = () => {
+  const writeCopy = (settings: Settings) => {
     try {
-      const text = JSON.stringify(current);
+      const text = JSON.stringify(settings);
       if (localStorage.getItem(COPY_KEY) !== text) localStorage.setItem(COPY_KEY, text);
     } catch {
       // No copy this time.
@@ -102,8 +107,8 @@ export function createStore(guard: Guard) {
 
   const adopt = (next: Settings, alwaysNotify: boolean) => {
     const changed = !same(next, current);
-    current = next;
-    writeCopy();
+    current = saved = next;
+    writeCopy(current);
     if (changed || alwaysNotify) notify();
   };
 
@@ -111,7 +116,15 @@ export function createStore(guard: Guard) {
     waiting = false;
     const value = current;
     guard(async () => {
-      await browser.storage.local.set({ [STORAGE_KEY]: value });
+      try {
+        await browser.storage.local.set({ [STORAGE_KEY]: value });
+        saved = value;
+      } catch (error) {
+        if (connected()) throw error;
+        // The change is already in the copy, and would show for a moment after a refresh.
+        writeCopy(saved);
+        notify();
+      }
     })();
     timer = setTimeout(
       guard(() => {
@@ -152,6 +165,10 @@ export function createStore(guard: Guard) {
     get current() {
       return current;
     },
+    /** While this is false, a change only shows in this tab, and only until it is refreshed. */
+    get connected() {
+      return connected();
+    },
     start(): Settings | null {
       try {
         const raw = localStorage.getItem(COPY_KEY);
@@ -172,8 +189,9 @@ export function createStore(guard: Guard) {
       newer = null;
       if (!kept.length) return adopt(base, !hadCopy);
       const shown = current;
+      saved = base;
       current = kept.splice(0).reduce((settings, change) => clean(change(settings)), base);
-      writeCopy();
+      writeCopy(current);
       if (!same(current, shown)) notify();
       save();
     },
@@ -181,7 +199,8 @@ export function createStore(guard: Guard) {
       const next = clean(change(current));
       if (same(next, current)) return;
       current = next;
-      writeCopy();
+      if (!connected()) return notify();
+      writeCopy(current);
       notify();
       if (loaded) save();
       else kept.push(change);

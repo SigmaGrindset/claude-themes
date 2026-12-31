@@ -69,7 +69,7 @@ export const h = Object.fromEntries(Object.entries(hooks).map(([name, hook]) => 
 /** On the root element: the names of the hooks that match nothing on this page, although they should. */
 export const LOST = 'data-ct-lost';
 const lost = (name: HookName) => `[${LOST}~=${name}]`;
-/** Chrome looks for what is in a `:has` from the end of the page, and does it again for each part that a reply gets. The message box is found at once there, the chat page only after all messages. */
+/** Chrome looks for what is in a `:has` from the end of the page, and does it again for each part that a reply gets. The message box is found at once there, the chat page only after all messages. So the second `:has` is what counts, and the first one only makes it fast. */
 const HAS_CHAT = `:is(:has(${h.chatPage} ${h.composerHolder}), :has(${h.chatPage}))`;
 /** The root element while the page is one that shows the scene. Without these parts, text would be on the bare scene. */
 export const ROOT_WITH_SCENE = `${ROOT}:is(${HAS_CHAT}:not(${lost('scroller')}), :has(${h.newPage}):not(${lost('greeting')}, ${lost('composer')}))`;

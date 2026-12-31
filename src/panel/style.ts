@@ -64,7 +64,7 @@ select{appearance:none;display:block;width:100%;padding:4px 26px 4px 9px;border:
 
 .note{margin-bottom:14px}
 .problem{color:${muted}}
-.problem:has(>.report:not([hidden])){margin-top:10px}
+.problem:has([role=status]>:not(:empty)){margin-top:10px}
 .foot{display:flex;justify-content:space-between;margin-top:10px;padding-top:11px;border-top:${line}}
 .quiet{padding:3px 0;color:${muted}}
 .report{padding:0;text-decoration:underline}

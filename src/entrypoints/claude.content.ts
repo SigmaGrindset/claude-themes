@@ -42,6 +42,7 @@ export default defineContentScript({
       check.watch(look !== null);
     };
 
+    // Only the tests send 'save-report'.
     browser.runtime.onMessage.addListener((message) => {
       if (message === 'toggle-panel' && !failed) return guard(panel.toggle)();
       if (message === 'toggle-panel' || message === 'save-report') report();

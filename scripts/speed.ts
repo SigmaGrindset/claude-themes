@@ -47,7 +47,7 @@ const printRow = (cells: string[]) => console.log(cells.map((cell, i) => cell.pa
 
 async function run() {
   const script = await bundle();
-  printRow(['Chip', 'Scene', 'Median ms', 'Limit']);
+  printRow(['Chip', 'Scene', 'Median ms', 'Limit', 'Result']);
   let last = '';
   for (const flag of CHIPS) {
     const { chip, times } = await measureOn(flag, script);

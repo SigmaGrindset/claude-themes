@@ -361,6 +361,100 @@ describe('store', () => {
     expect(JSON.parse(copy.get('claude-themes')!)).toEqual(on('paper'));
   });
 
+  describe('in a tab that is older than the extension', () => {
+    const onError = vi.fn();
+    const fail = () => {
+      throw new Error('Extension context invalidated.');
+    };
+    /** As Chrome does it: there is no id anymore, and each call throws. */
+    const disconnect = () => {
+      vi.spyOn(fakeBrowser.runtime, 'id', 'get').mockReturnValue(undefined as never);
+      vi.spyOn(storage(), 'set').mockImplementation(fail);
+    };
+    const open = async () => {
+      onError.mockClear();
+      await storage().set({ settings: on('paper') });
+      const store = createStore(createGuard(onError));
+      await store.load();
+      return store;
+    };
+    const setTheme = (store: Awaited<ReturnType<typeof open>>, theme: Settings['theme']) => store.update((s) => ({ ...s, theme }));
+    /** The page's copy and storage. */
+    const kept = async () => [JSON.parse(copy.get('claude-themes')!), await saved()];
+
+    it('shows every change and keeps none', async () => {
+      const store = await open();
+      const heard: string[] = [];
+      store.subscribe((s) => void heard.push(s.theme));
+      disconnect();
+      // From a newer tab.
+      copy.set('claude-themes', JSON.stringify(on('minimal')));
+      for (const theme of ['aurora', 'dunes'] as const) setTheme(store, theme);
+      await vi.advanceTimersByTimeAsync(1000);
+      pagehide.forEach((f) => f());
+      await flush();
+      expect(heard).toEqual(['aurora', 'dunes']);
+      expect(await kept()).toEqual([on('minimal'), on('paper')]);
+      expect(store.connected).toBe(false);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it.each<[string, () => unknown]>([
+      ['its turn comes', () => vi.advanceTimersByTimeAsync(200)],
+      ['the page goes away', () => pagehide.forEach((f) => f())],
+    ])('takes a waiting change back out of the copy when %s', async (_, happens) => {
+      const store = await open();
+      setTheme(store, 'aurora');
+      setTheme(store, 'dunes');
+      await flush();
+      disconnect();
+      setTheme(store, 'minimal');
+      await happens();
+      await flush();
+      expect(store.current).toEqual(on('minimal'));
+      expect(await kept()).toEqual([on('aurora'), on('aurora')]);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('notices it when the connection goes right before the save, and tells the listeners again', async () => {
+      const store = await open();
+      const heard: boolean[] = [];
+      store.subscribe(() => void heard.push(store.connected));
+      vi.spyOn(storage(), 'set').mockImplementation(() => {
+        disconnect();
+        return fail();
+      });
+      setTheme(store, 'aurora');
+      await flush();
+      expect(heard).toEqual([true, false]);
+      expect(store.current).toEqual(on('aurora'));
+      expect(await kept()).toEqual([on('paper'), on('paper')]);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('also takes a change back that was made before load finished', async () => {
+      await storage().set({ settings: on('paper') });
+      const store = createStore(guard);
+      const loading = store.load();
+      setTheme(store, 'aurora');
+      disconnect();
+      await loading;
+      await flush();
+      expect(store.current).toEqual(on('aurora'));
+      expect(await kept()).toEqual([on('paper'), on('paper')]);
+    });
+  });
+
+  it('takes a save that fails while the extension is there for an error', async () => {
+    const onError = vi.fn();
+    const store = createStore(createGuard(onError));
+    await store.load();
+    vi.spyOn(storage(), 'set').mockRejectedValue(new Error('disk full'));
+    store.update((s) => ({ ...s, on: false }));
+    await flush();
+    expect(onError).toHaveBeenCalledExactlyOnceWith(new Error('disk full'));
+  });
+
   it('calls listeners through the guard', () => {
     const onError = vi.fn();
     const store = createStore(createGuard(onError));

@@ -35,9 +35,11 @@ export function createPage(guard: Guard) {
       () => player.show(null),
     );
 
-  /** Puts our styles on the page if they aren't there, also after the page has replaced the list they are in. */
+  /** Puts our styles on the page if they aren't there, also after the page has replaced the list they are in. Says whether it had to. */
   const keepSheet = () => {
-    if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    if (document.adoptedStyleSheets.includes(sheet)) return false;
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    return true;
   };
 
   return {

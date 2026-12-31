@@ -6,6 +6,7 @@ import { createThumbnails } from './thumbnails';
 
 const SCENE_NAMES: Record<SceneId, string> = { contour: 'Contours', aurora: 'Aurora', paper: 'Cut paper', dunes: 'Dunes', none: 'None' };
 const FONT_NAMES: Record<Look['font'], string> = { theme: 'Theme default', system: 'System', figtree: 'Figtree', literata: 'Literata', mono: 'Plex Mono' };
+const OLD_TAB = 'Claude themes was updated. Refresh this page to save your changes.';
 /** How long a screen reader needs to know a part that has just appeared. */
 const ANNOUNCE_MS = 100;
 
@@ -104,7 +105,12 @@ export function createControls(guard: Guard, store: Store, { close, saveReport }
     ...(Object.keys(SLIDERS) as (keyof typeof SLIDERS)[]).map(slider),
   ];
   const settings = el('div', {}, ...rows.map(({ element }) => element));
-  const note = el('p', { className: 'note' }, "Themes are off. Pick one to turn them back on. The Claude themes icon in Chrome's toolbar opens this panel.");
+  const iconNote = el('span', {}, " The Claude themes icon in Chrome's toolbar opens this panel.");
+  const note = el('p', { className: 'note' }, 'Themes are off. Pick one to turn them back on.', iconNote);
+  /** What isn't themed on this page. */
+  let problems: string[] = [];
+  /** What the line about it says. */
+  let said = '';
   const problem = el('span');
   const report = button('quiet report', saveReport, 'Save page report');
   report.hidden = true;
@@ -113,6 +119,16 @@ export function createControls(guard: Guard, store: Store, { close, saveReport }
     if (reset.ariaDisabled === 'true') return;
     store.update((all) => ({ ...all, tweaks: { ...all.tweaks, [all.theme]: undefined } }));
   }, 'Reset to theme');
+
+  /** One line at most. In a tab that can't save anymore it says only that, because a refresh comes first. */
+  const showProblem = () => {
+    const { connected } = store;
+    const text = !connected ? OLD_TAB : problems.length ? `Not themed on this page: ${problems.join(', ')}.` : '';
+    // Screen readers say it each time it is written.
+    if (text !== said) problem.textContent = said = text;
+    report.hidden = !connected || !problems.length;
+    iconNote.hidden = !connected;
+  };
 
   return {
     element: el(
@@ -134,14 +150,15 @@ export function createControls(guard: Guard, store: Store, { close, saveReport }
       note.hidden = on;
       reset.ariaDisabled = `${!on || !tweaks[theme]}`;
       for (const { show } of rows) show(look);
+      showProblem();
     },
-    /** One line for the parts of the page that aren't themed, if there are any. */
-    showProblems(labels: string[]) {
-      problem.textContent = labels.length ? `Not themed on this page: ${labels.join(', ')}.` : '';
-      report.hidden = !labels.length;
+    /** The parts of the page that aren't themed, or none. */
+    setProblems(labels: string[]) {
+      problems = labels;
+      showProblem();
     },
     /** For a panel that opens with that line: to screen readers it only appears a moment later, so they say it. */
-    announceProblems() {
+    announceProblem() {
       problem.ariaHidden = 'true';
       setTimeout(guard(() => void (problem.ariaHidden = null)), ANNOUNCE_MS);
     },

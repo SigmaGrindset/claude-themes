@@ -1,6 +1,7 @@
 import { parseHTML } from 'linkedom';
-import { describe, expect, it } from 'vitest';
-import { missingHooks } from '../../src/page/check';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createGuard } from '../../src/guard';
+import { createCheck, missingHooks } from '../../src/page/check';
 import type { HookName } from '../../src/page/hooks';
 import { buildPage, codeCard, PATHS, RENAMED, type Kind, type Message, type PageOptions } from '../browser/claude';
 
@@ -115,5 +116,84 @@ describe('where a part is expected', () => {
       document.querySelector('form')!.remove();
       expect(missingHooks(document, PATHS.chat, 1280)).toEqual(messageList.length ? ['messageList'] : []);
     }
+  });
+});
+
+describe('our stylesheet in the list of the page', () => {
+  /** What the page does to the list since the last look. */
+  let thrownOut: boolean;
+  /** When it was put back, in seconds. */
+  let back: number[];
+  let check: ReturnType<typeof createCheck>;
+  const pass = (seconds: number) => vi.advanceTimersByTime(seconds * 1000);
+  const setHidden = (hidden: boolean) => {
+    Object.assign(document, { hidden });
+    document.dispatchEvent(new document.defaultView!.Event('visibilitychange'));
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: 0 });
+    const document = documentOf('chat');
+    vi.stubGlobal('document', Object.defineProperties(document, { hidden: { value: false, writable: true }, readyState: { value: 'complete' } }));
+    vi.stubGlobal('window', globalThis);
+    vi.stubGlobal('location', { pathname: PATHS.chat });
+    vi.stubGlobal('innerWidth', 1280);
+    thrownOut = false;
+    back = [];
+    const keepSheet = () => {
+      if (thrownOut) back.push(Date.now() / 1000);
+      return thrownOut;
+    };
+    check = createCheck(createGuard((error) => { throw error; }), { keepSheet, report: () => {} });
+    check.watch(true);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('is looked for once a second, also long after the page was checked', () => {
+    pass(60);
+    thrownOut = true;
+    pass(1);
+    thrownOut = false;
+    pass(60);
+    thrownOut = true;
+    pass(1);
+    expect(back).toEqual([61, 122]);
+  });
+
+  it('is left out until the next page change by a page that throws it out every time', () => {
+    thrownOut = true;
+    pass(7);
+    // Also when the panel opens.
+    check.now();
+    expect(back).toEqual([1, 2, 3, 4, 5]);
+    check.restart();
+    pass(60);
+    expect(back.slice(5)).toEqual([8, 9, 10, 11, 12]);
+  });
+
+  it('comes back every time on a page that only throws it out now and then', () => {
+    for (let i = 0; i < 20; i++) {
+      thrownOut = true;
+      pass(1);
+      thrownOut = false;
+      pass(4);
+    }
+    expect(back).toHaveLength(20);
+  });
+
+  it('is not looked for while the tab is hidden or themes are off', () => {
+    thrownOut = true;
+    setHidden(true);
+    pass(10);
+    expect(back).toEqual([]);
+    setHidden(false);
+    pass(1);
+    expect(back).toEqual([11]);
+    check.watch(false);
+    pass(10);
+    expect(back).toEqual([11]);
   });
 });

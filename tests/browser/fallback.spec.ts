@@ -416,28 +416,27 @@ test.describe('when the page is checked', () => {
     expect((await seen(page)).map(({ value }) => value)).toEqual(['greeting']);
   });
 
-  test('our styles come back when the page has replaced the list they are in', async ({ claude }) => {
+  test('our styles come back in the middle of a chat when the page has replaced the list they are in', async ({ claude }) => {
     const { page } = claude;
     await claude.save(look('paper'));
     await claude.open('chat');
     await expect(html(page)).toHaveAttribute('data-ct', 'paper');
-    const replace = () =>
-      page.evaluate(() => {
-        const own = new CSSStyleSheet();
-        own.replaceSync('.own{color:red}');
-        document.adoptedStyleSheets = [own];
-        return getComputedStyle(document.documentElement).backgroundColor;
-      });
     const themed = css(themes.paper.colors.bg);
+    // By now the page has been checked, and nothing is planned anymore.
     await wouldReport(page);
-    expect(await replace()).not.toBe(themed);
-    await claude.goTo('new');
-    await expect(html(page)).toHaveCSS('background-color', themed, SLOW);
-    expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(2);
-    // And at once when the panel opens.
-    expect(await replace()).not.toBe(themed);
-    await openPanel(claude);
-    await expect(html(page)).toHaveCSS('background-color', themed);
+    for (const own of [[], ['.own{color:red}']]) {
+      const without = await page.evaluate((texts) => {
+        document.adoptedStyleSheets = texts.map((text) => {
+          const sheet = new CSSStyleSheet();
+          sheet.replaceSync(text);
+          return sheet;
+        });
+        return getComputedStyle(document.documentElement).backgroundColor;
+      }, own);
+      expect(without).not.toBe(themed);
+      await expect(html(page)).toHaveCSS('background-color', themed);
+      expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(own.length + 1);
+    }
   });
 
   test('the check reads no text', async ({ claude }) => {
