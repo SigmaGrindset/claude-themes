@@ -32,7 +32,7 @@ If something goes wrong on a page, the themes turn themselves off there. The too
 
 ## Development
 
-`npm run check` runs the linter, the type check and all tests. The browser tests use a made-up page, never the real site. Install their browser once with `npx playwright install chromium`.
+`npm run check` runs the linter, the type check and all tests. The browser tests use a made-up page, never the real site. Install their browser once with `npx playwright install chromium`. `npm run test:browser -- panel` runs only the browser test files with that name.
 
 `npm run speed` shows how long each background takes to draw, on each graphics chip of your computer.
 
