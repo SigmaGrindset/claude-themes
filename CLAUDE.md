@@ -14,3 +14,21 @@ A Chrome extension with themes for claude.ai. The design is in `docs/superpowers
 - Claude merges its own PRs once the review is done and the checks pass:
   `gh pr merge --squash --delete-branch --author-email 71848533+SigmaGrindset@users.noreply.github.com`
 - Push only branches by name. Never use `git push --mirror` or `--all`: T3 Code keeps private snapshots of the work in this repo's local refs.
+
+## Tests
+
+- On this computer, run only what a change affects: `npm run lint`, `npm run types`, `npm test`, and the browser test files for the changed part, such as `npm run test:browser -- scene stars`. Add `-g "words from the title"` to run single tests.
+- GitHub runs all tests on every PR. Don't run `npm run check` or all browser tests here (10 to 15 minutes), not even once before a commit. This also holds for agents, and wins over plans, skills and briefs that ask for a full run. Put it in every brief.
+- If GitHub's check fails, run only the files that failed there.
+- A change to `.md` files alone needs no tests here.
+
+| Changed | Browser test files |
+|---|---|
+| `src/panel/` | `panel` |
+| `src/scenes/`, `src/pictures.ts` | `scene`, `stars`, `bounds` |
+| `src/themes/`, `src/color.ts`, `variables.ts`, `styles.ts`, `mode.ts` in `src/page/` | `colors`, `code` |
+| `layouts.ts`, `messages.ts` in `src/page/` | `layouts`, `minimal`, `sheet` |
+| `hooks.ts`, `check.ts` in `src/page/` | `fallback` |
+| `report.ts` in `src/page/` | `report` |
+| `src/settings.ts`, `src/guard.ts`, `src/entrypoints/`, `page.ts` in `src/page/` | `settings`, `start`, `old-tab` |
+| `src/fonts.ts` | `fonts` |
