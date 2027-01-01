@@ -5,7 +5,9 @@ import { defaultLook, themes } from '../../src/themes';
 import { test, expect, expectBlend, longChat, pixels, RENAMED, rgb, type ClaudePage } from './claude';
 
 const SHEET = 'rgb(250, 251, 251)';
-const LINE = [219, 223, 226];
+const SIDE = 'rgb(243, 246, 246)';
+/** The line below the title bar, over that. */
+const LINE = [213, 219, 222];
 const BG = 'rgb(207, 220, 226)';
 const FIELD = 'rgb(255, 255, 255)';
 const WITH_SHEET = ['aurora', 'paper', 'dunes'] as const;
@@ -186,12 +188,64 @@ for (const width of [1428, 928]) {
     await scrollTo(claude.page, 0.5);
     const bar = await pixels(claude.page, { x: SIDEBAR, y: 0, width: width - SIDEBAR, height: 45 });
     // The title and the button are in the rows between these.
-    for (const y of [0, 4, 40, 43]) expect(new Set(bar[y]), `row ${y}`).toEqual(new Set([SHEET]));
+    for (const y of [0, 4, 40, 43]) expect(new Set(bar[y]), `row ${y}`).toEqual(new Set([SIDE]));
     expectBlend(bar[44]!, LINE);
     expect(await claude.page.locator('[data-testid=chat-header]').evaluate((el) => getComputedStyle(el, '::before').display)).toBe('none');
   });
-
 }
+
+for (const theme of WITH_SHEET) {
+  test(`nothing shows between the sidebar and the title bar in ${theme}, even where the page leaves room there`, async ({ claude }) => {
+    await open(claude, { width: 1428 }, {}, { scene: 'none' }, theme);
+    await claude.page.addStyleTag({ content: '[data-column]{margin-left:3px}' });
+    const rows = await pixels(claude.page, { x: 0, y: 0, width: 1428, height: 45 });
+    const side = new Set([css(themes[theme].colors.side)]);
+    expect(new Set(rows[1])).toEqual(side);
+    expect(new Set(rows.slice(0, 44).flatMap((colors) => colors.slice(SIDEBAR - 6, SIDEBAR + 6)))).toEqual(side);
+  });
+}
+
+test('a notice above the page moves the title bar down, and nothing of it stays where it was', async ({ claude }) => {
+  const { page } = claude;
+  await open(claude, { width: 1428 }, { notice: true }, { scene: 'none' });
+  // High enough that the bar would show below the notice, or the notice would cover it.
+  for (const height of [20, 80]) {
+    await page.addStyleTag({ content: `[data-notice]{box-sizing:border-box;height:${height}px;padding:0 16px;font-size:0}` });
+    const colors = (await pixels(page, { x: 1000, y: 0, width: 1, height: 200 })).flat();
+    expect(new Set(colors.slice(0, height)), `a notice of ${height}px`).toEqual(new Set([SHEET]));
+    expect(new Set(colors.slice(height, height + 44))).toEqual(new Set([SIDE]));
+    expect(colors.slice(height + 45)).not.toContain(SIDE);
+  }
+});
+
+test('without a sidebar next to it, the title bar is solid by itself', async ({ claude }) => {
+  const row = async (width: number) => new Set((await pixels(claude.page, { x: 0, y: 1, width, height: 1 }))[0]);
+  await open(claude, { width: 1428 }, { closed: true }, { scene: 'none' });
+  expect(await row(1428)).toEqual(new Set([SIDE]));
+  await open(claude, { width: 680 }, {}, { scene: 'none' });
+  expect(await row(680)).toEqual(new Set([SIDE]));
+});
+
+test('the window never scrolls sideways, also when the page asks for it', async ({ claude }) => {
+  const { page } = claude;
+  await open(claude, { width: 1428 });
+  for (const part of ['html', 'body', '[data-frame-hosted]']) expect(await page.locator(part).evaluate((el) => el.scrollWidth - el.clientWidth), part).toBe(0);
+  const share = page.getByRole('button', { name: 'Share' });
+  const before = await share.boundingBox();
+  await share.evaluate((el) => el.scrollIntoView({ inline: 'center', block: 'center' }));
+  expect(await share.boundingBox()).toEqual(before);
+});
+
+test('New chat and other pages have no bar next to the sidebar', async ({ claude }) => {
+  await claude.page.setViewportSize({ width: 1428, height: 800 });
+  await claude.save(paper({ scene: 'none' }));
+  for (const kind of ['new', 'other'] as const) {
+    await claude.open(kind);
+    const [row] = await pixels(claude.page, { x: 0, y: 1, width: 1380, height: 1 });
+    expect(new Set(row!.slice(0, SIDEBAR)), kind).toEqual(new Set([SIDE]));
+    expect(new Set(row!.slice(SIDEBAR)), kind).toEqual(new Set([BG]));
+  }
+});
 
 for (const theme of WITH_SHEET) for (const width of [1428, 928]) {
   test(`the message box of ${theme} is one solid box over the messages, and nothing shows below it at ${width}px`, async ({ claude }) => {
@@ -317,6 +371,7 @@ test('panes and notices are solid on chat and new chat, and New chat has no shad
 test('parts of the chat that use the page color as their own have the color of the sheet instead', async ({ claude }) => {
   await claude.save(paper());
   await claude.open('chat', { sidePane: true });
-  for (const part of ['[data-claude-chat-column]', '[data-testid=chat-header]', '[data-testid=chat-side-pane]']) expect(await claude.style(part, '--cds-surface-1'), part).toBe('#fafbfb');
+  for (const part of ['[data-claude-chat-column]', '[data-testid=chat-side-pane]']) expect(await claude.style(part, '--cds-surface-1'), part).toBe('#fafbfb');
+  expect(await claude.style('[data-testid=chat-header]', '--cds-surface-1')).toBe('#f3f6f6');
   expect(await claude.style('html', '--cds-surface-1')).toBe('#cfdce2');
 });

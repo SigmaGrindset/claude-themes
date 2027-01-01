@@ -72,7 +72,11 @@ const lost = (name: HookName) => `[${LOST}~=${name}]`;
 /** Chrome looks for what is in a `:has` from the end of the page, and does it again for each part that a reply gets. The message box is found at once there, the chat page only after all messages. So the second `:has` is what counts, and the first one only makes it fast. */
 const HAS_CHAT = `:is(:has(${h.chatPage} ${h.composerHolder}), :has(${h.chatPage}))`;
 /** The root element while the page is one that shows the scene. Without these parts, text would be on the bare scene. */
-export const ROOT_WITH_SCENE = `${ROOT}:is(${HAS_CHAT}:not(${lost('scroller')}), :has(${h.newPage}):not(${lost('greeting')}, ${lost('composer')}))`;
+export const ROOT_WITH_SCENE = {
+  chat: `${ROOT}${HAS_CHAT}:not(${lost('scroller')})`,
+  new: `${ROOT}:has(${h.newPage}):not(${lost('greeting')}, ${lost('composer')})`,
+};
+export const ROOT_WITHOUT_TITLE = `${ROOT}${lost('titleBar')}`;
 
 /** The area right of the sidebar, best match first. */
 export const MAIN_AREA = [h.chatPage, h.newPage, '[data-stage]'];
@@ -80,6 +84,12 @@ export const MAIN_AREA = [h.chatPage, h.newPage, '[data-stage]'];
 export const FRAMES = ['[data-app-frame]', '[data-stage]:not([data-app-frame] *)'];
 /** The room the sidebar takes in the app frame while it is open. Closed, it takes none, also while it shows over the page. */
 export const OPEN_SIDEBAR = '[data-app-frame]:not([data-shut]) > aside';
+/** The app frame while the sidebar has room of its own in it. In a phone-sized window it lies over the page. A private chat has no sidebar, and matches too. */
+export const SIDE_BY_SIDE = '[data-app-frame]:not([data-shut], [data-phone-sheet])';
+/** A layer of ours under such a sidebar. The page next to it comes later, so it lies over what reaches out of the sidebar. */
+export const SIDEBAR_SURFACE = `${SIDE_BY_SIDE} > aside::before`;
+/** The app frame with a notice above the page. Only direct children, so Chrome has nothing to look for when a reply gets longer. */
+export const FRAME_WITH_NOTICE = '[data-app-frame]:has(> [data-stage] > [data-column] > [data-shows=banners] > :not(.dframe-root, :empty))';
 /** What holds the sidebar. A private chat has neither. */
 export const SIDEBAR_PLACE = '[data-app-frame] > aside';
 /** The whole sidebar. On the Code page `h.sidebar` is only a part of it. */

@@ -2,8 +2,9 @@ import { stacksFor } from '../fonts';
 import type { Look } from '../settings';
 import type { Theme } from '../themes/types';
 import {
-  ACTIVITY_COLUMN, ARTICLES, ATTACHMENTS, BELOW_BOX_CARDS, BELOW_BOX_CONTENT, BELOW_BOX_FILLED, BOX_BUTTONS, BOX_NOTICES, CURRENT_ROW, EDITOR_BOX, FRAMES, GREETING_AREA,
-  GREETING_LINE, h, MESSAGE_WIDTH, NEW_PAGE_BAR, OPEN_SIDEBAR, PRIVATE_NOTE, REPLY_HEADINGS, REPLY_LIST_MARKS, SENT_BUBBLE, SIDE_PANE, SIDEBAR_BOX, SIDEBAR_ROWS, TEXT_GRIDS, TITLE_BAR_LAYER, UNWRAPPED,
+  ACTIVITY_COLUMN, ARTICLES, ATTACHMENTS, BELOW_BOX_CARDS, BELOW_BOX_CONTENT, BELOW_BOX_FILLED, BOX_BUTTONS, BOX_NOTICES, CURRENT_ROW, EDITOR_BOX, FRAME_WITH_NOTICE, FRAMES,
+  GREETING_AREA, GREETING_LINE, h, MESSAGE_WIDTH, NEW_PAGE_BAR, OPEN_SIDEBAR, PRIVATE_NOTE, REPLY_HEADINGS, REPLY_LIST_MARKS, SENT_BUBBLE, SIDE_BY_SIDE, SIDE_PANE, SIDEBAR_BOX,
+  SIDEBAR_ROWS, SIDEBAR_SURFACE, TEXT_GRIDS, TITLE_BAR_LAYER, UNWRAPPED,
 } from './hooks';
 import { LONG } from './messages';
 import { boxRadius, CHAT_MUTED, MUTED_VARIABLES, shades } from './variables';
@@ -33,7 +34,11 @@ const BELOW_BOX = { tiles: 10, sheet: 12 };
 /** claude.ai's room between the greeting and the message box. */
 const BELOW_GREETING = 24;
 /** The shadow around the letters of the greeting, over the brightest scene: how far each layer reaches, in px, and how strong it is. claude.ai cuts it off after the room below the greeting, where hardly any of it is left. */
-const GREETING_SHADOW = [[3, 0.9], [6, 0.8], [12, 0.9], [20, 1], [28, 1], [28, 0.6]] as const;
+const GREETING_SHADOW = [[3, 0.85], [6, 0.7], [12, 0.65], [20, 0.55], [28, 0.45]] as const;
+/** How high claude.ai's title bar is. */
+export const TITLE_HEIGHT = 45;
+/** How much of the title bar lies on the same surface as the sidebar. */
+export const JOINED_TITLE = '--ct-title';
 
 /**
  * Gives `size` where `100%` is at least `from` px, and 0 where it is less. The 0.01px makes `from` itself count.
@@ -121,7 +126,7 @@ function shared(look: Look): string[] {
     // The list has the width then. Without it, claude.ai's own limit stays. The `:where` keeps this weaker than the rules for the messages below.
     `${inChat(...[h.messageRow, h.messageArticle].map((part) => `:where(${h.messageList}) ${part}`))}{max-width:none !important;padding-inline:0 !important}`,
     // Messages scroll under the title bar, so it is solid in every theme.
-    `${inChat(h.titleBar)}{${solid(raised(theme))}}`,
+    `${inChat(h.titleBar)}{${solid(theme.colors.side)}}`,
     `${inChat(TITLE_BAR_LAYER)}{display:none !important}`,
 
     `${inChat(EDITOR_BOX)}{${solid(field)};${important({ width: '100%', 'max-width': 'none', 'border-radius': px(theme.radius) })}}`,
@@ -132,12 +137,31 @@ function shared(look: Look): string[] {
   ];
 }
 
+/**
+ * The sidebar and the title bar next to it as one surface, in the shape of an L lying on its back, so nothing can show between them.
+ * It is a layer as wide as the sidebar and the window together, cut to that shape. So the width of the sidebar doesn't have to be known: `100% - 100vw` is its right edge.
+ */
+function joined({ theme }: Look): string[] {
+  const [side, below] = ['calc(100% - 100vw)', `var(${JOINED_TITLE}, 0px)`];
+  const shape = ['0 0', '100% 0', `100% ${below}`, `${side} ${below}`, `${side} 100%`, '0 100%'];
+  return [
+    // What is cut away would still make the page wider, and something could scroll it there.
+    `${SIDE_BY_SIDE}{overflow:clip !important}`,
+    // With a number of its own, the sidebar would lift the layer over the title bar.
+    `${SIDE_BY_SIDE} > aside{z-index:auto !important}`,
+    `${SIDEBAR_SURFACE}{${important({ content: '""', position: 'absolute', inset: '0 -100vw 0 0', 'clip-path': `polygon(${shape.join(', ')})`, 'pointer-events': 'none', background: theme.colors.side })}}`,
+    // The title bar is further down then, and is solid by itself.
+    `${FRAME_WITH_NOTICE}{${JOINED_TITLE}:0px}`,
+  ];
+}
+
 /** The scene is behind the whole chat. Between it and the text is a shade in the color of the sheet, which lets as much of it through as the user wants. */
 function onSheet(look: Look, sheet: string): string[] {
   const { theme, width, through } = look;
   const side = (sign: '-' | '+') => SHADE_STEPS.map(([way, left]) => `${seeThrough(sheet, (1 - through) * left)} calc(50% ${sign} ${width / 2 + SHADE_EXTRA + way * SHADE_FADE}px)`);
   const shade = `linear-gradient(90deg, ${[...side('-').reverse(), ...side('+')].join(', ')})`;
   return [
+    ...joined(look),
     // A background of the scrolling area stays in place while the messages scroll. It goes on behind the border, where the messages end, so nothing shows below the message box.
     `${inChat(h.scroller)}{${important({ 'box-sizing': 'border-box', 'border-bottom': `${BELOW_BOX.sheet}px solid transparent`, background: shade })};${pageColor(sheet)};${important({ ...Object.fromEntries(MUTED_VARIABLES.map((name) => [name, `var(${CHAT_MUTED})`])), '--cds-prose-code-color': shades(look).chatInlineCode })}}`,
     `${inChat(h.titleBar)}{border-bottom:1px solid ${theme.colors.line} !important}`,
@@ -180,8 +204,8 @@ function newChat(look: Look): string[] {
   const surface = raised(theme);
   const [greetingWeight, greetingSize] = GREETING[theme.layout];
   const { greetingSolid } = shades(look);
-  // Weaker over darker scenes. With 0.4 the text next to its shadow keeps the contrast it needs, which the browser tests measure.
-  const strength = Math.min(1, greetingSolid / 0.4);
+  // Weaker over darker scenes. With 0.35 the text next to its shadow keeps the contrast it needs, which the browser tests measure.
+  const strength = Math.min(1, greetingSolid / 0.35);
   const shadow = GREETING_SHADOW.map(([reach, solid]) => `0 0 ${reach}px ${seeThrough(bg, solid * strength)}`).join();
   return [
     `${NEW_PAGE_BAR.bar}{background:none !important}`,
