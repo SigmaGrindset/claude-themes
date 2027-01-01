@@ -27,7 +27,7 @@ async function bundle(): Promise<string> {
 /** The files that scenes load, by their path in the extension. */
 async function pictures(): Promise<Record<string, string>> {
   const inFolder = async (folder: string, url: string) => {
-    // Not everyone has the folder `pictures`.
+    // The folder `pictures` can be missing.
     const names = await readdir(folder).catch(() => []);
     return Promise.all(names.map(async (name) => [`${url}/${name}`, `data:image/webp;base64,${await readFile(`${folder}/${name}`, 'base64')}`]));
   };

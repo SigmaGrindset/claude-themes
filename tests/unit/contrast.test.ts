@@ -106,7 +106,7 @@ describe('the shade behind the text', () => {
     }
   });
 
-  // How much of its own picture such a theme lets through is measured by hand, because the pictures aren't here.
+  // How much of its own picture such a theme lets through is measured by hand, because these tests don't read the pictures.
   it.each(PICTURE_IDS)('keeps the text of %s at 2.8:1 or more over the worst spot of any drawn background, as it comes', (id) => {
     for (const scene of SCENE_IDS.filter((other) => !isPicture(other))) {
       for (const accent of themes[id].defaults.accents) expect(onShade({ ...defaultLook(id), scene, accent }, themes[id].colors.text), `${scene} with ${accent}`).toBeGreaterThanOrEqual(2.8);
