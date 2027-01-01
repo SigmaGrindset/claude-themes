@@ -170,7 +170,7 @@ These need a signed-in page, so Antonio loads the extension and sends screenshot
 ## Themes added later
 
 - **Clouds, Mountains, Planet:** Antonio asked for clouds in pink and for the look of pixel art. Mountains and Planet are drawn with large pixels in a few colors. The planet's clouds come from an image made for this scene.
-- **Thirteen pictures:** Antonio sent wallpapers and asked for a theme from each, as close as possible. Each scene is the picture itself, and a shader moves it: waves come closer, the storm turns, gas stirs. The pictures belong to other people and the repository is public, so they stay in a folder that Git ignores, and a build has only the themes whose picture is there.
+- **Thirteen pictures:** Antonio sent wallpapers and asked for a theme from each, as close as possible. Each scene is the picture itself, and a shader moves it: waves come closer, the storm turns, gas stirs. The pictures belong to other people. They were first kept out of the public repository, until Antonio decided to add them, so that every build has all the themes. A build leaves out a theme whose picture is missing.
 - **Contrast in these:** how much of a picture shows behind the text was set by measuring the picture, so normal text has about 4:1 or more everywhere but on tiny bright spots. Under another background it can drop to 2.8:1 at the brightest spot, and to less over a picture with pure white. The slider "Behind text" helps there.
 - **The panel:** themes are in three columns and scroll on their own.
 

@@ -1,6 +1,5 @@
 /**
- * The themes that are made from a picture. The pictures belong to other people, so they aren't in the repository:
- * a build has the themes whose picture is in the folder `pictures`, as `<id>.webp`.
+ * The themes that are made from a picture. A build has the ones whose picture is in the folder `pictures`, as `<id>.webp`.
  */
 export const PICTURE_IDS = ['hole', 'nebula', 'sea', 'earth', 'storm', 'orbit', 'dusk', 'ember', 'folds', 'marble', 'waves', 'mono', 'sand'] as const;
 export type PictureId = (typeof PICTURE_IDS)[number];
