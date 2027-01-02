@@ -1,3 +1,4 @@
+import { mix, parseHex, readable, toHex } from '../color';
 import { stacksFor } from '../fonts';
 import { MATERIALS } from '../material';
 import { BLUR, BOX, edges, fill, glowing, seeThrough } from '../page/material';
@@ -44,6 +45,8 @@ export function panelStyles(look: Look): string {
   /** For the parts of a control that nothing has to read. */
   const faint = `color-mix(in srgb, ${colors.text} 22%, ${colors.menu})`;
   const small = `${Math.min(radiusSmall, 8)}px`;
+  /** Behind the tabs and the shapes. */
+  const track = toHex(mix(parseHex(colors.menu), parseHex(colors.text), 0.11));
   return `
 :host{all:initial !important;position:fixed !important;z-index:${BUTTON_LEVEL} !important;color-scheme:${mode} !important}
 :host([data-open]){z-index:${PANEL_LEVEL} !important}
@@ -70,12 +73,12 @@ small{font-size:12px;font-weight:400;color:${muted}}
 [aria-pressed=true]:focus-visible{box-shadow:0 0 0 3px ${colors.menu},0 0 0 4px ${colors.text}}
 
 .head{display:flex;flex:none;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 10px 10px ${PAD}px;border-bottom:${line}}
-.tabs,.segments{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:2px;border-radius:${small};background:color-mix(in srgb, ${colors.text} 11%, ${colors.menu})}
+.tabs,.segments{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;padding:2px;border-radius:${small};background:${track}}
 .tabs{margin-right:auto}
-.tabs button,.segments button{padding:4px 13px;border-radius:max(0px, ${small} - 2px);text-align:center;font-weight:500;color:${muted}}
+.tabs button,.segments button{padding:4px 13px;border-radius:max(0px, ${small} - 2px);text-align:center;font-weight:500;color:${readable(muted, [track])}}
 .tabs [aria-selected=true],.segments [aria-pressed=true]{outline:0;background:${colors.menu};color:${colors.text};box-shadow:0 0 0 1px ${colors.line}}
 .tabs :focus-visible,.segments button:focus-visible{outline:2px solid ${accent};outline-offset:1px}
-.tabs :disabled,.segments [aria-disabled=true]{opacity:.45;cursor:default}
+.tabs [aria-disabled=true],.segments [aria-disabled=true]{opacity:.45;cursor:default}
 .switch{display:flex;align-items:center;gap:7px;color:${muted};font-weight:500}
 .switch span{min-width:22px;text-align:right}
 .switch i{position:relative;width:32px;height:18px;border-radius:9px;background:${faint}}
@@ -89,7 +92,7 @@ small{font-size:12px;font-weight:400;color:${muted}}
 .view{display:flex;flex:1 1 0;flex-direction:column;min-height:0;padding:${PAD}px}
 .view,.themes{overflow:hidden auto;scrollbar-width:thin;scrollbar-color:${faint} transparent}
 .view>*{flex:none}
-.view>.themes{flex:1 1 0;min-height:120px;margin:-${PAD}px -${PAD}px 0;padding:${PAD}px}
+.view>.themes{flex:1 1 0;min-height:120px;margin:-${PAD}px -${PAD}px 0;padding:${PAD}px;scroll-padding:${PAD}px}
 .themes{display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));grid-auto-rows:max-content;gap:8px}
 .theme{overflow:hidden;border:${line};border-radius:${small};font-size:12px;line-height:18px;font-weight:500}
 .theme canvas{display:block;width:100%;height:50px}
@@ -139,6 +142,11 @@ select{appearance:none;display:block;width:100%;padding:4px 26px 4px 9px;border:
 .problem:has([role=status]>:not(:empty)){padding:10px ${PAD}px;border-top:${line}}
 .report{text-decoration:underline}
 
+/* Windows contrast themes take away backgrounds and shadows. */
+@media (forced-colors:active){
+.tabs [aria-selected=true],.segments [aria-pressed=true]{forced-color-adjust:none;background:Highlight;color:HighlightText}
+.switch i,.swatch,[type=range]{forced-color-adjust:none}
+}
 @media (prefers-reduced-motion:no-preference){.panel{animation:appear .12s ease-out}}
 @keyframes appear{from{opacity:0;transform:translateY(4px)}}
 `;

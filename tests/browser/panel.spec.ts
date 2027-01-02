@@ -128,6 +128,9 @@ test.describe('opening and closing', () => {
     await claude.open('new');
     await openPanel(claude);
     await expect(theme(page, 'sand')).toBeInViewport({ ratio: 1 });
+    // With room for the ring around it.
+    const [chosen, list] = [(await theme(page, 'sand').boundingBox())!, (await panelOf(page).locator('.themes').boundingBox())!];
+    expect(list.y + list.height - chosen.y - chosen.height).toBeGreaterThanOrEqual(5);
     await tab(page, 'Adjust').click();
     await claude.save(settings('ember'));
     await expect(reset(page)).toHaveText('Reset Red clouds');
@@ -159,7 +162,6 @@ test.describe('opening and closing', () => {
       await expect(onOff(page)).toBeChecked();
     };
     const parts: [Tab, string, Locator][] = [
-      ['Adjust', 'the tab', tab(page, 'Adjust')],
       ...['Chat width', 'Font', 'Custom accent'].map((label): [Tab, string, Locator] => ['Adjust', label, control(page, label)]),
       ['Themes', 'a look', choice(page, 'Panels', 'Glass')],
       ['Themes', 'a shape', choice(page, 'Shape', 'Floating')],
@@ -172,10 +174,12 @@ test.describe('opening and closing', () => {
       await turnOn();
     }
     // A control that stays keeps it, and so does the page.
-    await close(page).focus();
-    await turnOff();
-    expect(await focused(page)).toBe('Close');
-    await turnOn();
+    for (const [name, part] of [['Close', close(page)], ['Adjust', tab(page, 'Adjust')]] as const) {
+      await part.focus();
+      await turnOff();
+      expect(await focused(page)).toBe(name);
+      await turnOn();
+    }
     await messageBox(page).focus();
     await turnOff();
     await expect(messageBox(page)).toBeFocused();
@@ -292,6 +296,11 @@ test.describe('off', () => {
     await expect(panelOf(page).locator('section')).toHaveCSS('opacity', '0.4');
     await choice(page, 'Panels', 'Glass').click({ force: true });
     expect(await savedIn(page)).toEqual(settings('aurora', saved, false));
+    // The tab takes the focus, so the next key press does not go to the page.
+    await tab(page, 'Adjust').click({ force: true });
+    expect(await focused(page)).toBe('Adjust');
+    await expect(control(page, 'Motion')).toBeHidden();
+    await expect(theme(page, 'aurora')).toBeVisible();
 
     await close(page).click();
     await expect(hostOf(page)).toHaveCount(0);
@@ -469,6 +478,35 @@ test.describe('controls', () => {
       await control(page, label).fill(`${back}`);
       await expect(undo(page, label)).toBeHidden();
     }
+    await expect(reset(page)).toBeDisabled();
+    expect((await savedIn(page)).tweaks.paper ?? {}).toEqual({});
+  });
+
+  test("values that an earlier version saved although they are the theme's own do not count as changes", async ({ claude }) => {
+    const { page } = claude;
+    const { dim, width, accents } = themes.aurora.defaults;
+    await claude.save(settings('aurora', { aurora: { dim, width, accent: accents[0], font: 'theme', motion: 1 } }));
+    await claude.open('chat');
+    await openPanel(claude, 'Adjust');
+    await expect(undos(page)).toHaveCount(0);
+    await expect(reset(page)).toBeDisabled();
+    // For someone who asked for less motion, it is one.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(undo(page, 'Motion')).toBeVisible();
+    await expect(undos(page)).toHaveCount(1);
+  });
+
+  test('a slider that is still moving does not bring back what Reset has cleared', async ({ claude }) => {
+    const { page } = claude;
+    await claude.save(settings('paper', { paper: { width: 600 } }));
+    await claude.open('chat');
+    await openPanel(claude, 'Adjust');
+    await control(page, 'Dim').evaluate((input: HTMLInputElement) => {
+      input.value = '0.5';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      (input.getRootNode() as ShadowRoot).querySelector<HTMLElement>('.quiet')!.click();
+    });
+    await page.waitForTimeout(300);
     await expect(reset(page)).toBeDisabled();
     expect((await savedIn(page)).tweaks.paper ?? {}).toEqual({});
   });
@@ -727,6 +765,20 @@ test.describe('controls', () => {
     await page.keyboard.press('Space');
     await expect(html(page)).not.toHaveAttribute('data-ct');
   });
+});
+
+test('the text on the tabs and the shapes is readable in every theme', async ({ claude }) => {
+  const { page } = claude;
+  await claude.open('new');
+  await openPanel(claude);
+  for (const id of THEME_IDS) {
+    await theme(page, id).click();
+    await expect(html(page)).toHaveAttribute('data-ct', id);
+    for (const part of [tab(page, 'Adjust'), choice(page, 'Shape', 'Floating')]) {
+      const [color, behind] = await part.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el.parentElement!).backgroundColor] as const);
+      expect(contrast(rgb(color), rgb(behind)), id).toBeGreaterThanOrEqual(4.5);
+    }
+  }
 });
 
 test.describe('custom accents', () => {

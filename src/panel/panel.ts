@@ -45,7 +45,7 @@ export function createPanel(guard: Guard, store: Store, { opened, saveReport }: 
     // Asked before, because the browser may take the focus away at once.
     const focused = shadow.activeElement;
     change();
-    if (focused?.closest('[hidden], [inert], :disabled')) focusInside();
+    if (focused?.closest('[hidden], [inert]')) focusInside();
   };
 
   const update = () => {

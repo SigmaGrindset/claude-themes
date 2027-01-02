@@ -2,7 +2,7 @@ import type { Guard } from '../guard';
 import type { Look, Store } from '../settings';
 import type { ThemeId } from '../themes/types';
 import { createAdjustTab } from './adjust';
-import { buttonsWith, el } from './dom';
+import { buttonsWith, el, grayOut, isGray } from './dom';
 import { createThemesTab } from './themes';
 
 const OLD_TAB = 'Claude themes was updated. Refresh this page to save your changes.';
@@ -39,7 +39,7 @@ export function createControls(guard: Guard, store: Store, { close, saveReport }
   };
   const go = (index: number) => {
     const next = all[index]!;
-    if (next.element.disabled) return;
+    if (isGray(next.element)) return;
     at = next;
     showTab();
     at.element.focus();
@@ -83,7 +83,7 @@ export function createControls(guard: Guard, store: Store, { close, saveReport }
       onOff.ariaChecked = `${on}`;
       state.textContent = on ? 'On' : 'Off';
       // While themes are off, there is nothing to adjust.
-      adjust.element.disabled = !on;
+      grayOut(adjust.element, !on);
       if (!on) at = themes;
       showTab();
       themesTab.show(look, on);

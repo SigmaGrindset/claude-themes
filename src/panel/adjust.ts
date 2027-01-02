@@ -3,6 +3,7 @@ import type { Guard } from '../guard';
 import { shownBehind } from '../material';
 import { FONT_CHOICES, LIMITS, resolve, type Look, type Store, type Tweaks } from '../settings';
 import { themes } from '../themes';
+import type { ThemeId } from '../themes/types';
 import { buttonsWith, el, grayOut, isGray } from './dom';
 
 const FONT_NAMES: Record<Look['font'], string> = { theme: 'Theme default', system: 'System', figtree: 'Figtree', literata: 'Literata', mono: 'Plex Mono' };
@@ -42,9 +43,11 @@ export function createAdjustTab(guard: Guard, store: Store) {
   const button = buttonsWith(guard);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
-  /** Only what differs from the theme as this user would get it is saved. */
+  /** The theme as this user would get it without changes of their own. */
+  const ownOf = (id: ThemeId) => resolve({ ...store.current, on: true, theme: id, tweaks: {} }, calm.matches)!;
+  /** Only what differs from that is saved. */
   const tweak = (tweaks: Tweaks, id = store.current.theme) => {
-    const own = resolve({ ...store.current, on: true, theme: id, tweaks: {} }, calm.matches)!;
+    const own = ownOf(id);
     store.update((settings) => {
       const next: Tweaks = { ...settings.tweaks[id], ...tweaks };
       for (const key of Object.keys(tweaks) as (keyof Tweaks)[]) if (next[key] === own[key]) delete next[key];
@@ -60,27 +63,30 @@ export function createAdjustTab(guard: Guard, store: Store) {
     const id = store.current.theme;
     requestAnimationFrame(
       guard(() => {
+        // A button has put it back meanwhile.
+        if (waiting !== tweaks) return;
         waiting = null;
         tweak(tweaks, id);
       }),
     );
   };
 
-  interface Row { element: HTMLElement; show(look: Look, tweaks: Tweaks): void }
+  interface Row { element: HTMLElement; show(look: Look, changed: Set<string>): void }
   /** A label, the control, and a button that is only there after a change, and takes it back. */
   const row = (key: keyof Tweaks, name: string, { label, parts, focus, show }: { label: HTMLElement; parts: HTMLElement[]; focus(): void; show(look: Look): boolean | void }): Row => {
     const back = button('undo', () => {
       // First, because the button that has the focus is about to go.
       focus();
+      waiting = null;
       tweak({ [key]: undefined });
     }, '↺');
     back.title = back.ariaLabel = `${name}: back to the theme's own`;
     const element = el('div', { className: 'row' }, label, ...parts, back);
     return {
       element,
-      show(look, tweaks) {
+      show(look, changed) {
         element.hidden = show(look) === false;
-        back.hidden = !(key in tweaks);
+        back.hidden = !changed.has(key);
       },
     };
   };
@@ -144,7 +150,9 @@ export function createAdjustTab(guard: Guard, store: Store) {
   const text = [accent(), font(), slider('width')];
   const name = el('span');
   const reset = button('quiet', () => {
-    if (!isGray(reset)) store.update((all) => ({ ...all, tweaks: { ...all.tweaks, [all.theme]: undefined } }));
+    if (isGray(reset)) return;
+    waiting = null;
+    store.update((all) => ({ ...all, tweaks: { ...all.tweaks, [all.theme]: undefined } }));
   });
 
   return {
@@ -159,11 +167,14 @@ export function createAdjustTab(guard: Guard, store: Store) {
       el('div', { className: 'end' }, reset),
     ),
     show(look: Look) {
-      const tweaks = store.current.tweaks[look.theme.id] ?? {};
+      // An earlier version also saved values that are the theme's own.
+      const own = ownOf(look.theme.id);
+      const tweaks = Object.entries(store.current.tweaks[look.theme.id] ?? {});
+      const changed = new Set(tweaks.filter(([key, value]) => value !== own[key as keyof Tweaks]).map(([key]) => key));
       name.textContent = look.theme.name;
       reset.textContent = `Reset ${look.theme.name}`;
-      grayOut(reset, Object.keys(tweaks).length === 0);
-      for (const { show } of [...background, ...text]) show(look, tweaks);
+      grayOut(reset, changed.size === 0);
+      for (const { show } of [...background, ...text]) show(look, changed);
     },
   };
 }
