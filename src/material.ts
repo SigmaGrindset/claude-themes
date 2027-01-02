@@ -21,6 +21,9 @@ export function shownBehind({ theme, material, behind }: Look): number {
 /** Whether the sidebar and the parts of the title bar are cards of their own. Without panels there is nothing to be a card. */
 export const floats = ({ material, floating }: Look) => floating && material !== 'bare';
 
+/** How much of the scene can show behind the text of a chat. In Bare that is all that is left of the calmer scene. */
+export const mostThrough = ({ material, theme }: Look) => (material === 'bare' ? Math.round((1 - theme.defaults.calm) * 100) / 100 : 1);
+
 /** The look as it is drawn. Bare has nothing behind its text, so the scene gets darker, or lighter in a light theme. The shade behind a chat gets thinner by as much, so a chat reads as before. */
 export function calmed(look: Look): Look {
   if (look.material !== 'bare') return look;

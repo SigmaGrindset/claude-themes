@@ -148,7 +148,7 @@ test.describe('opening and closing', () => {
     await expect(messageBox(page)).toBeFocused();
   });
 
-  test('the focus goes to the first theme when another tab turns themes off and the control that has it is gone', async ({ claude }) => {
+  test('the focus goes to the saved theme when another tab turns themes off and the control that has it is gone', async ({ claude }) => {
     const { page } = claude;
     await claude.save(settings('paper'));
     await claude.open('chat');
@@ -170,7 +170,7 @@ test.describe('opening and closing', () => {
       await tab(page, name).click();
       await part.focus();
       await turnOff();
-      expect(await focused(page), label).toBe('Minimal');
+      expect(await focused(page), label).toBe('Paper');
       await turnOn();
     }
     // A control that stays keeps it, and so does the page.
@@ -306,8 +306,9 @@ test.describe('off', () => {
     await expect(hostOf(page)).toHaveCount(0);
     expect(await page.evaluate(() => [...document.documentElement.children].map((el) => el.tagName))).toEqual(['HEAD', 'BODY']);
 
+    // On the theme that the switch would bring back.
     await openPanel(claude);
-    expect(await focused(page)).toBe('Minimal');
+    expect(await focused(page)).toBe('Aurora');
     await theme(page, 'aurora').click();
     await expect(html(page)).toHaveAttribute('data-ct', 'aurora');
     expect(await variable(page, '--cds-fill-brand')).toBe('#a9a4f5');
@@ -552,6 +553,20 @@ test.describe('controls', () => {
     await undo(page, 'Behind panels').click();
     await expect(control(page, 'Behind panels')).toHaveValue('0.42');
     await expect.poll(sidebar).toBe(before);
+  });
+
+  test('Behind text ends in Bare where nothing is left between the text and the calmer background', async ({ claude }) => {
+    const { page } = claude;
+    await claude.save(settings('paper', { paper: { through: 0.9 } }, true, 'bare'));
+    await claude.open('chat');
+    await openPanel(claude, 'Adjust');
+    await expect(control(page, 'Behind text')).toHaveAttribute('max', '0.75');
+    await expect(control(page, 'Behind text')).toHaveAttribute('aria-valuetext', '75% of the background shows');
+    await tab(page, 'Themes').click();
+    await choice(page, 'Panels', 'Tint').click();
+    await tab(page, 'Adjust').click();
+    await expect(control(page, 'Behind text')).toHaveValue('0.9');
+    await expect(control(page, 'Behind text')).toHaveAttribute('max', '1');
   });
 
   test('the previews of the looks show the chosen theme', async ({ claude }) => {
@@ -1411,6 +1426,20 @@ test.describe('the place of the Theme button', () => {
       await claude.goTo('other');
       await expect.poll(() => style('background-color'), id).toBe(css(colors.menu));
     }
+  });
+
+  test('in Bare it has some of the page color behind it over a bright background, on a chat too', async ({ claude }) => {
+    const { page } = claude;
+    const background = (part: Locator) => part.evaluate((el) => getComputedStyle(el).backgroundColor);
+    await claude.save(settings('dunes', {}, true, 'bare'));
+    await claude.open('new');
+    await expectCorner(page);
+    const box = await background(page.locator('[data-cds=ChatComposer]'));
+    expect(box).toMatch(/\/ 0\.\d+\)$/);
+    expect(await background(buttonOf(page))).toBe(box);
+    await claude.open('chat');
+    await expectCorner(page);
+    expect(await background(buttonOf(page))).toBe(box);
   });
 
   test('beside the message box it is in the corner', async ({ claude }) => {

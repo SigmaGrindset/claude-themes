@@ -2,11 +2,13 @@ import type { Hex } from '../color';
 import { shownBehind } from '../material';
 import type { Look } from '../settings';
 import { important } from './rules';
-import { MUTED_VARIABLES, PANEL_MUTED } from './variables';
+import { MUTED_VARIABLES, PANEL_MUTED, shades } from './variables';
 
 /** On the root element while the page shows the scene and messages can end early: the background of the sidebar and the title bar, that of the message box, and what both do to the scene. Without them, these parts are solid. */
 export const SIDE = '--ct-side';
 export const BOX = '--ct-box';
+/** The background of the boxes of a new chat, where it isn't that of the other parts. */
+export const NEW_BOX = '--ct-new-box';
 export const BLUR = '--ct-blur';
 /** What hides the messages that scroll below the message box. Nothing where they end above it. */
 export const STRIP = '--ct-strip';
@@ -38,6 +40,17 @@ export function fill(look: Look, color: Hex): string {
   if (material !== 'glass') return shown;
   const [top, bottom] = GLASS[theme.mode].sheen;
   return `linear-gradient(${white(top)}, ${white(bottom)}), ${shown}`;
+}
+
+/** These boxes lie on the middle of the scene, which can be a lot brighter than what is behind the parts of a chat. */
+export function boxOnNewChat(look: Look): string | null {
+  const { material, theme } = look;
+  if (material === 'bare') {
+    const { boxSolid } = shades(look);
+    return boxSolid > 0 ? seeThrough(pageColor(look), boxSolid) : null;
+  }
+  const { lessOnNewChat: less } = theme;
+  return less && material !== 'solid' ? fill({ ...look, behind: look.behind - less }, theme.colors.field) : null;
 }
 
 /** What such a part does to the scene behind it. */
@@ -85,5 +98,8 @@ export const glowing = (look: Look, ...parts: string[]) => [
 ];
 
 /** The variables above. */
-export const onScene = (look: Look) => `${SIDE}:${fill(look, look.theme.colors.side)};${BOX}:${fill(look, look.theme.colors.field)};${BLUR}:${filter(look)};${STRIP}:transparent`;
-export const NOT_ON_SCENE = important({ [SIDE]: 'initial', [BOX]: 'initial', [BLUR]: 'initial', [STRIP]: 'initial' });
+export function onScene(look: Look): string {
+  const newBox = boxOnNewChat(look);
+  return `${SIDE}:${fill(look, look.theme.colors.side)};${BOX}:${fill(look, look.theme.colors.field)};${newBox ? `${NEW_BOX}:${newBox};` : ''}${BLUR}:${filter(look)};${STRIP}:transparent`;
+}
+export const NOT_ON_SCENE = important({ [SIDE]: 'initial', [BOX]: 'initial', [NEW_BOX]: 'initial', [BLUR]: 'initial', [STRIP]: 'initial' });
