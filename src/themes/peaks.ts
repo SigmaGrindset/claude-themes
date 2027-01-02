@@ -18,5 +18,5 @@ export const peaks: Theme = {
   textSize: 14.5,
   lineHeight: 1.7,
   headingWeight: 600,
-  defaults: { scene: 'peaks', accents: ['#ffe9a8', '#9fc6f5', '#ffa8a0', '#a8e6c8'], width: 720, dim: 0, through: 0.4, motion: 1 },
+  defaults: { scene: 'peaks', accents: ['#ffe9a8', '#9fc6f5', '#ffa8a0', '#a8e6c8'], width: 720, dim: 0, through: 0.4, calm: 0.52, motion: 1 },
 };

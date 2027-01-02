@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { MATERIALS } from '../../src/material';
 import { layout } from '../../src/page/layouts';
 import { defaultLook } from '../../src/themes';
-import { THEME_IDS, type Theme } from '../../src/themes/types';
+import { THEME_IDS, type Theme, type ThemeId } from '../../src/themes/types';
 
-const paper = defaultLook('paper');
+const solid = (id: ThemeId) => ({ ...defaultLook(id), material: 'solid' as const });
+const paper = solid('paper');
 const withTheme = (theme: Partial<Theme>) => layout({ ...paper, theme: { ...paper.theme, ...theme } });
 
 describe('layout', () => {
@@ -36,9 +38,13 @@ describe('layout', () => {
   it('gives every theme a solid title bar in the color of its sidebar, and one on a sheet a line below', () => {
     for (const id of THEME_IDS) {
       const { side, sheet, line } = defaultLook(id).theme.colors;
-      const bar = layout(defaultLook(id)).split('\n').filter((rule) => rule.includes('[data-testid=chat-header]{')).join();
+      const bar = layout(solid(id)).split('\n').filter((rule) => rule.includes('[data-testid=chat-header]{')).join();
       expect(bar, id).toContain(`{background-color:${side} !important;`);
       if (sheet) expect(bar, id).toContain(`border-bottom:1px solid ${line} !important`);
     }
+  });
+
+  it('ends the messages early only where they would show behind something', () => {
+    for (const material of MATERIALS) expect(layout({ ...paper, material }).includes('animation-timeline'), material).toBe(material !== 'solid');
   });
 });

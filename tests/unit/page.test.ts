@@ -45,10 +45,12 @@ beforeEach(() => {
   vi.stubGlobal('document', doc);
   vi.stubGlobal('CSSStyleSheet', FakeSheet);
   vi.stubGlobal('MutationObserver', FakeObserver);
+  vi.stubGlobal('ResizeObserver', FakeObserver);
+  vi.stubGlobal('addEventListener', () => {});
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const look = (tweaks: Settings['tweaks'] = {}) => resolve({ on: true, theme: 'paper', tweaks }, false)!;
+const look = (tweaks: Settings['tweaks'] = {}) => resolve({ on: true, theme: 'paper', material: 'solid', floating: false, tweaks }, false)!;
 
 describe('page', () => {
   it('replaces the text only when it changed', () => {
@@ -96,6 +98,12 @@ describe('page', () => {
     const paper = look();
     page.show({ ...paper, theme: { ...paper.theme, mode: 'dark' } });
     expect(player.show.mock.lastCall![0]).toMatchObject({ scene: 'paper', colors: { light: false }, dim: 0, motion: 0 });
+  });
+
+  it('calms the scene in bare, which has nothing behind its text, and only once', () => {
+    const page = createPage(createGuard(() => {}));
+    page.show({ ...look(), material: 'bare', dim: 0.2 });
+    expect(player.show.mock.lastCall![0]!.dim).toBeCloseTo(1 - 0.8 * 0.75, 5);
   });
 
   it('asks for the fonts of the look, and for none on Off', () => {

@@ -15,7 +15,8 @@ const OLD_TAB = 'Claude themes was updated. Refresh this page to save your chang
 const ANNOUNCE_MS = 100;
 
 interface Slider { label: string; step: number; /** What a screen reader says for a value. */ say(value: number): string }
-const SLIDERS: Record<keyof typeof LIMITS, Slider> = {
+type SliderKey = Exclude<keyof typeof LIMITS, 'behind'>;
+const SLIDERS: Record<SliderKey, Slider> = {
   width: { label: 'Chat width', step: 20, say: (value) => `${value} pixels` },
   dim: { label: 'Dim scene', step: 0.05, say: (value) => `${Math.round(value * 100)}%` },
   through: { label: 'Behind text', step: 0.02, say: (value) => `${Math.round(value * 100)}% of the background shows` },
@@ -69,7 +70,7 @@ export function createControls(guard: Guard, store: Store, { close, saveReport }
     return { element: row(key, label, el('span', { className: 'choice' }, select)), show: (look) => (select.value = look[key]) };
   };
 
-  const slider = (key: keyof typeof LIMITS): Row => {
+  const slider = (key: SliderKey): Row => {
     const { label, step, say } = SLIDERS[key];
     const [min, max] = LIMITS[key];
     const input = el('input', { id: key, type: 'range', min: `${min}`, max: `${max}`, step: `${step}` });
@@ -110,7 +111,7 @@ export function createControls(guard: Guard, store: Store, { close, saveReport }
     choice('scene', 'Background', SCENE_IDS, SCENE_NAMES),
     accent(),
     choice('font', 'Font', FONT_CHOICES, FONT_NAMES),
-    ...(Object.keys(SLIDERS) as (keyof typeof SLIDERS)[]).map(slider),
+    ...(Object.keys(SLIDERS) as SliderKey[]).map(slider),
   ];
   const settings = el('div', {}, ...rows.map(({ element }) => element));
   const iconNote = el('span', {}, " The Claude themes icon in Chrome's toolbar opens this panel.");

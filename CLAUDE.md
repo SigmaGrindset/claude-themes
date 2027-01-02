@@ -27,7 +27,8 @@ A Chrome extension with themes for claude.ai. The design is in `docs/superpowers
 | `src/panel/` | `panel` |
 | `src/scenes/`, `src/pictures.ts` | `scene`, `stars`, `bounds` |
 | `src/themes/`, `src/color.ts`, `variables.ts`, `styles.ts`, `mode.ts` in `src/page/` | `colors`, `code` |
-| `layouts.ts`, `messages.ts` in `src/page/` | `layouts`, `minimal`, `sheet` |
+| `src/material.ts`, `material.ts`, `ends.ts`, `frame.ts`, `rules.ts` in `src/page/` | `material`, `sheet`, `minimal` |
+| `layouts.ts`, `messages.ts` in `src/page/` | `layouts`, `minimal`, `sheet`, `material` |
 | `hooks.ts`, `check.ts` in `src/page/` | `fallback` |
 | `report.ts` in `src/page/` | `report` |
 | `src/settings.ts`, `src/guard.ts`, `src/entrypoints/`, `page.ts` in `src/page/` | `settings`, `start`, `old-tab` |

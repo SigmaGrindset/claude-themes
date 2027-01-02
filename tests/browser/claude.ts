@@ -57,7 +57,7 @@ export interface ClaudePage {
   openTab(kind: Kind): Promise<Page>;
   /** A page built the same way in a browser without the extension, to compare with. */
   withoutExtension(kind: Kind, options?: PageOptions): Promise<Page>;
-  /** Writes chrome.storage.local `settings`. */
+  /** Writes chrome.storage.local `settings`. Without a `material` the panels are solid, as most tests expect. A page that nothing was saved for has see-through ones. */
   save(settings: unknown): Promise<void>;
   clickToolbarIcon(): Promise<void>;
   /** Asks the content script for the page report, which it saves as a download. */
@@ -586,7 +586,8 @@ export const test = base.extend<{ claude: ClaudePage }>({
       },
       async save(settings) {
         const sw = await serviceWorker(context);
-        await sw.evaluate((s) => chrome.storage.local.set({ settings: s }), settings);
+        const isObject = typeof settings === 'object' && settings !== null && !Array.isArray(settings);
+        await sw.evaluate((s) => chrome.storage.local.set({ settings: s }), isObject ? { material: 'solid', ...settings } : settings);
       },
       async clickToolbarIcon() {
         const sw = await serviceWorker(context);

@@ -28,5 +28,6 @@ export interface Theme {
   textSize: number;
   lineHeight: number;
   headingWeight: 500 | 600;
-  defaults: { scene: SceneId; accents: [Hex, Hex, Hex, Hex]; width: number; dim: number; through: number; motion: number };
+  /** `calm` is how much calmer the scene gets in Bare, as little as the sidebar and the title need, by measuring them. */
+  defaults: { scene: SceneId; accents: [Hex, Hex, Hex, Hex]; width: number; dim: number; through: number; calm: number; motion: number };
 }

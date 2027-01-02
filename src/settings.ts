@@ -1,6 +1,7 @@
 import { browser } from 'wxt/browser';
 import type { Hex } from './color';
 import type { Guard } from './guard';
+import { MATERIALS, type Material } from './material';
 import { defaultLook } from './themes';
 import { SCENE_IDS, THEME_IDS, type SceneId, type Theme, type ThemeId } from './themes/types';
 
@@ -8,6 +9,9 @@ export const FONT_CHOICES = ['theme', 'system', 'figtree', 'literata', 'mono'] a
 
 export interface Look {
   theme: Theme;
+  material: Material;
+  /** The sidebar and the title bar as cards of their own, instead of up to the edges. Bare has none. */
+  floating: boolean;
   scene: SceneId;
   accent: Hex;
   font: (typeof FONT_CHOICES)[number];
@@ -15,14 +19,16 @@ export interface Look {
   dim: number;
   /** How much of the scene shows behind the text of a chat, from 0 to 1, in a theme with a sheet. */
   through: number;
+  /** How much more or less of the scene shows through the parts made of `material` than that one starts with. */
+  behind: number;
   motion: number;
 }
 
-export interface Tweaks { scene?: SceneId; accent?: Hex; font?: Look['font']; width?: number; dim?: number; through?: number; motion?: number }
-export interface Settings { on: boolean; theme: ThemeId; tweaks: Partial<Record<ThemeId, Tweaks>> }
+export interface Tweaks { scene?: SceneId; accent?: Hex; font?: Look['font']; width?: number; dim?: number; through?: number; behind?: number; motion?: number }
+export interface Settings { on: boolean; theme: ThemeId; material: Material; floating: boolean; tweaks: Partial<Record<ThemeId, Tweaks>> }
 
-export const FIRST_RUN: Settings = { on: true, theme: 'minimal', tweaks: {} };
-export const LIMITS = { width: [560, 1100], dim: [0, 0.9], through: [0, 1], motion: [0, 2] } as const;
+export const FIRST_RUN: Settings = { on: true, theme: 'minimal', material: 'tint', floating: false, tweaks: {} };
+export const LIMITS = { width: [560, 1100], dim: [0, 0.9], through: [0, 1], behind: [-1, 1], motion: [0, 2] } as const;
 
 const STORAGE_KEY = 'settings';
 const COPY_KEY = 'claude-themes';
@@ -36,12 +42,14 @@ const inRange = (value: unknown, [min, max]: readonly [number, number]): value i
 function cleanTweaks(raw: unknown): Tweaks | null {
   if (!isObject(raw)) return null;
   const tweaks: Tweaks = {};
-  if (oneOf(SCENE_IDS, raw.scene)) tweaks.scene = raw.scene;
+  // Each theme has its own scene. Only the tests pick another, or none. An earlier version let the user do it too.
+  if (import.meta.env.MODE === 'test' && oneOf(SCENE_IDS, raw.scene)) tweaks.scene = raw.scene;
   if (typeof raw.accent === 'string' && /^#[0-9a-f]{6}$/i.test(raw.accent)) tweaks.accent = raw.accent.toLowerCase() as Hex;
   if (oneOf(FONT_CHOICES, raw.font)) tweaks.font = raw.font;
   if (inRange(raw.width, LIMITS.width)) tweaks.width = raw.width;
   if (inRange(raw.dim, LIMITS.dim)) tweaks.dim = raw.dim;
   if (inRange(raw.through, LIMITS.through)) tweaks.through = raw.through;
+  if (inRange(raw.behind, LIMITS.behind)) tweaks.behind = raw.behind;
   if (inRange(raw.motion, LIMITS.motion)) tweaks.motion = raw.motion;
   return Object.keys(tweaks).length ? tweaks : null;
 }
@@ -58,6 +66,8 @@ export function clean(raw: unknown): Settings {
   return {
     on: typeof source.on === 'boolean' ? source.on : FIRST_RUN.on,
     theme: oneOf(THEME_IDS, source.theme) ? source.theme : FIRST_RUN.theme,
+    material: oneOf(MATERIALS, source.material) ? source.material : FIRST_RUN.material,
+    floating: typeof source.floating === 'boolean' ? source.floating : FIRST_RUN.floating,
     tweaks,
   };
 }
@@ -68,12 +78,15 @@ export function resolve(settings: Settings, reducedMotion: boolean): Look | null
   const tweaks = settings.tweaks[settings.theme] ?? {};
   return {
     ...base,
+    material: settings.material,
+    floating: settings.floating,
     scene: tweaks.scene ?? base.scene,
     accent: tweaks.accent ?? base.accent,
     font: tweaks.font ?? base.font,
     width: tweaks.width ?? base.width,
     dim: tweaks.dim ?? base.dim,
     through: tweaks.through ?? base.through,
+    behind: tweaks.behind ?? base.behind,
     motion: tweaks.motion ?? (reducedMotion ? 0 : base.motion),
   };
 }

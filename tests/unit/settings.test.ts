@@ -5,7 +5,7 @@ import { clean, createStore, FIRST_RUN, LIMITS, resolve, type Settings } from '.
 import { defaultLook } from '../../src/themes';
 import { THEME_IDS } from '../../src/themes/types';
 
-const on = (theme: Settings['theme'], tweaks: Settings['tweaks'] = {}): Settings => ({ on: true, theme, tweaks });
+const on = (theme: Settings['theme'], tweaks: Settings['tweaks'] = {}): Settings => ({ on: true, theme, material: 'tint', floating: false, tweaks });
 
 describe('clean', () => {
   it('gives the first-run settings for anything unusable', () => {
@@ -35,7 +35,27 @@ describe('clean', () => {
 
   it('keeps theme aurora and its tweaks, and drops unknown keys and unknown themes', () => {
     const result = clean({ on: false, theme: 'aurora', extra: 1, tweaks: { aurora: { scene: 'dunes', extra: 1 }, neon: { dim: 0.1 } } });
-    expect(result).toEqual({ on: false, theme: 'aurora', tweaks: { aurora: { scene: 'dunes' } } });
+    expect(result).toEqual({ ...on('aurora', { aurora: { scene: 'dunes' } }), on: false });
+  });
+
+  it('keeps a material and a shape it knows, and starts with see-through panels up to the edges', () => {
+    expect(clean({ material: 'glass', floating: true })).toMatchObject({ material: 'glass', floating: true });
+    for (const bad of [{}, { material: 'fade', floating: 'yes' }, { material: 1, floating: 1 }]) expect(clean(bad)).toMatchObject({ material: 'tint', floating: false });
+  });
+
+  it('keeps how much more or less shows through the panels', () => {
+    const behind = (value: unknown) => clean({ tweaks: { paper: { behind: value } } }).tweaks.paper?.behind;
+    expect([behind(-0.3), behind(1)]).toEqual([-0.3, 1]);
+    for (const bad of [2, -1.1, '0', NaN]) expect(behind(bad)).toBeUndefined();
+  });
+
+  it('forgets a background that an earlier version saved, and keeps the rest', () => {
+    vi.stubEnv('MODE', 'production');
+    try {
+      expect(clean({ theme: 'aurora', tweaks: { aurora: { scene: 'dunes', dim: 0.2 }, paper: { scene: 'none' } } })).toEqual(on('aurora', { aurora: { dim: 0.2 } }));
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('serializes equal settings the same, whatever the order of the keys', () => {
@@ -281,7 +301,7 @@ describe('store', () => {
     store.update((s) => ({ ...s, theme: 'paper' }));
     store.update((s) => ({ ...s, on: false }));
     await loading;
-    expect(store.current).toEqual({ on: false, theme: 'paper', tweaks: {} });
+    expect(store.current).toEqual({ ...on('paper'), on: false });
   });
 
   describe('a change made before load finished', () => {
@@ -316,7 +336,7 @@ describe('store', () => {
       const loading = store.load();
       store.update((s) => ({ ...s, on: false }));
       await loading;
-      expect(await saved()).toEqual({ on: false, theme: 'paper', tweaks: { aurora: { dim: 0.2 }, paper: { width: 800 } } });
+      expect(await saved()).toEqual({ ...on('paper', { aurora: { dim: 0.2 }, paper: { width: 800 } }), on: false });
     });
 
     it('uses a newer stored value that arrived before the reply as the base', async () => {
@@ -331,7 +351,7 @@ describe('store', () => {
       expect(store.current.on).toBe(false);
       reply({ settings: on('paper') });
       await loading;
-      expect(await saved()).toEqual({ on: false, theme: 'dunes', tweaks: { dunes: { dim: 0.5 } } });
+      expect(await saved()).toEqual({ ...on('dunes', { dunes: { dim: 0.5 } }), on: false });
     });
 
     it('takes a stored value that arrives before the reply at once when nothing was changed', async () => {

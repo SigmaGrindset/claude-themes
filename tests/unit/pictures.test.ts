@@ -13,6 +13,6 @@ it('a build has only the themes and backgrounds whose picture it has, and forget
   expect(SCENE_IDS).toEqual(['contour', 'aurora', 'paper', 'dunes', 'clouds', 'peaks', 'ink', 'sea', 'none']);
   const { clean } = await import('../../src/settings');
   expect(clean({ on: true, theme: 'hole', tweaks: { hole: { dim: 0.5 }, paper: { scene: 'hole', dim: 0.5 }, sea: { scene: 'sea' } } })).toEqual({
-    on: true, theme: 'minimal', tweaks: { paper: { dim: 0.5 }, sea: { scene: 'sea' } },
+    on: true, theme: 'minimal', material: 'tint', floating: false, tweaks: { paper: { dim: 0.5 }, sea: { scene: 'sea' } },
   });
 });
