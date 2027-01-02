@@ -194,6 +194,11 @@ body{margin:0;overflow:hidden;color:var(--cds-text-primary);font-family:var(--cd
 [data-app-frame]:not(:has(>aside)){height:calc(100vh - 58px);margin:50px 8px 8px;border-radius:16px}
 [data-app-frame]>aside{float:left;position:relative;width:288px;height:100%}
 .dframe-sidebar{position:absolute;inset:0;z-index:20;width:288px;background:var(--cds-surface-sidebar)}
+.dframe-sidebar,.dframe-sidebar-body,.df-nav-scroll-box{display:flex;flex-direction:column}
+.dframe-sidebar-body,.df-nav-scroll-box,.dframe-nav-scroll{flex:1;min-height:0}
+.dframe-nav-scroll{overflow:hidden auto}
+.dframe-root[data-variant=web] .dframe-sidebar{--df-web-sidebar-bg:var(--cds-surface-sidebar)}
+@media (resolution<=1.99x){[data-own-scroll-layers] .dframe-root[data-variant=web] .dframe-sidebar .dframe-nav-scroll{background:var(--df-web-sidebar-bg) local}}
 [data-shut]>aside{z-index:12;width:0}
 [data-shut]:not([data-hovering]) .dframe-sidebar{visibility:hidden;translate:-4px}
 [data-phone-sheet] .dframe-sidebar{position:fixed;width:100vw;translate:-100vw}
@@ -352,9 +357,9 @@ const belowBox = `<span style="display:contents"><div data-below-box="true"><div
 const privateNote = '<p data-incognito-note="true">A private chat is not kept, and a line or two of text here says so on every private chat. <a href="/private">Learn more</a></p>';
 const greeting = '<div data-greets="true"><div><div data-testid="greeting"><div><div class="greeting-line text-balance font-voice"><div></div><span>Good evening, Sample</span></div></div></div></div></div>';
 
-/** Some rows are links, others have one in them. */
+/** Some rows are links, others have one in them. On a screen without many pixels, the list that scrolls has a background of its own. */
 const rows = (title = 'Sample chat') =>
-  `<nav class="dframe-sidebar-body" data-nav-list="true"><a class="sb-row" data-row="true" href="/new">New chat</a><ul><li class="sb-row" data-row="true" data-selected="true"><a href="/chat/3f2a9c1e">${title}</a></li><li class="sb-row" data-row="true"><a href="/chat/7b1d">Another chat</a></li></ul></nav>`;
+  `<nav class="dframe-sidebar-body" data-nav-list="true"><div class="df-nav-scroll-box"><div class="dframe-nav-scroll"><a class="sb-row" data-row="true" href="/new">New chat</a><ul><li class="sb-row" data-row="true" data-selected="true"><a href="/chat/3f2a9c1e">${title}</a></li><li class="sb-row" data-row="true"><a href="/chat/7b1d">Another chat</a></li></ul></div></div></nav>`;
 
 function column(kind: Kind, { messages = defaultMessages, mode = 'dark', title = 'Sample chat', notice, privateChat }: PageOptions): string {
   const banners = `<div data-shows="banners">${notice ? '<div data-notice="true" role="status">Sample notice</div>' : ''}</div>`;
@@ -373,7 +378,7 @@ function column(kind: Kind, { messages = defaultMessages, mode = 'dark', title =
 }
 
 const sidebar = (title?: string) =>
-  `<aside class="dframe-root" data-app-frame-sidebar="true"><div class="dframe-sidebar" data-testid="sidebar"><header data-sidebar-top-bar="true">Claude</header>${rows(title)}<footer data-sidebar-account="true">Account</footer></div></aside>`;
+  `<aside class="dframe-root" data-app-frame-sidebar="true" data-variant="web"><div class="dframe-sidebar" data-testid="sidebar"><header data-sidebar-top-bar="true">Claude</header>${rows(title)}<footer data-sidebar-account="true">Account</footer></div></aside>`;
 
 function menu(): string {
   return `<div class="cds-root" data-mode="dark" data-testid="menu-host"><div role="menu"><div role="menuitem">Rename</div><div role="menuitem">Delete</div></div></div>`;
@@ -430,7 +435,7 @@ export function buildPage(kind: Kind, options: PageOptions = {}): string {
   const login = '<main><h1>Sign in</h1><form><label>Email <input type="email"></label><button>Continue</button></form></main>';
   const body = `<div id="root">${kind === 'login' ? login : `<div data-frame-hosted="true">${frame}</div>`}</div>`;
   const script = [sizeScript(options.closed), options.script ?? ''].map((code) => `<script>${code}</script>`).join('');
-  const doc = `<!doctype html><html class="cds-root" data-mode="${mode}" data-theme="claude"><head><meta charset="utf-8"><title>Claude</title><style>${CSS}</style></head><body class="bg-surface-1 text-primary font-sans">${body}${options.menu ? menu() : ''}${script}</body></html>`;
+  const doc = `<!doctype html><html class="cds-root" data-mode="${mode}" data-theme="claude" data-own-scroll-layers="true"><head><meta charset="utf-8"><title>Claude</title><style>${CSS}</style></head><body class="bg-surface-1 text-primary font-sans">${body}${options.menu ? menu() : ''}${script}</body></html>`;
   return applyWithout(doc, options.without ?? []);
 }
 

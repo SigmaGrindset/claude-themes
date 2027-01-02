@@ -166,6 +166,24 @@ test('a short chat gets its mask as soon as it has grown enough to scroll', asyn
   await expectEndsAboveBox(page);
 });
 
+for (const material of SEE_THROUGH) {
+  test(`nothing in the sidebar hides its surface in ${material}`, async ({ claude }) => {
+    const { page } = claude;
+    for (const floating of [false, true]) {
+      await openPanels(claude, 'dunes', { material, floating });
+      const covers = await page.locator('[data-app-frame] > aside *').evaluateAll((els, nothing) =>
+        els
+          .filter((el) => {
+            const { width, height } = el.getBoundingClientRect();
+            const { backgroundColor, backgroundImage } = getComputedStyle(el);
+            return width > 150 && height > 60 && (backgroundColor !== nothing || backgroundImage !== 'none');
+          })
+          .map((el) => el.className), NOTHING);
+      expect(covers, floating ? 'floating' : 'edge to edge').toEqual([]);
+    }
+  });
+}
+
 test('a sidebar that lies over the page is solid', async ({ claude }) => {
   const { page } = claude;
   await openPanels(claude, 'paper', { material: 'tint', options: { closed: true } });
