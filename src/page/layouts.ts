@@ -2,8 +2,8 @@ import { stacksFor } from '../fonts';
 import type { Look } from '../settings';
 import type { Theme } from '../themes/types';
 import {
-  ACTIVITY_COLUMN, ARTICLES, ATTACHMENTS, BELOW_BOX_CARDS, BELOW_BOX_CONTENT, BELOW_BOX_FILLED, BOX_BUTTONS, BOX_NOTICES, CURRENT_ROW, EDITOR_BOX, FRAME_WITH_NOTICE, FRAMES,
-  GREETING_AREA, GREETING_LINE, h, MESSAGE_WIDTH, NEW_PAGE_BAR, OPEN_SIDEBAR, PRIVATE_NOTE, REPLY_HEADINGS, REPLY_LIST_MARKS, SENT_BUBBLE, SIDE_BY_SIDE, SIDE_PANE, SIDEBAR_BOX,
+  ACTIVITY_COLUMN, ARTICLES, ATTACHMENTS, BELOW_BOX_CARDS, BELOW_BOX_CONTENT, BELOW_BOX_FILLED, BOX_BUTTONS, BOX_NOTICES, CURRENT_ROW, EDITOR_BOX, FRAME_WITH_NOTICE, FRAME_WITH_SIDEBAR, FRAMES,
+  GREETING_AREA, GREETING_LINE, h, MESSAGE_WIDTH, NEW_PAGE_BAR, OPEN_SIDEBAR, PRIVATE_NOTE, REPLY_HEADINGS, REPLY_LIST_MARKS, SENT_BUBBLE, SIDE_PANE, SIDEBAR_BESIDE, SIDEBAR_BOX,
   SIDEBAR_ROWS, SIDEBAR_SURFACE, TEXT_GRIDS, TITLE_BAR_LAYER, UNWRAPPED,
 } from './hooks';
 import { LONG } from './messages';
@@ -146,9 +146,9 @@ function joined({ theme }: Look): string[] {
   const shape = ['0 0', '100% 0', `100% ${below}`, `${side} ${below}`, `${side} 100%`, '0 100%'];
   return [
     // What is cut away would still make the page wider, and something could scroll it there.
-    `${SIDE_BY_SIDE}{overflow:clip !important}`,
+    `${FRAME_WITH_SIDEBAR}{overflow:clip !important}`,
     // With a number of its own, the sidebar would lift the layer over the title bar.
-    `${SIDE_BY_SIDE} > aside{z-index:auto !important}`,
+    `${SIDEBAR_BESIDE}{z-index:auto !important}`,
     `${SIDEBAR_SURFACE}{${important({ content: '""', position: 'absolute', inset: '0 -100vw 0 0', 'clip-path': `polygon(${shape.join(', ')})`, 'pointer-events': 'none', background: theme.colors.side })}}`,
     // The title bar is further down then, and is solid by itself.
     `${FRAME_WITH_NOTICE}{${JOINED_TITLE}:0px}`,

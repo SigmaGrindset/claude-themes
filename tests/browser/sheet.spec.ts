@@ -208,9 +208,11 @@ for (const theme of WITH_SHEET) {
 test('a notice above the page moves the title bar down, and nothing of it stays where it was', async ({ claude }) => {
   const { page } = claude;
   await open(claude, { width: 1428 }, { notice: true }, { scene: 'none' });
-  // High enough that the bar would show below the notice, or the notice would cover it.
+  // Only in a gap like this the surface behind them would show.
+  await page.addStyleTag({ content: '[data-column]{margin-left:3px}' });
   for (const height of [20, 80]) {
     await page.addStyleTag({ content: `[data-notice]{box-sizing:border-box;height:${height}px;padding:0 16px;font-size:0}` });
+    expect(new Set((await pixels(page, { x: SIDEBAR + 1, y: 0, width: 1, height: 200 })).flat())).toEqual(new Set([BG]));
     const colors = (await pixels(page, { x: 1000, y: 0, width: 1, height: 200 })).flat();
     expect(new Set(colors.slice(0, height)), `a notice of ${height}px`).toEqual(new Set([SHEET]));
     expect(new Set(colors.slice(height, height + 44))).toEqual(new Set([SIDE]));

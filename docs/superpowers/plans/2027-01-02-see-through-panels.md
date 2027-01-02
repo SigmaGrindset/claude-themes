@@ -48,11 +48,9 @@
 
 **Interfaces:**
 - Produces in `hooks.ts`:
-  - `SIDE_BY_SIDE = '[data-app-frame]:not([data-shut], [data-phone-sheet])'`, the frame while the sidebar has room of its own.
-    A private chat matches too, but has no `aside`, so rules about the title go through `SIDE_BY_SIDE > aside ~ [data-stage]`.
-  - `SIDEBAR_SURFACE = SIDE_BY_SIDE + ' > aside::before'`.
+  - `SIDEBAR_BESIDE = '[data-app-frame]:not([data-shut], [data-phone-sheet]) > aside'`, what holds the sidebar while it has room of its own, `SIDEBAR_SURFACE`, its `::before`, and `FRAME_WITH_SIDEBAR`, the frame around it. A private chat matches none of them.
   - `FRAME_WITH_NOTICE`, the app frame with a notice above the page, written with child combinators only, so it stays cheap while a reply streams.
-  - `ROOT_WITH_TITLE`, the chat part of today's `ROOT_WITH_SCENE` while the title bar isn't lost. `ROOT_WITH_SCENE` is split into its chat and new chat parts so no `:has` is asked twice.
+  - `ROOT_WITH_TITLE`, the chat part of `ROOT_WITH_SCENE` while the title bar isn't lost. `ROOT_WITH_SCENE` itself stays one selector with the chat first. The review measured that a rule for New chat alone makes each streamed part of a reply 40% slower, because Chrome looks for it in the whole chat.
 - Produces: the CSS variable `--ct-title`, `45px` where the title bar lies next to the top of the sidebar, else unset or `0px`. `TITLE_HEIGHT = 45` in `layouts.ts`.
 
 - [ ] **Step 1: Write the failing tests.**
@@ -67,7 +65,7 @@
 - [ ] **Step 2: Run them, and see them fail.** `npm test -- layouts` and `npm run test:browser -- sheet layouts -g "title|greeting|notice|New chat has"`.
 - [ ] **Step 3: Implement.**
   - In themes with a sheet: `SIDEBAR_SURFACE` is absolute, `inset: 0 -100vw 0 0`, without pointer events, in `colors.side`, with `clip-path: polygon(0 0, 100% 0, 100% T, calc(100% - 100vw) T, calc(100% - 100vw) 100%, 0 100%)` where `T` is `var(--ct-title, 0px)`. It needs no width of the sidebar, and where there is no title it is a plain rectangle under the sidebar.
-  - `SIDE_BY_SIDE` gets `overflow: clip`, because a clip path doesn't keep the layer from making the page wider. Its `aside` gets `z-index: auto`, which claude.ai has there now. With a number the layer would cover the title.
+  - `FRAME_WITH_SIDEBAR` gets `overflow: clip`, because a clip path doesn't keep the layer from making the page wider. `SIDEBAR_BESIDE` gets `z-index: auto`, which claude.ai has there now. With a number the layer would cover the title.
   - `FRAME_WITH_NOTICE` sets `--ct-title: 0px`.
   - The title bar takes `colors.side` in every theme, and stays solid itself, because messages pass under it.
   - `GREETING_SHADOW = [[3, 0.85], [6, 0.7], [12, 0.65], [20, 0.55], [28, 0.45]]`, at full strength from a `greetingSolid` of 0.35. The mock's was a bit weaker, and left the greeting of Planet under 3:1.
@@ -119,7 +117,7 @@
 - [ ] **Step 4: Implement the settings, the theme data and `src/material.ts`.** `cleanTweaks` takes `scene` only if `import.meta.env.MODE === 'test'`. `claude.save` adds `material: 'solid'` to an object that has none.
 - [ ] **Step 5: Implement the surfaces.**
   - `--ct-side`, `--ct-box` and `--ct-blur` are set under `ROOT_WITH_SCENE`, with `none` for the first two in Bare. Elsewhere they are unset and the rules fall back to solid `colors.side`, solid `colors.field` and no blur. A lost `messageList` or `composerHolder` sets them to `initial`, which does the same.
-  - See-through: the sidebar box is see-through while `SIDE_BY_SIDE`, and its surface is on `SIDEBAR_SURFACE`, in minimal too. The title bar has none of its own. Its `::before` has one, but for the case where it lies on the joined surface.
+  - See-through: the sidebar box is see-through in `SIDEBAR_BESIDE`, and its surface is on `SIDEBAR_SURFACE`, in minimal too. The title bar has none of its own. Its `::before` has one, but for the case where it lies on the joined surface.
   - The message box, the section below it, the private note and the buttons of New chat's bar take `surface(look, colors.field, { line: true, raised: true })`, and the line of the focused message box stays the accent. Cards in the section get 6% of the text color. The bubble takes `surface(look, colors.user, { line: true, blur: false })`.
   - The shade starts below the title bar, so the bar doesn't get both. In minimal the strip below the message box goes.
   - Bare as in the mock: no surfaces, glow on letters and icons, weight 500 in the sidebar and the title, outlines around the bubble and the boxes, 13% of the text color on the current row, and a shade that has ended before the sidebar.
@@ -140,7 +138,7 @@
 - Test: create `tests/browser/floating.spec.ts`; extend `tests/browser/report.spec.ts`
 
 **Interfaces:**
-- Consumes: `surface`, `SIDEBAR_SURFACE`, `SIDE_BY_SIDE`, the mask from Task 2.
+- Consumes: `surface`, `SIDEBAR_SURFACE`, `SIDEBAR_BESIDE`, the mask from Task 2.
 - Produces in `hooks.ts`: `TITLE_PARTS = { alone, first, rest, restFirst, restLast }`, selectors for the title bar with a single part and for the parts of one with several. Empty parts don't count.
 
 - [ ] **Step 1: Write the failing tests** in `floating.spec.ts`, with `floating: true`:

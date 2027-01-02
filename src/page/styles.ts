@@ -1,5 +1,5 @@
 import type { Look } from '../settings';
-import { CODE_TOKENS, h, ROOT, ROOT_WITH_SCENE, ROOT_WITHOUT_TITLE, ROOTS, ROOTS_MORE_CONTRAST } from './hooks';
+import { CODE_TOKENS, h, ROOT, ROOT_WITH_SCENE, ROOT_WITH_TITLE, ROOTS, ROOTS_MORE_CONTRAST } from './hooks';
 import { JOINED_TITLE, layout, TITLE_HEIGHT } from './layouts';
 import { CHAT_MUTED, MUTED_VARIABLES, shades, variables } from './variables';
 
@@ -21,7 +21,6 @@ export function styleSheet(look: Look): string {
   const { root, frame, codePage } = variables(look);
   const { colors, mode } = look.theme;
   const moreContrast = [...MUTED_VARIABLES, CHAT_MUTED].map((name) => `${name}:${colors.text} !important`).join(';');
-  const withScene = '--ct-scene:block;--ct-wrappers:transparent';
   return [
     `${ROOTS}{${declarations(root)};color-scheme:${mode} !important}`,
     `${ROOTS_MORE_CONTRAST}{${moreContrast}}`,
@@ -30,9 +29,8 @@ export function styleSheet(look: Look): string {
     `${ROOT}{background-color:${colors.bg} !important}`,
     // Not with `ROOT_WITH_SCENE` in front, because then Chrome looks for the wrappers in the whole chat for each part that a reply gets.
     `${h.wrappers}{background-color:var(--ct-wrappers, ${colors.bg}) !important}`,
-    `${ROOT_WITH_SCENE.chat}{${withScene};${JOINED_TITLE}:${TITLE_HEIGHT}px}`,
-    `${ROOT_WITHOUT_TITLE}{${JOINED_TITLE}:0px !important}`,
-    `${ROOT_WITH_SCENE.new}{${withScene}}`,
+    `${ROOT_WITH_SCENE}{--ct-scene:block;--ct-wrappers:transparent}`,
+    `${ROOT_WITH_TITLE}{${JOINED_TITLE}:${TITLE_HEIGHT}px}`,
     `${h.sidebar}{background-color:${colors.side} !important}`,
     code(look),
     layout(look),
