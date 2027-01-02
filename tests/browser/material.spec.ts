@@ -1,4 +1,4 @@
-import type { Material } from '../../src/material';
+import { calmed, type Material } from '../../src/material';
 import { LOST } from '../../src/page/hooks';
 import { shades } from '../../src/page/variables';
 import { themes } from '../../src/themes';
@@ -202,6 +202,28 @@ test('Bare has no panels: only lines around the boxes, a shadow around the lette
   expect(await claude.style('.dframe-sidebar', 'text-shadow')).not.toBe('none');
   const [row] = await pixels(page, { x: SIDEBAR - 20, y: 300, width: 40, height: 1 });
   expectBlend(row!, pageColor('paper'));
+});
+
+test('in Bare only the boxes of New chat have some of the page color behind them, and they are solid without a background', async ({ claude }) => {
+  const { page } = claude;
+  const settings = { on: true, theme: 'dunes', material: 'bare' } as const;
+  await claude.save({ ...settings, tweaks: {} });
+  await claude.open('new');
+  const solid = async (part: string) => Number(/\/ ([\d.]+)\)$/.exec(await claude.style(part, 'background-color'))?.[1]);
+  for (const part of [BOX, BELOW_BOX]) {
+    await expect.poll(() => solid(part), part).toBeCloseTo(shades(calmed(look('dunes', 'bare'))).boxSolid, 2);
+    expect(await claude.style(part, 'text-shadow'), part).not.toBe('none');
+  }
+  await claude.save({ ...settings, tweaks: { dunes: { scene: 'none' } } });
+  for (const part of [BOX, BELOW_BOX]) await expect.poll(() => claude.style(part, 'background-color'), part).toBe(NOTHING);
+  await claude.save({ ...settings, tweaks: {} });
+  await claude.open('chat');
+  await expect(page.locator('html')).toHaveAttribute('data-ct', 'dunes');
+  expect(await claude.style(BOX, 'background-color')).toBe(NOTHING);
+
+  await claude.open('new', { without: RENAMED.greeting });
+  await expect(page.locator('html')).toHaveAttribute(LOST, 'greeting', { timeout: 20_000 });
+  for (const part of [BOX, BELOW_BOX]) expect(await claude.style(part, 'background-color'), part).toBe(css(themes.dunes.colors.field));
 });
 
 test('Frosted and Glass blur what is behind them, and the others do not', async ({ claude }) => {

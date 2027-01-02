@@ -5,10 +5,10 @@ import type { Family, Theme } from './types';
 /** [radius, radiusSmall] */
 const CORNERS = { round: [14, 9], soft: [9, 6], sharp: [3, 2] } as const;
 
-interface Parts { bg: Hex; text: Hex; user: Hex; accents: Theme['defaults']['accents']; font: Family; corners: keyof typeof CORNERS; through: number; calm: number }
+interface Parts { bg: Hex; text: Hex; user: Hex; accents: Theme['defaults']['accents']; font: Family; corners: keyof typeof CORNERS; through: number; calm: number; lessOnNewChat?: number }
 
 /** A dark theme around a picture. The other colors follow from the page color, the text color and the accents. */
-function around(id: PictureId, name: string, { bg, text, user, accents, font, corners, through, calm }: Parts): Theme {
+function around(id: PictureId, name: string, { bg, text, user, accents, font, corners, through, calm, lessOnNewChat }: Parts): Theme {
   const [radius, radiusSmall] = CORNERS[corners];
   const blend = (from: Hex, to: Hex, share: number) => toHex(mix(parseHex(from), parseHex(to), share));
   const clear = (percent: number) => `rgb(${parseHex(text).join(' ')}/.${percent.toString().padStart(2, '0')})`;
@@ -31,11 +31,12 @@ function around(id: PictureId, name: string, { bg, text, user, accents, font, co
     lineHeight: 1.66,
     headingWeight: 600,
     defaults: { scene: id, accents, width: 720, dim: 0, through, calm, motion: 1 },
+    lessOnNewChat,
   };
 }
 
 export const photos: Record<PictureId, Theme> = {
-  hole: around('hole', 'Black hole', { bg: '#080a10', text: '#eef1f6', user: '#29303d', accents: ['#e3e9f4', '#ffcfa3', '#9db8e6', '#f0a48f'], font: 'figtree', corners: 'round', through: 0.42, calm: 0 }),
+  hole: around('hole', 'Black hole', { bg: '#080a10', text: '#eef1f6', user: '#29303d', accents: ['#e3e9f4', '#ffcfa3', '#9db8e6', '#f0a48f'], font: 'figtree', corners: 'round', through: 0.42, calm: 0, lessOnNewChat: 0.16 }),
   nebula: around('nebula', 'Nebula', { bg: '#050a18', text: '#e6eefc', user: '#12305a', accents: ['#ff6f8c', '#5db8ff', '#b79bff', '#ffc08a'], font: 'hanken', corners: 'round', through: 0.5, calm: 0.24 }),
   sea: around('sea', 'Sunset sea', { bg: '#1b0c1f', text: '#fdebee', user: '#5a1f45', accents: ['#ffd38a', '#ff8fa9', '#d6a4f0', '#ffab86'], font: 'instrument', corners: 'round', through: 0.38, calm: 0.48 }),
   earth: around('earth', 'Earth', { bg: '#060d18', text: '#e8f0f8', user: '#173a5c', accents: ['#7fc0ff', '#f0b09a', '#9fe0cf', '#f3dc9f'], font: 'hanken', corners: 'soft', through: 0.4, calm: 0.24 }),

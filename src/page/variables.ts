@@ -20,6 +20,8 @@ export interface Shades {
   paneSolid: number;
   /** How solid the page color would have to be behind the greeting. */
   greetingSolid: number;
+  /** The same for the boxes of a new chat in Bare. */
+  boxSolid: number;
 }
 type CodeToken = keyof typeof CODE_TOKENS;
 /** How much of the text color claude.ai puts behind code in the text. */
@@ -59,6 +61,8 @@ export function shades(look: Look): Shades {
     surfaces,
     paneSolid: solidity(chat, colors.bg, scene, 0.55),
     greetingSolid: solidity([needs(colors.text, 3)], colors.bg, scene, 0),
+    // The soft edge of the letters makes up for the rest, which was measured.
+    boxSolid: solidity([needs(colors.text, 3)], colors.sheet ?? colors.bg, scene, 0),
   };
 }
 

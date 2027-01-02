@@ -2,7 +2,7 @@ import type { Hex } from '../color';
 import { shownBehind } from '../material';
 import type { Look } from '../settings';
 import { important } from './rules';
-import { MUTED_VARIABLES, PANEL_MUTED } from './variables';
+import { MUTED_VARIABLES, PANEL_MUTED, shades } from './variables';
 
 /** On the root element while the page shows the scene and messages can end early: the background of the sidebar and the title bar, that of the message box, and what both do to the scene. Without them, these parts are solid. */
 export const SIDE = '--ct-side';
@@ -38,6 +38,17 @@ export function fill(look: Look, color: Hex): string {
   if (material !== 'glass') return shown;
   const [top, bottom] = GLASS[theme.mode].sheen;
   return `linear-gradient(${white(top)}, ${white(bottom)}), ${shown}`;
+}
+
+/** The background of the boxes of a new chat, where it isn't that of the other parts. They lie on the middle of the scene, which can be a lot brighter than what is behind the parts of a chat. */
+export function boxOnNewChat(look: Look): string | null {
+  const { material, theme } = look;
+  if (material === 'bare') {
+    const { boxSolid } = shades(look);
+    return boxSolid > 0 ? seeThrough(pageColor(look), boxSolid) : null;
+  }
+  const { lessOnNewChat: less } = theme;
+  return less && material !== 'solid' ? fill({ ...look, behind: look.behind - less }, theme.colors.field) : null;
 }
 
 /** What such a part does to the scene behind it. */

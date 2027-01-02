@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { contrast, parseHex } from '../../src/color';
-import { calmed, MATERIALS, shownBehind } from '../../src/material';
+import { contrast, mix, parseHex } from '../../src/color';
+import { calmed, type Material, MATERIALS, shownBehind } from '../../src/material';
+import { boxOnNewChat } from '../../src/page/material';
 import { shades } from '../../src/page/variables';
+import { behind } from '../../src/scenes';
+import type { Look } from '../../src/settings';
 import { defaultLook } from '../../src/themes';
-import { THEME_IDS } from '../../src/themes/types';
+import { THEME_IDS, type ThemeId } from '../../src/themes/types';
 
 const ember = defaultLook('ember');
 const sea = defaultLook('sea');
@@ -39,6 +42,37 @@ describe('the look as it is drawn', () => {
       const look = { ...sea, material };
       expect(calmed(look)).toBe(look);
     }
+  });
+});
+
+describe('the boxes of a new chat', () => {
+  const box = (id: ThemeId, material: Material, more: Partial<Look> = {}) => boxOnNewChat(calmed({ ...defaultLook(id), material, ...more }));
+  const solid = (fill: string | null) => Number(/([\d.]+)%, transparent\)$/.exec(fill ?? '')?.[1]);
+
+  it('have as much of the page color behind them in bare as their text needs over the brightest spot of the scene', () => {
+    for (const id of THEME_IDS) {
+      const look = calmed({ ...defaultLook(id), material: 'bare' });
+      const { text, sheet, bg } = look.theme.colors;
+      const fill = box(id, 'bare');
+      const share = fill ? solid(fill) / 100 : 0;
+      const worst = (left: number) => Math.min(...behind(look).map((color) => contrast(parseHex(text), mix(color, parseHex(sheet ?? bg), left))));
+      expect(worst(share), id).toBeGreaterThanOrEqual(3);
+      if (fill) expect(worst(share - 0.02), id).toBeLessThan(3.03);
+    }
+  });
+
+  it('have nothing behind them in bare where the scene is calm enough, or there is none', () => {
+    for (const id of ['minimal', 'peaks', 'waves'] as const) expect(box(id, 'bare'), id).toBeNull();
+    expect(box('mono', 'bare', { scene: 'none' })).toBeNull();
+    expect(box('mono', 'bare', { dim: 0.6 })).toBeNull();
+  });
+
+  it('let less through in a theme that is brightest right there, and are like the other parts in the rest', () => {
+    for (const id of THEME_IDS) for (const material of ['solid', 'tint', 'frost', 'glass'] as const) if (id !== 'hole' || material === 'solid') expect(box(id, material), `${id} in ${material}`).toBeNull();
+    expect(solid(box('hole', 'tint'))).toBe(70);
+    expect(solid(box('hole', 'frost'))).toBe(69);
+    expect(solid(box('hole', 'glass'))).toBe(52);
+    expect(solid(box('hole', 'tint', { behind: 0.1 }))).toBe(60);
   });
 });
 
