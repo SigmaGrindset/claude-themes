@@ -1,12 +1,12 @@
 # Claude themes
 
-A Chrome extension that gives claude.ai a different look: colors, fonts and a drawn background behind your chats. The themes are Minimal, Aurora, Paper, Dunes, Clouds, Mountains and Planet, and any background goes with any of them. There are 13 more that are made around a picture.
+A Chrome extension that gives claude.ai a different look: colors, fonts and a drawn background behind your chats. The themes are Minimal, Aurora, Paper, Dunes, Clouds, Mountains and Planet, and 13 more that are made around a picture. The sidebar, the chat title and the message box can let the background through.
 
 It runs only on claude.ai, and never saves or sends anything from your conversations.
 
 ## Use
 
-A **Theme** button sits at the bottom right of claude.ai. It opens a panel with the themes and their settings, and so does the extension's icon in Chrome's toolbar. The button hides where it would cover messages, and the icon always works.
+A small button with a palette sits at the bottom right of claude.ai. It opens a panel with the themes and their settings, and so does the extension's icon in Chrome's toolbar. What you pick under **Panels** is the same in all themes, and what you change under **Adjust** is saved for that theme only. The button hides where it would cover messages, and the icon always works.
 
 ## Install
 
@@ -37,4 +37,4 @@ If something goes wrong on a page, the themes turn themselves off there. The too
 
 `npm run speed` shows how long each background takes to draw, on each graphics chip of your computer.
 
-The bundled fonts are under the SIL Open Font License. Each license is next to its font in `public/fonts`.
+The bundled fonts are under the SIL Open Font License. Each license is next to its font in `public/fonts`. The palette on the button comes from [Lucide](https://lucide.dev), with its license in `public/licenses`.

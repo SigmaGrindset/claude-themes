@@ -524,7 +524,7 @@ test.describe('when something of ours throws', () => {
           Element.prototype.toggleAttribute = () => {
             throw new Error('made up');
           };
-          document.querySelector('#ct-panel')!.shadowRoot!.querySelector<HTMLElement>('.foot :last-child')!.click();
+          document.querySelector('#ct-panel')!.shadowRoot!.querySelector<HTMLElement>('.close')!.click();
         };
       });
       await claude.inExtension(breakIt);
