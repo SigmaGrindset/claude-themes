@@ -45,6 +45,18 @@ describe('layout', () => {
   });
 
   it('ends the messages early only where they would show behind something', () => {
-    for (const material of MATERIALS) expect(layout({ ...paper, material }).includes('animation-timeline'), material).toBe(material !== 'solid');
+    for (const material of MATERIALS) {
+      const ends = (floating: boolean) => layout({ ...paper, material, floating }).includes('animation-timeline');
+      expect(ends(false), material).toBe(material !== 'solid');
+      expect(ends(true), `${material}, floating`).toBe(true);
+    }
+  });
+
+  it('has no shape without panels', () => {
+    for (const id of THEME_IDS) {
+      const styles = (material: 'bare' | 'tint', floating: boolean) => layout({ ...defaultLook(id), material, floating });
+      expect(styles('bare', true), id).toBe(styles('bare', false));
+      expect(styles('tint', true), id).not.toBe(styles('tint', false));
+    }
   });
 });

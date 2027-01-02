@@ -1,8 +1,9 @@
 import { stacksFor } from '../fonts';
+import { floats } from '../material';
 import type { Look } from '../settings';
 import type { Theme } from '../themes/types';
 import { endsEarly, endsStyle } from './ends';
-import { frame, TITLE_HEIGHT } from './frame';
+import { FLOATING_TITLE_HEIGHT, frame, TITLE_HEIGHT } from './frame';
 import {
   ACTIVITY_COLUMN, ARTICLES, ATTACHMENTS, BELOW_BOX_CARDS, BELOW_BOX_CONTENT, BELOW_BOX_FILLED, BOX_BUTTONS, BOX_NOTICES, CURRENT_ROW, EDITOR_BOX, FRAMES, GREETING_AREA,
   GREETING_LINE, h, MESSAGE_WIDTH, NEW_PAGE_BAR, OPEN_SIDEBAR, PRIVATE_NOTE, REPLY_HEADINGS, REPLY_LIST_MARKS, SENT_BUBBLE, SIDE_PANE, SIDEBAR_BOX, SIDEBAR_ROWS, TEXT_GRIDS, UNWRAPPED,
@@ -141,10 +142,12 @@ function onSheet(look: Look, sheet: string): string[] {
   // In Bare the sidebar has no edge that could end the shade, so it fades out before it gets there.
   const at = (way: number) => (material === 'bare' ? `(${start}px + ${way} * clamp(40px, 50% - ${start}px, ${SHADE_FADE}px))` : `${start + way * SHADE_FADE}px`);
   const side = (sign: '-' | '+') => SHADE_STEPS.map(([way, left]) => `${seeThrough(sheet, (1 - through) * left)} calc(50% ${sign} ${at(way)})`);
-  // The title bar shows what is behind it, and that would be the shade too.
-  const below = material === 'solid' || material === 'bare' ? '' : ` 0 ${TITLE_HEIGHT}px/100% calc(100% - ${TITLE_HEIGHT}px) no-repeat border-box`;
+  // The title bar shows what is behind it, and that would be the shade too. Behind cards it has to go on, or a strip at the top would be without it.
+  const below = material === 'solid' || material === 'bare' || floats(look) ? '' : ` 0 ${TITLE_HEIGHT}px/100% calc(100% - ${TITLE_HEIGHT}px) no-repeat border-box`;
   const shade = `linear-gradient(90deg, ${[...side('-').reverse(), ...side('+')].join(', ')})${below}`;
   return [
+    // claude.ai pulls the chat up under the title bar, as far as its own one is high.
+    ...(floats(look) ? [`${inChat(h.scroller)}{${important({ 'margin-top': `-${FLOATING_TITLE_HEIGHT}px`, 'padding-top': `${FLOATING_TITLE_HEIGHT}px` })}}`] : []),
     // A background of the scrolling area stays in place while the messages scroll. It goes on behind the border, where the messages end, so nothing shows below the message box.
     `${inChat(h.scroller)}{${important({ 'box-sizing': 'border-box', 'border-bottom': `${BELOW_BOX.sheet}px solid transparent`, background: shade })};${pageColor(sheet)};${important({ ...Object.fromEntries(MUTED_VARIABLES.map((name) => [name, `var(${CHAT_MUTED})`])), '--cds-prose-code-color': shades(look).chatInlineCode })}}`,
     `${inChat(`${h.scroller} ${h.composerHolder}`)}{padding-bottom:0 !important;${fadesInto(sheet, SHADE_EXTRA)}}`,
@@ -165,7 +168,7 @@ function tiles(look: Look): string[] {
     `${FRAMES.join()}{${important({ 'box-sizing': 'border-box', padding: `${GAP}px` })}}`,
     `${OPEN_SIDEBAR}{margin-right:${GAP}px !important}`,
     `${SIDEBAR_BOX},${inChat(h.scroller)},${SIDE_PANE},${ACTIVITY_COLUMN}{${tile(line)}}`,
-    `${inChat(h.titleBar)}{${tile(look.material === 'bare' ? 'transparent' : line)}}`,
+    ...(floats(look) ? [] : [`${inChat(h.titleBar)}{${tile(look.material === 'bare' ? 'transparent' : line)}}`]),
     `${CURRENT_ROW}{box-shadow:inset 2px 0 ${accent} !important}`,
 
     // claude.ai pulls the chat up under the title bar. The margin at its right is for the activity panel, so that one stays.

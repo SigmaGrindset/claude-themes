@@ -110,6 +110,20 @@ export const TITLE_BAR_LAYER = `${h.titleBar}::before`;
 /** The same where the title bar lies next to an open sidebar, and below a notice, where it is further down than the top of the sidebar. */
 export const JOINED_TITLE_LAYER = `${SIDEBAR_BESIDE} ~ [data-stage] ${TITLE_BAR_LAYER}`;
 export const TITLE_LAYER_BELOW_NOTICE = `${FRAME_WITH_NOTICE} ${TITLE_BAR_LAYER}`;
+/** The nth part of the title bar from either end. Empty ones don't count. */
+const titlePart = (...places: string[]) => `${h.titleBar} > ${places.map((place) => `:${place} of :not(:empty, [hidden]))`).join('')}`;
+const [LAST, NOT_LAST] = ['nth-last-child(1', 'nth-last-child(n + 2'];
+/** What is in the title bar: the title, and after it the buttons, one by one or all in one part. */
+export const TITLE_PARTS = {
+  /** All there is, in one part. */
+  alone: titlePart('nth-child(1', LAST),
+  title: titlePart('nth-child(1', NOT_LAST),
+  /** What follows the title: a single part, or the first, those in between and the last of several. */
+  single: titlePart('nth-child(2', LAST),
+  first: titlePart('nth-child(2', NOT_LAST),
+  between: titlePart('nth-child(n + 3', NOT_LAST),
+  last: titlePart('nth-child(n + 3', LAST),
+};
 /** The variable that limits the width of the messages on claude.ai. */
 export const MESSAGE_WIDTH = '--transcript-width';
 const colored = (rgb: string) => `[style*="color: rgb(${rgb})"]`;
