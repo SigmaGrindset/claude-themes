@@ -9,8 +9,8 @@ const STYLES = [
   'isolation', 'contain', 'container-type', 'container-name', 'backdrop-filter', 'mask-image', 'box-shadow',
 ];
 const HIDDEN = '(hidden)';
-/** The floating shape makes cards of what is directly inside these. */
-const SPLIT_UP = [['title bar', h.titleBar], ['sidebar', h.sidebar]] as const;
+/** The floating shape makes cards of these, and depends on how they are nested. */
+const INSIDE = [['the title bar', `${h.titleBar} > *, ${h.titleBar} > * > *`], ['the sidebar', `${h.sidebar} > *`]] as const;
 
 /** Runs `read` on the page without our styles, or returns null if they aren't on it. */
 type WithoutTheme = <T>(read: () => T) => T | null;
@@ -129,7 +129,7 @@ export function pageReport(withoutTheme: WithoutTheme): string {
   const found = Object.entries(hooks).map(([name, { selector }]) => ({ name, elements: [...document.querySelectorAll(selector)] }));
   const editors = [...document.querySelectorAll(MESSAGE_EDITORS)];
   const covering = covers();
-  const parts = SPLIT_UP.map(([name, selector]) => ({ name, elements: [...(document.querySelector(selector)?.children ?? [])] }));
+  const parts = INSIDE.map(([name, selector]) => ({ name, elements: [...document.querySelectorAll(selector)] }));
 
   const described = new Set<Element>();
   for (const el of [...found.flatMap(({ elements }) => elements.slice(0, 1)), ...parts.flatMap(({ elements }) => elements), ...editors, ...covering]) {
@@ -152,7 +152,7 @@ export function pageReport(withoutTheme: WithoutTheme): string {
     ...fontStates().map(([name, state]) => `  ${name}: ${state}`),
     '',
     ...found.flatMap(({ name, elements }) => [`${name}: ${elements.length} ${elements.length === 1 ? 'match' : 'matches'}`, ...elements.slice(0, 1).flatMap(describeOnce), '']),
-    ...parts.flatMap(({ name, elements }) => [`Directly inside the ${name}: ${elements.length}`, ...elements.flatMap(describeOnce), '']),
+    ...parts.flatMap(({ name, elements }) => [`Inside ${name}: ${elements.length}`, ...elements.flatMap(describeOnce), '']),
     `Text editors in messages: ${editors.length}`,
     ...editors.flatMap(describeOnce),
     '',

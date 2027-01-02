@@ -53,12 +53,6 @@ interface Edges {
   raised?: boolean;
 }
 
-/** The lines at only some sides of a part, for parts that touch. */
-export function sideLines(look: Look, ...sides: ('top' | 'right' | 'bottom' | 'left')[]): string {
-  const offsets = { top: '0 1px', right: '-1px 0', bottom: '0 -1px', left: '1px 0' };
-  return sides.map((side) => `inset ${offsets[side]} ${side === 'top' && look.material === 'glass' ? white(GLASS[look.theme.mode].top) : lineColor(look)}`).join();
-}
-
 /** The box shadow of a part. */
 export function edges(look: Look, { line = false, raised = false }: Edges): string {
   const { material, theme } = look;

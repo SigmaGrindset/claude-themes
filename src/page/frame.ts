@@ -1,7 +1,7 @@
 import { floats } from '../material';
 import type { Look } from '../settings';
-import { CURRENT_ROW, FRAME_WITH_NOTICE, FRAME_WITH_SIDEBAR, h, JOINED_TITLE_LAYER, SIDEBAR_BESIDE, SIDEBAR_BOX, SIDEBAR_SURFACE, TITLE_BAR_LAYER, TITLE_LAYER_BELOW_NOTICE, TITLE_PARTS } from './hooks';
-import { BLUR, edges, glowing, lineColor, mutedOnPanels, seeThrough, SIDE, sideLines } from './material';
+import { ACTIVITY_COLUMN, CURRENT_ROW, FRAME_WITH_NOTICE, FRAME_WITH_SIDEBAR, h, JOINED_TITLE_LAYER, SIDEBAR_BESIDE, SIDEBAR_BOX, SIDEBAR_SURFACE, TITLE_BAR_BESIDE, TITLE_BAR_LAYER, TITLE_LAYER_BELOW_NOTICE, TITLE_PARTS } from './hooks';
+import { BLUR, edges, glowing, lineColor, mutedOnPanels, seeThrough, SIDE } from './material';
 import { important, inChat, pageColor, px, solid, weight } from './rules';
 
 /** How high claude.ai's title bar is. */
@@ -42,32 +42,32 @@ const roundness = ({ theme }: Look, more: number, min: number, max: number) => p
 
 /** The sidebar as a card with room around it, and the title and the buttons next to it as smaller ones, with the scene between them. */
 function cards(look: Look): string[] {
-  const { side, sheet } = look.theme.colors;
+  const { side, sheet, hover } = look.theme.colors;
   const title = inChat(h.titleBar);
   // The tiles of a theme without a sheet have some room around them already.
   const place = sheet ? '10px 0 10px 10px' : '5px';
-  const round = roundness(look, 0, 6, 14);
-  const part = (name: keyof typeof TITLE_PARTS, styles: Record<string, string>) => `${inChat(TITLE_PARTS[name])}{${important(styles)}}`;
-  const whole = { 'box-shadow': edges(look, { line: true }), 'border-radius': round };
   return [
     below,
     // The sidebar itself is in the same place, but it isn't cut off at the corners, because parts of it reach out.
     `${SIDEBAR_SURFACE}{${layer(look, { inset: place, 'border-radius': roundness(look, 4, 8, 18), 'box-shadow': edges(look, { line: true, raised: true }) })}}`,
     `${sidebar}{${important({ background: 'none', inset: place, width: 'auto', height: 'auto', border: '0' })}}`,
-    `${title}{${important({ background: 'none', 'box-sizing': 'border-box', height: `${FLOATING_TITLE_HEIGHT}px`, padding: '12px 12px 0 10px', gap: '0', border: '0', 'align-items': 'flex-start' })};${pageColor(side)}}`,
+    `${title}{${important({ background: 'none', 'box-sizing': 'border-box', height: `${FLOATING_TITLE_HEIGHT}px`, 'padding-block': '12px 0', 'padding-right': '12px', gap: '0', border: '0', 'align-items': 'flex-start' })};${pageColor(side)}}`,
+    // With the sidebar closed, claude.ai has a button of its own at the left, so the room there stays.
+    `${TITLE_BAR_BESIDE}{padding-left:10px !important}`,
     `${sidebar},${title}{${mutedOnPanels()}}`,
     `${inChat(TITLE_BAR_LAYER)}{display:none !important}`,
 
-    `${Object.values(TITLE_PARTS).map((selector) => inChat(selector)).join()}{${important({
-      ...sideSurface(look), 'box-sizing': 'border-box', height: `${CARD_HEIGHT}px`, 'min-width': '0', margin: '0', padding: '0 8px', border: '0', 'align-items': 'center', 'align-content': 'center',
+    `${inChat(TITLE_PARTS.all)}{${important({
+      ...sideSurface(look), 'box-sizing': 'border-box', width: 'auto', 'min-width': `${CARD_HEIGHT}px`, height: `${CARD_HEIGHT}px`, margin: '0', padding: '0 8px', border: '0', 'border-radius': roundness(look, 0, 6, 14), 'align-items': 'center', 'align-content': 'center',
     })}}`,
-    part('alone', { ...whole, flex: '1 1 auto' }),
-    part('title', { ...whole, flex: '0 1 auto', width: 'auto', 'margin-right': 'auto' }),
-    part('single', { ...whole, flex: 'none', 'margin-left': '8px' }),
-    // Several parts after the title are one card.
-    part('first', { flex: 'none', 'margin-left': '8px', 'box-shadow': sideLines(look, 'top', 'left', 'bottom'), 'border-radius': `${round} 0 0 ${round}` }),
-    part('between', { flex: 'none', 'box-shadow': sideLines(look, 'top', 'bottom'), 'border-radius': '0' }),
-    part('last', { flex: 'none', 'box-shadow': sideLines(look, 'top', 'right', 'bottom'), 'border-radius': `0 ${round} ${round} 0` }),
+    // claude.ai shows the keyboard focus with a shadow.
+    `${inChat(TITLE_PARTS.all)}:not(:focus-visible){box-shadow:${edges(look, { line: true })} !important}`,
+    `${inChat(TITLE_PARTS.buttons)}:hover{background:linear-gradient(${hover}, ${hover}), var(${SIDE}, ${side}) !important}`,
+    `${inChat(TITLE_PARTS.boxless)}{display:flex !important}`,
+    `${inChat(TITLE_PARTS.title)}{${important({ flex: '0 1 auto', 'min-width': '0', 'margin-right': 'auto' })}}`,
+    `${inChat(TITLE_PARTS.rest)}{${important({ flex: 'none', 'margin-left': '6px', 'justify-content': 'center' })}}`,
+    `${inChat(TITLE_PARTS.alone)}{flex:1 1 auto !important}`,
+    `${ACTIVITY_COLUMN}{top:${FLOATING_TITLE_HEIGHT}px !important}`,
   ];
 }
 

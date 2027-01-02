@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
+import { LOST } from '../../src/page/hooks';
 import { themes } from '../../src/themes';
-import { test, expect, expectBlend, LAYOUT_THEMES, pixels, rgb, type Message } from './claude';
+import { test, expect, expectBlend, LAYOUT_THEMES, pixels, RENAMED, rgb, type Message } from './claude';
 import { boxOf, css, expectEndsAboveBox, openPanels, over, pixel, rowsOfTall, scrollTo, SIDEBAR, TALL, TITLE } from './panels';
 
 test.describe.configure({ timeout: 90_000 });
@@ -75,16 +76,87 @@ for (const material of ['solid', 'tint', 'frost', 'glass'] as const) {
   });
 }
 
-test('more than two parts of the title bar: what follows the title is one card, and empty parts do not count', async ({ claude }) => {
+/** Puts this into the title bar in place of what is there. */
+const withParts = (html: string) => ({ script: `document.querySelector('[data-testid=chat-header]').innerHTML = ${JSON.stringify(html)}` });
+const ICON = '<svg width="20" height="20"></svg>';
+
+test('each part of the title bar is a card, however claude.ai nests them', async ({ claude }) => {
   const { page } = claude;
-  await openPanels(claude, 'paper', { material: 'tint', floating: true, options: { script: "document.querySelector('[data-testid=chat-header]').insertAdjacentHTML('beforeend', '<button id=\"more\">More</button><i></i>')" } });
-  const [share, more] = [await boxOf(page, `${PARTS}:nth-child(2)`), await boxOf(page, '#more')];
-  expect(more.x).toBe(share.x + share.width);
-  expect(more.height).toBe(share.height);
-  const corners = async (part: string) => [await claude.style(part, 'border-top-left-radius'), await claude.style(part, 'border-top-right-radius')];
-  expect(await corners(`${PARTS}:nth-child(2)`)).toEqual([`${pill(themes.paper)}px`, '0px']);
-  expect(await corners('#more')).toEqual(['0px', `${pill(themes.paper)}px`]);
+  const cases: Record<string, string> = {
+    buttons: `<button id="title">Sample chat</button><button id="share">Share</button><button id="icon" style="width:28px;padding:4px">${ICON}</button>`,
+    'an empty and a hidden part': `<i></i><button id="title">Sample chat</button><div style="display:none">x</div><button id="share">Share</button><i hidden>x</i><button id="icon">${ICON}</button><i></i>`,
+    'a heading for screen readers': `<h1 class="sr-only">Chat</h1><div id="title"><button>Sample chat</button></div><button id="share">Share</button><button id="icon">${ICON}</button>`,
+    'a wrapper without a box': `<div id="title">Sample chat</div><button id="share">Share</button><span data-control="Tooltip" id="icon" style="display: contents"><button style="padding:0">${ICON}</button></span>`,
+    'a field for a new title': `<input id="title" value="Sample chat"><button id="share">Share</button><button id="icon">${ICON}</button>`,
+  };
+  for (const [name, html] of Object.entries(cases)) {
+    await openPanels(claude, 'paper', { material: 'tint', floating: true, options: withParts(html) });
+    const bar = await boxOf(page, TITLE);
+    const [title, share, icon] = [await boxOf(page, '#title'), await boxOf(page, '#share'), await boxOf(page, '#icon')];
+    expect(title, name).toMatchObject({ x: bar.x + 10, y: bar.y + 12, height: 32 });
+    expect(title.width, name).toBeLessThan(260);
+    expect(icon.x + icon.width, name).toBeCloseTo(bar.x + bar.width - 12);
+    expect(icon.x - share.x - share.width, name).toBeCloseTo(6);
+    expect((await boxOf(page, '#icon svg')).width, name).toBe(20);
+    for (const part of ['#title', '#share', '#icon']) {
+      expect(await claude.style(part, 'border-radius'), `${part}, ${name}`).toBe(`${pill(themes.paper)}px`);
+      expect(await claude.style(part, 'box-shadow'), `${part}, ${name}`).toContain('inset');
+    }
+  }
 });
+
+test('a long title is cut off, and the buttons stay in view', async ({ claude }) => {
+  const { page } = claude;
+  const long = 'A very long title of a chat '.repeat(12);
+  await openPanels(claude, 'paper', { material: 'tint', floating: true, options: withParts(`<div id="title"><span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${long}</span></div><button id="share">Share</button>`) });
+  const bar = await boxOf(page, TITLE);
+  const [title, share] = [await boxOf(page, '#title'), await boxOf(page, '#share')];
+  expect(share.x + share.width).toBeCloseTo(bar.x + bar.width - 12);
+  expect(title.x + title.width).toBeCloseTo(share.x - 6);
+});
+
+test('a button in the title bar shows the keyboard focus and the pointer', async ({ claude }) => {
+  const { page } = claude;
+  await openPanels(claude, 'paper', { material: 'tint', floating: true });
+  await page.addStyleTag({ content: '[data-testid=chat-header] button{outline:0}[data-testid=chat-header] button:focus-visible{box-shadow:0 0 0 2px rgb(1, 2, 3)}' });
+  const share = page.locator(`${TITLE} > button`);
+  const before = await claude.style(`${TITLE} > button`, 'background-image');
+  await page.locator('.sb-row a').last().focus();
+  await page.keyboard.press('Tab');
+  await expect(share).toBeFocused();
+  expect(await claude.style(`${TITLE} > button`, 'box-shadow')).toBe('rgb(1, 2, 3) 0px 0px 0px 2px');
+  await share.hover();
+  expect(await claude.style(`${TITLE} > button`, 'background-image')).not.toBe(before);
+});
+
+test('with the sidebar closed, the room that claude.ai leaves for its button stays', async ({ claude }) => {
+  const { page } = claude;
+  await openPanels(claude, 'paper', { material: 'tint', floating: true, options: { closed: true } });
+  await page.addStyleTag({ content: '[data-shut] [data-testid=chat-header]{padding-left:48px}' });
+  expect((await boxOf(page, `${PARTS}:first-child`)).x).toBe((await boxOf(page, TITLE)).x + 48);
+});
+
+test('the activity panel starts below the cards', async ({ claude }) => {
+  const { page } = claude;
+  for (const theme of ['paper', 'minimal'] as const) {
+    await openPanels(claude, theme, { material: 'tint', floating: true, options: { activity: true } });
+    const bar = await boxOf(page, TITLE);
+    expect((await boxOf(page, '[data-testid=activity-panel]')).y, theme).toBe(bar.y + 52 + (theme === 'minimal' ? 5 : 0));
+  }
+});
+
+for (const without of ['messageList', 'scroller'] as const) {
+  test(`messages do not show behind the title when the ${without} is lost`, async ({ claude }) => {
+    const { page } = claude;
+    for (const [material, floating] of [['solid', true], ['tint', true], ['tint', false]] as const) {
+      await openPanels(claude, 'aurora', { material, floating, options: { messages: TALL, without: RENAMED[without] } });
+      await expect(page.locator('html')).toHaveAttribute(LOST, without, { timeout: 20_000 });
+      await page.locator('[data-log]').evaluate((el) => el.scrollTo(0, (el.scrollHeight - el.clientHeight) / 2));
+      const bar = await boxOf(page, TITLE);
+      expect((await rowsOfTall(page)).first, `${material}, floating: ${floating}`).toBeGreaterThanOrEqual(bar.y + bar.height);
+    }
+  });
+}
 
 test('with only one part, the title bar is a single card', async ({ claude }) => {
   const { page } = claude;
@@ -107,10 +179,10 @@ test('in Solid the cards are solid, and only Bare has no shape', async ({ claude
 
 test('with the sidebar closed, over the page or missing, the title keeps its shape', async ({ claude }) => {
   const { page } = claude;
-  for (const options of [{ closed: true }, { privateChat: true }, { notice: true }]) {
+  for (const options of [{ closed: true }, { privateChat: true }]) {
     await openPanels(claude, 'paper', { material: 'tint', floating: true, options });
     const bar = await boxOf(page, TITLE);
-    expect(await boxOf(page, `${PARTS}:first-child`), JSON.stringify(options)).toMatchObject({ x: bar.x + 10, y: bar.y + 12, height: 32 });
+    expect(await boxOf(page, `${PARTS}:first-child`), JSON.stringify(options)).toMatchObject({ x: bar.x + 8, y: bar.y + 12, height: 32 });
   }
   await openPanels(claude, 'paper', { material: 'tint', floating: true, options: { closed: true } });
   await page.locator('[data-app-frame]').evaluate((el) => el.toggleAttribute('data-hovering', true));

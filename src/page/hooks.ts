@@ -79,6 +79,8 @@ export const ROOT_WITH_TITLE = `${ROOT}${CHAT_WITH_SCENE}:not(${lost('titleBar')
 
 /** The root element of a chat in which messages can't end above the message box, because one of these parts is lost. */
 export const ROOT_WITHOUT_ENDS = `${ROOT}:is(${lost('messageList')}, ${lost('composerHolder')})`;
+/** The same where messages can go on behind the title bar. */
+export const ROOT_WITHOUT_TOP_END = `${ROOT}:is(${lost('messageList')}, ${lost('composerHolder')}, ${lost('scroller')})`;
 
 /** The area right of the sidebar, best match first. */
 export const MAIN_AREA = [h.chatPage, h.newPage, '[data-stage]'];
@@ -109,20 +111,18 @@ export const ACTIVITY_COLUMN = `${ACTIVITY_PANEL}[style*="width: 17.5rem"]`;
 export const TITLE_BAR_LAYER = `${h.titleBar}::before`;
 /** The same where the title bar lies next to an open sidebar, and below a notice, where it is further down than the top of the sidebar. */
 export const JOINED_TITLE_LAYER = `${SIDEBAR_BESIDE} ~ [data-stage] ${TITLE_BAR_LAYER}`;
+export const TITLE_BAR_BESIDE = `${SIDEBAR_BESIDE} ~ [data-stage] ${h.titleBar}`;
 export const TITLE_LAYER_BELOW_NOTICE = `${FRAME_WITH_NOTICE} ${TITLE_BAR_LAYER}`;
-/** The nth part of the title bar from either end. Empty ones don't count. */
-const titlePart = (...places: string[]) => `${h.titleBar} > ${places.map((place) => `:${place} of :not(:empty, [hidden]))`).join('')}`;
-const [LAST, NOT_LAST] = ['nth-last-child(1', 'nth-last-child(n + 2'];
-/** What is in the title bar: the title, and after it the buttons, one by one or all in one part. */
+/** What is in the title bar: the title first, and after it the buttons, one by one or several in one part. How claude.ai nests them isn't known. A field for a new title counts as empty to the browser. */
+const TITLE_PART = ':not(:empty:not(input, textarea), [hidden], .sr-only)';
 export const TITLE_PARTS = {
-  /** All there is, in one part. */
-  alone: titlePart('nth-child(1', LAST),
-  title: titlePart('nth-child(1', NOT_LAST),
-  /** What follows the title: a single part, or the first, those in between and the last of several. */
-  single: titlePart('nth-child(2', LAST),
-  first: titlePart('nth-child(2', NOT_LAST),
-  between: titlePart('nth-child(n + 3', NOT_LAST),
-  last: titlePart('nth-child(n + 3', LAST),
+  all: `${h.titleBar} > ${TITLE_PART}`,
+  title: `${h.titleBar} > :nth-child(1 of ${TITLE_PART})`,
+  rest: `${h.titleBar} > ${TITLE_PART} ~ ${TITLE_PART}`,
+  alone: `${h.titleBar} > ${TITLE_PART}:nth-last-child(1 of ${TITLE_PART}):nth-child(1 of ${TITLE_PART})`,
+  /** Wrappers of claude.ai without a box of their own. */
+  boxless: `${h.titleBar} > :is(span[data-control], .contents, [style*="display: contents"])`,
+  buttons: `${h.titleBar} > :is(a, button, [role=button])`,
 };
 /** The variable that limits the width of the messages on claude.ai. */
 export const MESSAGE_WIDTH = '--transcript-width';

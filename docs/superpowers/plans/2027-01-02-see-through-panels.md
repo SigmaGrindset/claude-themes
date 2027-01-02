@@ -139,11 +139,11 @@
 
 **Interfaces:**
 - Consumes: `surface`, `SIDEBAR_SURFACE`, `SIDEBAR_BESIDE`, the mask from Task 2.
-- Produces in `hooks.ts`: `TITLE_PARTS = { alone, first, rest, restFirst, restLast }`, selectors for the title bar with a single part and for the parts of one with several. Empty parts don't count.
+- Produces in `hooks.ts`: `TITLE_PARTS = { all, title, rest, alone, boxless, buttons }`, selectors for what is in the title bar. Each part is a card of its own, so nothing depends on what is next to it. Empty parts don't count.
 
 - [ ] **Step 1: Write the failing tests** in `floating.spec.ts`, with `floating: true`:
   - The sidebar's surface is at 10px from the left, the top and the bottom and ends at the aside's right edge, with a radius of `clamp(radius + 4, 8, 18)`, or 0 in a theme with none. In minimal it is 5px inside the tile's place on all sides. The sidebar itself has the same place, so nothing in it sticks out of the card.
-  - The title and the button are 32px high, in the color of the sidebar, 12px from the top, the first at the left and the second at the right, with the background between them. With a third part, the last two touch and have round corners only outside. With one part, the bar is a single card.
+  - The title and the button are 32px high, in the color of the sidebar, 12px from the top, the first at the left and the second at the right, with the background between them. With a third part, each is a card, 6px apart. With one part, the bar is a single card.
   - "no strip at the top": with `scene: 'none'`, in the column of the messages, row 0 has the same color as row 50, in tint, frost, glass and solid.
   - Messages end below the title and above the box in solid too, with the red message from Task 2.
   - Sidebar over the page, private chat and other pages: the shape of the sidebar is the same on `other`; the closed one is as in the other shape.

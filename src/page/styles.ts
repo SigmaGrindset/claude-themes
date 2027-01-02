@@ -1,8 +1,9 @@
 import type { Look } from '../settings';
 import { JOINED_TITLE, TITLE_HEIGHT } from './frame';
-import { CODE_TOKENS, h, ROOT, ROOT_WITH_SCENE, ROOT_WITH_TITLE, ROOT_WITHOUT_ENDS, ROOTS, ROOTS_MORE_CONTRAST } from './hooks';
+import { CODE_TOKENS, h, ROOT, ROOT_WITH_SCENE, ROOT_WITH_TITLE, ROOT_WITHOUT_ENDS, ROOT_WITHOUT_TOP_END, ROOTS, ROOTS_MORE_CONTRAST } from './hooks';
 import { layout } from './layouts';
 import { NOT_ON_SCENE, onScene } from './material';
+import { inChat } from './rules';
 import { CHAT_MUTED, MUTED_VARIABLES, PANEL_MUTED, shades, variables } from './variables';
 
 const declarations = (vars: Record<string, string>) => Object.entries(vars).map(([name, value]) => `${name}:${value} !important`).join(';');
@@ -37,5 +38,7 @@ export function styleSheet(look: Look): string {
     `${h.sidebar}{background-color:${colors.side} !important}`,
     code(look),
     layout(look),
+    // Messages go on behind it then, and the joined surface is behind the messages.
+    `${ROOT_WITHOUT_TOP_END} ${inChat(h.titleBar)}{background:${colors.side} !important}`,
   ].join('\n');
 }

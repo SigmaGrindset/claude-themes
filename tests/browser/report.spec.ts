@@ -97,10 +97,10 @@ test('the report describes each part of the title bar and of the sidebar', async
   await claude.open('chat', { title: TITLE });
   const text = await report(claude);
   const named = (heading: string) => section(text, heading).filter((line) => /^ {2}\d+\. (?!.*, above$)/.test(line)).map((line) => line.replace(/^ {2}\d+\. /, ''));
-  expect(named('Directly inside the title bar: 2')).toEqual(['span', 'button']);
+  expect(named('Inside the title bar: 2')).toEqual(['span', 'button']);
   // The list of chats is a hook of its own, so it comes earlier.
-  expect(section(text, 'Directly inside the sidebar: 3').filter((line) => /^ {2}\d+\. (header|nav|footer)/.test(line))).toHaveLength(3);
-  expect(section(text, 'Directly inside the title bar: 2')[1]).toContain('padding: ');
+  expect(section(text, 'Inside the sidebar: 3').filter((line) => /^ {2}\d+\. (header|nav|footer)/.test(line))).toHaveLength(3);
+  expect(section(text, 'Inside the title bar: 2')[1]).toContain('padding: ');
   for (const word of ['quibbledorf', 'marzipanov']) expect(text.toLowerCase()).not.toContain(word);
 });
 

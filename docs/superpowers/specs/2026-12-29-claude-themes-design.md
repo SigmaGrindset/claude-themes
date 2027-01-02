@@ -77,7 +77,7 @@ In Dunes, a message over 200 characters or with more than one paragraph uses nor
 - **The sidebar and the title bar are one surface** in the color of the sidebar, in Solid too, so nothing shows between them. In Minimal they stay separate tiles.
 - **Messages end** below the title bar and above the message box where these can be seen through, with a short fade. At the start and the end of a chat nothing is faded. On a screen with a scale of 150% and more, or on a Mac, Chrome would scroll ahead of that, and messages would show behind both for a moment. So the chat scrolls in step with the page there, as it does on other screens anyway.
 - **Muted text** on a see-through panel comes closer to normal text as more of the background shows, up to 80% of the way.
-- **Shape:** edge to edge, or floating: 10px around the sidebar, round corners as far as the theme has any, a soft shadow, and the title and the buttons of the title bar as separate pills. Bare has no shape.
+- **Shape:** edge to edge, or floating: 10px around the sidebar, round corners as far as the theme has any, a soft shadow, and the title and the buttons of the title bar as separate pills. Bare has no shape, and neither does the Code page, whose sidebar is built differently.
 
 Fade, a sixth look without edges, was dropped.
 
