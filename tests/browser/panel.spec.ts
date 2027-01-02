@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { contrast, type Hex, parseHex } from '../../src/color';
+import type { Material } from '../../src/material';
 import { shades } from '../../src/page/variables';
 import { LIMITS } from '../../src/settings';
 import { defaultLook, themes } from '../../src/themes';
@@ -13,7 +14,7 @@ const SLOW = { timeout: 15_000 };
 const PANEL = 328;
 test.describe.configure({ timeout: 90_000 });
 
-const settings = (theme: ThemeId, tweaks: object = {}, on = true) => ({ on, theme, tweaks });
+const settings = (theme: ThemeId, tweaks: object = {}, on = true, material: Material = 'solid') => ({ on, theme, material, floating: false, tweaks });
 const OFF = settings('paper', {}, false);
 
 const panelOf = (page: Page) => page.getByRole('complementary', { name: 'Theme settings' });
@@ -282,7 +283,7 @@ test.describe('controls', () => {
 
     await control(page, 'Chat width').fill('600');
     await survives(claude, () => expect(page.locator('[data-testid=transcript-row]').first()).toHaveCSS('width', '600px'));
-    expect(await savedIn(page)).toEqual(settings('paper', { paper: { scene: 'none', accent: '#123456', font: 'literata', width: 600 } }));
+    expect(await savedIn(page)).toEqual(settings('paper', { paper: { scene: 'none', accent: '#123456', font: 'literata', width: 600 } }, true, 'tint'));
   });
 
   test('dim and motion change the scene at once, and survive a reload', async ({ claude }) => {

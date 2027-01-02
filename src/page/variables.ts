@@ -1,5 +1,6 @@
 import { luminance, mix, parseHex, readable, solidity, textOn, toHex, type Hex, type Rgb } from '../color';
 import { stacksFor } from '../fonts';
+import { shownBehind } from '../material';
 import { behind } from '../scenes';
 import type { Look } from '../settings';
 import type { CODE_TOKENS } from './hooks';
@@ -12,6 +13,8 @@ export interface Shades {
   surfaces: Hex[];
   /** Muted text and inline code on the shade behind a chat. */
   chatMuted: Hex; chatInlineCode: Hex;
+  /** Muted text on the sidebar, the title bar and the message box. */
+  panelMuted: Hex;
   // How solid the see-through surfaces are, from 0 to 1.
   /** The chat pane of a theme without a sheet, in the page color. */
   paneSolid: number;
@@ -25,6 +28,9 @@ const CODE_TINT = 0.075;
 const CHAT_BOOST = { speed: 1.7, most: 0.75 };
 /** Muted text on the shade behind a chat. The variable follows claude.ai's setting for higher contrast. */
 export const CHAT_MUTED = '--ct-chat-muted';
+/** The same on the parts that are made of a material. They have edges that hold them together, so their text comes closer to normal text sooner. Both by eye. */
+export const PANEL_MUTED = '--ct-panel-muted';
+const PANEL_BOOST = { speed: 1.15, most: 0.8 };
 type Vars = Record<string, string>;
 
 export function shades(look: Look): Shades {
@@ -44,6 +50,7 @@ export function shades(look: Look): Shades {
   return {
     muted,
     chatMuted: blend(muted, colors.text, boost),
+    panelMuted: blend(muted, colors.text, Math.min(PANEL_BOOST.most, shownBehind(look) * PANEL_BOOST.speed)),
     accentText,
     onAccent: textOn(look.accent, colors.onAccent),
     code: { keyword: onCode(colors.keyword), string: onCode(colors.string), number: onCode(colors.number), comment: onCode(colors.comment) },
@@ -135,7 +142,7 @@ export function variables(look: Look): { root: Vars; frame: Vars; codePage: Vars
   const c = theme.colors;
   const T = c.text;
   const dark = theme.mode === 'dark';
-  const { muted: M, chatMuted, accentText: At, onAccent, inlineCode, surfaces } = shades(look);
+  const { muted: M, chatMuted, panelMuted, accentText: At, onAccent, inlineCode, surfaces } = shades(look);
   const accentHover = blend(A, T, 0.12);
   const raised = c.sheet ?? c.side;
   const root: Vars = {};
@@ -152,6 +159,7 @@ export function variables(look: Look): { root: Vars; frame: Vars; codePage: Vars
   set(['on-primary'], c.bg);
   set(MUTED_VARIABLES.map((n) => n.slice(6)), M);
   root[CHAT_MUTED] = chatMuted;
+  root[PANEL_MUTED] = panelMuted;
   set(['text-disabled', 'text-button-disabled', 'text-button-icon-disabled'], a(T, 40));
   set(['text-accent', 'text-link-color', 'chat-composer-link', 'chat-composer-link-hover', 'prose-marker-color'], At);
   for (const [name, value] of Object.entries(STATUS_TEXT)) set([name], readable(value, surfaces));

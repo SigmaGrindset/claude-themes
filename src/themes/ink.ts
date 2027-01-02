@@ -19,5 +19,5 @@ export const ink: Theme = {
   lineHeight: 1.7,
   headingWeight: 600,
   // The planet is drawn in the accent color.
-  defaults: { scene: 'ink', accents: ['#ff7a4d', '#5fd9ae', '#6f9dff', '#d9d2c8'], width: 720, dim: 0, through: 0.36, motion: 1 },
+  defaults: { scene: 'ink', accents: ['#ff7a4d', '#5fd9ae', '#6f9dff', '#d9d2c8'], width: 720, dim: 0, through: 0.36, calm: 0, motion: 1 },
 };

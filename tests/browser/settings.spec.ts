@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './claude';
 
 const PAPER_BG = 'rgb(207, 220, 226)';
-const paper = (accent?: string) => ({ on: true, theme: 'paper', tweaks: accent ? { paper: { accent } } : {} });
-const OFF = { on: false, theme: 'paper', tweaks: {} };
+const paper = (accent?: string) => ({ on: true, theme: 'paper', material: 'solid', floating: false, tweaks: accent ? { paper: { accent } } : {} });
+const OFF = { on: false, theme: 'paper', material: 'solid', floating: false, tweaks: {} };
 
 const copyOf = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('claude-themes') ?? 'null') as unknown);
 const accentOf = (page: Page) => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--cds-fill-brand'));

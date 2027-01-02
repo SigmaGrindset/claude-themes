@@ -77,6 +77,9 @@ export const ROOT_WITH_SCENE = `${ROOT}:is(${CHAT_WITH_SCENE}, :has(${h.newPage}
 /** The same while it is a chat with a title bar. */
 export const ROOT_WITH_TITLE = `${ROOT}${CHAT_WITH_SCENE}:not(${lost('titleBar')})`;
 
+/** The root element of a chat in which messages can't end above the message box, because one of these parts is lost. */
+export const ROOT_WITHOUT_ENDS = `${ROOT}:is(${lost('messageList')}, ${lost('composerHolder')})`;
+
 /** The area right of the sidebar, best match first. */
 export const MAIN_AREA = [h.chatPage, h.newPage, '[data-stage]'];
 /** What holds the sidebar and the page next to it: the app frame, and on the Code page the stage. */
@@ -104,6 +107,9 @@ export const CURRENT_ROW = `${SIDEBAR_ROWS}[data-selected]:not(:focus-visible, :
 export const ACTIVITY_COLUMN = `${ACTIVITY_PANEL}[style*="width: 17.5rem"]`;
 /** A see-through, blurred layer that claude.ai puts over the title bar's own background. */
 export const TITLE_BAR_LAYER = `${h.titleBar}::before`;
+/** The same where the title bar lies next to an open sidebar, and below a notice, where it is further down than the top of the sidebar. */
+export const JOINED_TITLE_LAYER = `${SIDEBAR_BESIDE} ~ [data-stage] ${TITLE_BAR_LAYER}`;
+export const TITLE_LAYER_BELOW_NOTICE = `${FRAME_WITH_NOTICE} ${TITLE_BAR_LAYER}`;
 /** The variable that limits the width of the messages on claude.ai. */
 export const MESSAGE_WIDTH = '--transcript-width';
 const colored = (rgb: string) => `[style*="color: rgb(${rgb})"]`;

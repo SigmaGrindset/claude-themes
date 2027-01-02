@@ -57,7 +57,7 @@ export interface ClaudePage {
   openTab(kind: Kind): Promise<Page>;
   /** A page built the same way in a browser without the extension, to compare with. */
   withoutExtension(kind: Kind, options?: PageOptions): Promise<Page>;
-  /** Writes chrome.storage.local `settings`. */
+  /** Writes chrome.storage.local `settings`. Without a `material` the panels are solid, as most tests expect. A page that nothing was saved for has see-through ones. */
   save(settings: unknown): Promise<void>;
   clickToolbarIcon(): Promise<void>;
   /** Asks the content script for the page report, which it saves as a download. */
@@ -522,15 +522,17 @@ export const copyIsWritten = () => {
 /** Playwright hides scrollbars, and with them the room claude.ai keeps for one on each side of the chat. */
 const SHOW_SCROLLBARS = ['--hide-scrollbars'];
 
-export const test = base.extend<{ claude: ClaudePage }>({
-  claude: async ({}, use) => {
+/** `flags` are more command line flags for the browser. */
+export const test = base.extend<{ flags: string[]; claude: ClaudePage }>({
+  flags: [[], { option: true }],
+  claude: async ({ flags }, use) => {
     const extension = path.resolve('.output/chrome-mv3-test');
     const profile = await newProfile();
     const context = await chromium.launchPersistentContext(profile, {
       channel: 'chromium',
       headless: true,
       ignoreDefaultArgs: SHOW_SCROLLBARS,
-      args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--enable-unsafe-swiftshader'],
+      args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--enable-unsafe-swiftshader', ...flags],
     });
     let html = '';
     let current: PageOptions = {};
@@ -586,7 +588,8 @@ export const test = base.extend<{ claude: ClaudePage }>({
       },
       async save(settings) {
         const sw = await serviceWorker(context);
-        await sw.evaluate((s) => chrome.storage.local.set({ settings: s }), settings);
+        const isObject = typeof settings === 'object' && settings !== null && !Array.isArray(settings);
+        await sw.evaluate((s) => chrome.storage.local.set({ settings: s }), isObject ? { material: 'solid', ...settings } : settings);
       },
       async clickToolbarIcon() {
         const sw = await serviceWorker(context);

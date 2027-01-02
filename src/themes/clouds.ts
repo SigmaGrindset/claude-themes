@@ -18,5 +18,5 @@ export const clouds: Theme = {
   textSize: 16,
   lineHeight: 1.66,
   headingWeight: 600,
-  defaults: { scene: 'clouds', accents: ['#ff8bdc', '#a9a6ff', '#8fd3ff', '#ffc08f'], width: 720, dim: 0, through: 0.46, motion: 1 },
+  defaults: { scene: 'clouds', accents: ['#ff8bdc', '#a9a6ff', '#8fd3ff', '#ffc08f'], width: 720, dim: 0, through: 0.46, calm: 0.34, motion: 1 },
 };
