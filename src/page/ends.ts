@@ -1,4 +1,5 @@
 import { runAll, type Guard } from '../guard';
+import { floats } from '../material';
 import type { Look } from '../settings';
 import { h } from './hooks';
 
@@ -16,8 +17,8 @@ const BESIDE = 100;
  */
 const IN_STEP = Array(2).fill('linear-gradient(transparent, transparent) fixed').join();
 
-/** Messages can't go on behind a part that shows what is behind it, or their text would be behind other text. */
-export const endsEarly = ({ material }: Look) => material !== 'solid';
+/** Messages can't go on behind a part that shows what is behind it, or between the cards of the title bar, or their text would be behind other text. */
+export const endsEarly = (look: Look) => look.material !== 'solid' || floats(look);
 
 /**
  * Cuts the messages off at the title bar and the message box. The mask lies on the list of the messages and moves against the scrolling, in the browser and without script.
