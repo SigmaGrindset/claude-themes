@@ -87,7 +87,7 @@ test('the report describes a match and what it is inside of', async ({ claude })
   expect(now).toMatchObject({ 'background-color': 'rgba(0, 0, 0, 0)', 'background-image': 'none', display: 'flex', position: 'static', overflow: 'visible', width: '992px', height: '720px', 'max-width': 'none', padding: '0px', 'container-type': 'normal', 'container-name': 'none' });
   for (const name of ['margin', 'gap', 'z-index', 'isolation', 'contain', 'backdrop-filter', 'mask-image', 'box-shadow']) expect(now).toHaveProperty(name);
   // The sidebar comes first in the report, so what they share is described there.
-  expect(text).toMatch(/\n {2}\d+\. html\.cds-root \[data-ct data-mode=light data-theme=claude\]\n/);
+  expect(text).toMatch(/\n {2}\d+\. html\.cds-root \[data-ct data-mode=light data-own-scroll-layers data-theme=claude\]\n/);
   expect(section(text, 'sidebar: 1 match').filter((line) => /^ {2}\d+\. /.test(line)).map((line) => /\d+\. ([a-z]+)/.exec(line)![1])).toEqual(['div', 'aside', 'div', 'div', 'div', 'body', 'html']);
   expect(lines.at(-1)).toMatch(/^ {2}\d+\. [a-z]+, above$/);
 });

@@ -1,6 +1,6 @@
 import { floats } from '../material';
 import type { Look } from '../settings';
-import { ACTIVITY_COLUMN, CURRENT_ROW, FRAME_WITH_NOTICE, FRAME_WITH_SIDEBAR, h, JOINED_TITLE_LAYER, SIDEBAR_BESIDE, SIDEBAR_BOX, SIDEBAR_SURFACE, TITLE_BAR_BESIDE, TITLE_BAR_LAYER, TITLE_LAYER_BELOW_NOTICE, TITLE_PARTS } from './hooks';
+import { ACTIVITY_COLUMN, CURRENT_ROW, FRAME_WITH_NOTICE, FRAME_WITH_SIDEBAR, h, JOINED_TITLE_LAYER, SIDEBAR_BESIDE, SIDEBAR_BOX, SIDEBAR_LIST, SIDEBAR_SURFACE, TITLE_BAR_BESIDE, TITLE_BAR_LAYER, TITLE_LAYER_BELOW_NOTICE, TITLE_PARTS } from './hooks';
 import { BLUR, edges, glowing, lineColor, mutedOnPanels, seeThrough, SIDE } from './material';
 import { important, inChat, pageColor, px, solid, weight } from './rules';
 
@@ -34,6 +34,8 @@ function joined(look: Look): string[] {
 }
 
 const sidebar = `${SIDEBAR_BESIDE} ${SIDEBAR_BOX}`;
+/** The surface is under the sidebar, so nothing in there may hide it. */
+const clearList = `${sidebar} ${SIDEBAR_LIST}{background:none !important}`;
 // With a number of its own, the sidebar would lift the layer over the title bar.
 const below = `${SIDEBAR_BESIDE}{z-index:auto !important}`;
 
@@ -48,6 +50,7 @@ function cards(look: Look): string[] {
   const place = sheet ? '10px 0 10px 10px' : '5px';
   return [
     below,
+    clearList,
     // The sidebar itself is in the same place, but it isn't cut off at the corners, because parts of it reach out.
     `${SIDEBAR_SURFACE}{${layer(look, { inset: place, 'border-radius': roundness(look, 4, 8, 18), 'box-shadow': edges(look, { line: true, raised: true }) })}}`,
     `${sidebar}{${important({ background: 'none', inset: place, width: 'auto', height: 'auto', border: '0' })}}`,
@@ -83,6 +86,7 @@ export function frame(look: Look): string[] {
 
   return [
     below,
+    clearList,
     // A sidebar that lies over the page stays solid.
     `${sidebar},${title}{${important({ background: 'none' })};${mutedOnPanels()}}`,
     `${title}{${pageColor(side)}}`,

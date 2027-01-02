@@ -101,6 +101,8 @@ export const FRAME_WITH_NOTICE = '[data-app-frame]:has(> [data-stage] > [data-co
 export const SIDEBAR_PLACE = '[data-app-frame] > aside';
 /** The whole sidebar. On the Code page `h.sidebar` is only a part of it. */
 export const SIDEBAR_BOX = '.dframe-sidebar';
+/** The part of it that scrolls. On a screen with fewer than two pixels for each CSS pixel, claude.ai gives it a solid background of its own. */
+export const SIDEBAR_LIST = '.dframe-nav-scroll';
 /** What can be clicked in the sidebar: pages and chats. */
 export const SIDEBAR_ROWS = '.sb-row';
 /** The row of the current page. Not while it or the link in it has the keyboard focus, which claude.ai shows with a shadow on the row. */
