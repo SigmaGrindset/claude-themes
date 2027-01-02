@@ -34,13 +34,14 @@ test('after a new build is loaded, the look stays, every change shows, and the p
 
   await themeButton(page).click();
   await expect(line(page)).toHaveText(REFRESH);
-  await expect(panel(page).locator('.problem')).toHaveCSS('margin-top', '10px');
+  await expect(panel(page).locator('.problem')).toHaveCSS('padding-top', '10px');
   await expect(inPanel(page, 'Save page report')).toBeHidden();
   for (const [name, id] of [['Aurora', 'aurora'], ['Minimal', 'minimal']] as const) {
     await inPanel(page, name).click();
     await expect(html(page)).toHaveAttribute('data-ct', id);
     await expect(inPanel(page, name)).toHaveAttribute('aria-pressed', 'true');
   }
+  await panel(page).getByRole('tab', { name: 'Adjust' }).click();
   await panel(page).getByLabel('Custom accent').fill('#123456');
   await expect(html(page)).toHaveCSS('--cds-fill-brand', '#123456');
   // A save would be over by now.
@@ -75,10 +76,10 @@ test('an open panel says it with the first change, once, and after a refresh the
   await expect(html(page)).toHaveAttribute('data-ct', 'dunes');
   await expect(line(page)).toHaveText(REFRESH);
   const text = await line(page).evaluateHandle((status) => status.firstChild!.firstChild!);
-  await inPanel(page, 'Off').click();
+  await panel(page).getByRole('switch').click();
   await expect(html(page)).not.toHaveAttribute('data-ct');
   // The icon doesn't open the panel in such a tab.
-  await expect(panel(page)).toContainText('Themes are off. Pick one to turn them back on.');
+  await expect(panel(page)).toContainText('Themes are off, so claude.ai looks as usual. Pick a theme to turn them back on.');
   await expect(panel(page).getByText('toolbar')).toBeHidden();
   // Written again, screen readers would say it again.
   expect(await line(page).evaluate((status, node) => status.contains(node), text)).toBe(true);

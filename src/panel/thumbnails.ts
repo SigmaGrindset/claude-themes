@@ -19,9 +19,9 @@ function openSource() {
 
 /**
  * A small picture of each theme as it comes. The canvases show the theme's background color until they have one.
- * They get it when the panel is open for the first time, because only then they have a size, and keep it while that size stays.
+ * They get it when they are shown for the first time, because only then they have a size, and keep it while that size stays. `changed` hears of each.
  */
-export function createThumbnails(guard: Guard) {
+export function createThumbnails(guard: Guard, changed: (id: ThemeId) => void) {
   const canvases = Object.fromEntries(
     THEME_IDS.map((id) => {
       const canvas = document.createElement('canvas');
@@ -54,6 +54,7 @@ export function createThumbnails(guard: Guard) {
     Object.assign(canvases[id], { width, height });
     canvases[id].getContext('2d')!.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
     drawn.set(id, textOf({ width, height }));
+    changed(id);
   };
 
   /** One after another, because all of them in full size at once would need a lot of memory. */
@@ -100,7 +101,7 @@ export function createThumbnails(guard: Guard) {
         const id = THEME_IDS.find((theme) => canvases[theme] === target)!;
         const { inlineSize, blockSize } = devicePixelContentBoxSize[0]!;
         const size = { width: Math.round(inlineSize * scale), height: Math.round(blockSize * scale) };
-        // Empty while the panel is closed.
+        // Empty while they aren't shown.
         if (!size.width || !size.height || drawn.get(id) === textOf(size)) continue;
         const { scene } = themes[id].defaults;
         const { still, picture } = scene === 'none' ? {} : scenes[scene];

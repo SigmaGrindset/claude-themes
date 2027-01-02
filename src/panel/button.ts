@@ -45,11 +45,29 @@ function placeFor({ left, right, height }: DOMRect, box: DOMRect | null): number
   return innerHeight - above;
 }
 
+/** A painter's palette, after the one of Lucide (see `public/licenses/lucide.txt`). Built part by part, because claude.ai can forbid markup from a string. */
+function palette(): SVGElement {
+  const svg = <K extends keyof SVGElementTagNameMap>(tag: K, attributes: Record<string, string | number>, ...children: SVGElement[]) => {
+    const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, `${value}`);
+    element.append(...children);
+    return element;
+  };
+  const colors = [[13.6, 6.6], [17.5, 10.5], [8.4, 7.6], [6.5, 12.4]].map(([cx, cy]) => svg('circle', { cx: cx!, cy: cy!, r: 1.25, fill: 'currentColor', stroke: 'none' }));
+  return svg(
+    'svg',
+    { viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' },
+    svg('path', { d: 'M12 22a10 10 0 1 1 10-10c0 2.6-2.1 4.1-4.4 4.1h-2.3a2 2 0 0 0-1.6 3.2c.7 1 .1 2.7-1.7 2.7Z' }),
+    ...colors,
+  );
+}
+
 /** The Theme button. It is only hidden from view where it has no place, so its size is always known. */
 export function createButton(guard: Guard, open: () => void) {
   const element = document.createElement('button');
   element.className = 'open';
-  element.textContent = 'Theme';
+  element.title = element.ariaLabel = 'Theme';
+  element.append(palette());
   element.addEventListener('click', guard(open));
   let wanted = false;
   let observed: Element[] = [];
@@ -69,11 +87,8 @@ export function createButton(guard: Guard, open: () => void) {
     if (bottom !== null) element.style.bottom = `${bottom}px`;
   };
   const sizes = new ResizeObserver(guard(place));
-  /** The button gets another width when its font arrives. In one observer with the parts above, Chrome would send the page an error when they are replaced. */
-  const ownSize = new ResizeObserver(guard(place));
 
   const dispose = () => {
-    ownSize.disconnect();
     sizes.disconnect();
     observed = [];
   };
@@ -82,10 +97,7 @@ export function createButton(guard: Guard, open: () => void) {
     element,
     show(next: boolean) {
       wanted = next;
-      if (wanted) {
-        ownSize.observe(element);
-        return place();
-      }
+      if (wanted) return place();
       element.style.visibility = 'hidden';
       dispose();
     },

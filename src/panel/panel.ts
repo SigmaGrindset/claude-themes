@@ -38,14 +38,14 @@ export function createPanel(guard: Guard, store: Store, { opened, saveReport }: 
     timer = window.setInterval(guard(check), CHECK_EVERY_MS);
   };
 
-  const focusTheme = () => controls.focus(look ? look.theme.id : FIRST_RUN.theme);
+  const focusInside = () => controls.focus(look ? look.theme.id : FIRST_RUN.theme);
 
-  /** If `change` hides what has the focus, a theme gets it, or the next key press would go to the page. */
+  /** If `change` hides what has the focus, another part of the panel gets it, or the next key press would go to the page. */
   const keepingFocus = (change: () => void) => {
     // Asked before, because the browser may take the focus away at once.
     const focused = shadow.activeElement;
     change();
-    if (focused?.closest('[hidden]')) focusTheme();
+    if (focused?.closest('[hidden], [inert], :disabled')) focusInside();
   };
 
   const update = () => {
@@ -67,7 +67,7 @@ export function createPanel(guard: Guard, store: Store, { opened, saveReport }: 
     before = from;
     open = true;
     update();
-    focusTheme();
+    focusInside();
     controls.announceProblem();
     opened();
   };
@@ -109,6 +109,7 @@ export function createPanel(guard: Guard, store: Store, { opened, saveReport }: 
     if ((open && inside) || pressed.has(code)) event.stopImmediatePropagation();
     // A key that has opened or closed the panel does nothing more while it is held down.
     if (pressed.has(code) && pressed.get(code) !== open) event.preventDefault();
+    if (type === 'keydown' && open && inside && controls.press(event as KeyboardEvent, shadow.activeElement)) event.preventDefault();
     if (type === 'keyup') pressed.delete(code);
   });
   const { signal } = listening;
