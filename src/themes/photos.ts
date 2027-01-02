@@ -5,10 +5,10 @@ import type { Family, Theme } from './types';
 /** [radius, radiusSmall] */
 const CORNERS = { round: [14, 9], soft: [9, 6], sharp: [3, 2] } as const;
 
-interface Parts { bg: Hex; text: Hex; user: Hex; accents: Theme['defaults']['accents']; font: Family; corners: keyof typeof CORNERS; through: number; calm: number; lessOnNewChat?: number }
+interface Parts { bg: Hex; text: Hex; user: Hex; accents: Theme['defaults']['accents']; font: Family; corners: keyof typeof CORNERS; through: number; calm: number; lessOnNewChat?: number; brightest?: Hex }
 
 /** A dark theme around a picture. The other colors follow from the page color, the text color and the accents. */
-function around(id: PictureId, name: string, { bg, text, user, accents, font, corners, through, calm, lessOnNewChat }: Parts): Theme {
+function around(id: PictureId, name: string, { bg, text, user, accents, font, corners, through, calm, lessOnNewChat, brightest }: Parts): Theme {
   const [radius, radiusSmall] = CORNERS[corners];
   const blend = (from: Hex, to: Hex, share: number) => toHex(mix(parseHex(from), parseHex(to), share));
   const clear = (percent: number) => `rgb(${parseHex(text).join(' ')}/.${percent.toString().padStart(2, '0')})`;
@@ -32,6 +32,7 @@ function around(id: PictureId, name: string, { bg, text, user, accents, font, co
     headingWeight: 600,
     defaults: { scene: id, accents, width: 720, dim: 0, through, calm, motion: 1 },
     lessOnNewChat,
+    brightest,
   };
 }
 
@@ -45,7 +46,7 @@ export const photos: Record<PictureId, Theme> = {
   dusk: around('dusk', 'Dusk clouds', { bg: '#0d1722', text: '#e5edf4', user: '#234257', accents: ['#a9cce2', '#f0d2a4', '#b5b8f0', '#a5d9c7'], font: 'hanken', corners: 'soft', through: 0.5, calm: 0 }),
   ember: around('ember', 'Red clouds', { bg: '#0d161b', text: '#fbece4', user: '#5a2a22', accents: ['#ff8f66', '#7cc0c2', '#ffc58a', '#f28c96'], font: 'instrument', corners: 'round', through: 0.34, calm: 0 }),
   folds: around('folds', 'Folds', { bg: '#110c36', text: '#f3f0ff', user: '#3a2aa0', accents: ['#ff9a80', '#8fb0ff', '#e58fff', '#ffc98a'], font: 'figtree', corners: 'round', through: 0.36, calm: 0.4 }),
-  marble: around('marble', 'Red liquid', { bg: '#170f0f', text: '#fbebe8', user: '#5e2220', accents: ['#ff8172', '#f0c8a4', '#eda3b5', '#cfc6c1'], font: 'instrument', corners: 'round', through: 0.34, calm: 0 }),
+  marble: around('marble', 'Red liquid', { bg: '#170f0f', text: '#fbebe8', user: '#5e2220', accents: ['#ff8172', '#f0c8a4', '#eda3b5', '#cfc6c1'], font: 'instrument', corners: 'round', through: 0.34, calm: 0, brightest: '#707070' }),
   waves: around('waves', 'Black waves', { bg: '#0a0a0c', text: '#eeeef0', user: '#2a2b30', accents: ['#d9dce3', '#9fbbdc', '#dcc6a6', '#bfb0d8'], font: 'hanken', corners: 'soft', through: 0.5, calm: 0.5 }),
   mono: around('mono', 'Monochrome', { bg: '#0b0e0e', text: '#e9efee', user: '#2c3534', accents: ['#c8d8d5', '#e2d3b8', '#a9c3d6', '#d9b3ab'], font: 'plexSans', corners: 'sharp', through: 0.34, calm: 0 }),
   sand: around('sand', 'Dark sand', { bg: '#0d0d10', text: '#eceaf1', user: '#2a2933', accents: ['#cfc6ee', '#e8dcc0', '#a9c4e0', '#e6b3b3'], font: 'instrument', corners: 'sharp', through: 0.5, calm: 0.54 }),

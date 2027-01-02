@@ -7,6 +7,8 @@ import { MUTED_VARIABLES, PANEL_MUTED, shades } from './variables';
 /** On the root element while the page shows the scene and messages can end early: the background of the sidebar and the title bar, that of the message box, and what both do to the scene. Without them, these parts are solid. */
 export const SIDE = '--ct-side';
 export const BOX = '--ct-box';
+/** The background of the boxes of a new chat, where it isn't that of the other parts. */
+export const NEW_BOX = '--ct-new-box';
 export const BLUR = '--ct-blur';
 /** What hides the messages that scroll below the message box. Nothing where they end above it. */
 export const STRIP = '--ct-strip';
@@ -40,7 +42,7 @@ export function fill(look: Look, color: Hex): string {
   return `linear-gradient(${white(top)}, ${white(bottom)}), ${shown}`;
 }
 
-/** The background of the boxes of a new chat, where it isn't that of the other parts. They lie on the middle of the scene, which can be a lot brighter than what is behind the parts of a chat. */
+/** These boxes lie on the middle of the scene, which can be a lot brighter than what is behind the parts of a chat. */
 export function boxOnNewChat(look: Look): string | null {
   const { material, theme } = look;
   if (material === 'bare') {
@@ -96,5 +98,8 @@ export const glowing = (look: Look, ...parts: string[]) => [
 ];
 
 /** The variables above. */
-export const onScene = (look: Look) => `${SIDE}:${fill(look, look.theme.colors.side)};${BOX}:${fill(look, look.theme.colors.field)};${BLUR}:${filter(look)};${STRIP}:transparent`;
-export const NOT_ON_SCENE = important({ [SIDE]: 'initial', [BOX]: 'initial', [BLUR]: 'initial', [STRIP]: 'initial' });
+export function onScene(look: Look): string {
+  const newBox = boxOnNewChat(look);
+  return `${SIDE}:${fill(look, look.theme.colors.side)};${BOX}:${fill(look, look.theme.colors.field)};${newBox ? `${NEW_BOX}:${newBox};` : ''}${BLUR}:${filter(look)};${STRIP}:transparent`;
+}
+export const NOT_ON_SCENE = important({ [SIDE]: 'initial', [BOX]: 'initial', [NEW_BOX]: 'initial', [BLUR]: 'initial', [STRIP]: 'initial' });

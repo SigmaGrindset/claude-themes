@@ -32,4 +32,6 @@ export interface Theme {
   defaults: { scene: SceneId; accents: [Hex, Hex, Hex, Hex]; width: number; dim: number; through: number; calm: number; motion: number };
   /** On a new chat the message box lies right on the brightest part of this theme's picture, so this much less of it shows through there. */
   lessOnNewChat?: number;
+  /** The brightest color of this theme's picture, where that is far from white. */
+  brightest?: Hex;
 }

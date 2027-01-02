@@ -1,6 +1,6 @@
 import type { Hex } from '../color';
 import type { Guard } from '../guard';
-import { shownBehind } from '../material';
+import { mostThrough, shownBehind } from '../material';
 import { FONT_CHOICES, LIMITS, resolve, type Look, type Store, type Tweaks } from '../settings';
 import { themes } from '../themes';
 import type { ThemeId } from '../themes/types';
@@ -11,6 +11,8 @@ const FONT_NAMES: Record<Look['font'], string> = { theme: 'Theme default', syste
 interface Slider {
   label: string;
   range: readonly [min: number, max: number];
+  /** Where it ends with this look, if that is before the end of its range. */
+  most?(look: Look): number;
   step: number;
   /** The value, or null where the slider would change nothing. */
   read(look: Look): number | null;
@@ -29,7 +31,7 @@ const SLIDERS = {
   motion: { label: 'Motion', range: LIMITS.motion, step: 0.1, read: (look) => look.motion, write: (motion) => ({ motion }), text: (value) => (value === 0 ? 'Still' : `${value.toFixed(1)}x`) },
   dim: { label: 'Dim', range: LIMITS.dim, step: 0.05, read: (look) => look.dim, write: (dim) => ({ dim }), text: percent },
   // Without a sheet, nothing is between the scene and the text that could let more or less of it through.
-  through: { label: 'Behind text', range: LIMITS.through, step: 0.02, read: (look) => (look.theme.colors.sheet ? look.through : null), write: (through) => ({ through }), text: percent, say: ofTheBackground },
+  through: { label: 'Behind text', range: LIMITS.through, most: mostThrough, step: 0.02, read: (look) => (look.theme.colors.sheet ? look.through : null), write: (through) => ({ through }), text: percent, say: ofTheBackground },
   // Saved as the difference, so it makes sense in another look too.
   behind: {
     label: 'Behind panels', range: [0, 1], step: 0.01, read: (look) => (look.material === 'solid' || look.material === 'bare' ? null : shownBehind(look)),
@@ -92,24 +94,27 @@ export function createAdjustTab(guard: Guard, store: Store) {
   };
 
   const slider = (key: keyof typeof SLIDERS): Row => {
-    const { label, range: [min, max], step, read, write, text, say = text }: Slider = SLIDERS[key];
+    const { label, range: [min, max], most = () => max, step, read, write, text, say = text }: Slider = SLIDERS[key];
     const input = el('input', { id: key, type: 'range', min: `${min}`, max: `${max}`, step: `${step}` });
     // The slider itself says it to screen readers.
-    const value = el('span', { className: 'value', ariaHidden: 'true' });
+    const said = el('span', { className: 'value', ariaHidden: 'true' });
     let shown: Look;
     input.addEventListener('input', guard(() => tweakSoon(write(input.valueAsNumber, shown))));
     return row(key, label, {
       label: el('label', { htmlFor: key }, label),
-      parts: [input, value],
+      parts: [input, said],
       focus: () => input.focus(),
       show(look) {
         shown = look;
-        const at = read(look);
-        if (at === null) return false;
+        const value = read(look);
+        if (value === null) return false;
+        const end = most(look);
+        const at = Math.min(value, end);
+        input.max = `${end}`;
         input.valueAsNumber = at;
         input.ariaValueText = say(at);
-        value.textContent = text(at);
-        input.style.setProperty('--at', `${(at - min) / (max - min)}`);
+        said.textContent = text(at);
+        input.style.setProperty('--at', `${(at - min) / (end - min)}`);
       },
     });
   };

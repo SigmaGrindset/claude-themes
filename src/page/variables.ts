@@ -36,7 +36,7 @@ const PANEL_BOOST = { speed: 1.15, most: 0.8 };
 type Vars = Record<string, string>;
 
 export function shades(look: Look): Shades {
-  const { colors } = look.theme;
+  const { colors, brightest } = look.theme;
   const surfaces = [colors.bg, colors.sheet, colors.side, colors.field, colors.code, colors.menu, colors.user].filter((s): s is Hex => s !== null);
   const onCode = (color: Hex) => readable(color, [colors.code]);
   const muted = readable(colors.muted, surfaces);
@@ -62,7 +62,7 @@ export function shades(look: Look): Shades {
     paneSolid: solidity(chat, colors.bg, scene, 0.55),
     greetingSolid: solidity([needs(colors.text, 3)], colors.bg, scene, 0),
     // The soft edge of the letters makes up for the rest, which was measured.
-    boxSolid: solidity([needs(colors.text, 3)], colors.sheet ?? colors.bg, scene, 0),
+    boxSolid: solidity([needs(colors.text, 3)], colors.sheet ?? colors.bg, brightest ? [mix(parseHex(brightest), parseHex(colors.bg), look.dim)] : scene, 0),
   };
 }
 

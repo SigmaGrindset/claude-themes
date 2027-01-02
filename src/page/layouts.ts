@@ -6,9 +6,9 @@ import { endsEarly, endsStyle } from './ends';
 import { FLOATING_TITLE_HEIGHT, frame, TITLE_HEIGHT } from './frame';
 import {
   ACTIVITY_COLUMN, ARTICLES, ATTACHMENTS, BELOW_BOX_CARDS, BELOW_BOX_CONTENT, BELOW_BOX_FILLED, BOX_BUTTONS, BOX_NOTICES, CURRENT_ROW, EDITOR_BOX, FRAMES, GREETING_AREA,
-  GREETING_LINE, h, MESSAGE_WIDTH, NEW_PAGE_BAR, OPEN_SIDEBAR, PRIVATE_NOTE, REPLY_HEADINGS, REPLY_LIST_MARKS, ROOT_WITH_SCENE, SENT_BUBBLE, SIDE_PANE, SIDEBAR_BOX, SIDEBAR_ROWS, TEXT_GRIDS, UNWRAPPED,
+  GREETING_LINE, h, MESSAGE_WIDTH, NEW_PAGE_BAR, OPEN_SIDEBAR, PRIVATE_NOTE, REPLY_HEADINGS, REPLY_LIST_MARKS, SENT_BUBBLE, SIDE_PANE, SIDEBAR_BOX, SIDEBAR_ROWS, TEXT_GRIDS, UNWRAPPED,
 } from './hooks';
-import { BLUR, BOX, boxOnNewChat, edges, glowing, mutedOnPanels, seeThrough, STRIP, surface } from './material';
+import { BLUR, BOX, boxOnNewChat, edges, glowing, mutedOnPanels, NEW_BOX, seeThrough, STRIP, surface } from './material';
 import { LONG } from './messages';
 import { corners, important, inChat, onNewChat, pageColor, px, solid, weight } from './rules';
 import { boxRadius, CHAT_MUTED, MUTED_VARIABLES, shades } from './variables';
@@ -190,7 +190,6 @@ function newChat(look: Look): string[] {
   const { theme, width, material } = look;
   const { bg, text, hover } = theme.colors;
   const solidSurface = raised(theme);
-  const ownBox = boxOnNewChat(look);
   /** What is made of the same as the message box. */
   const panels = [NEW_PAGE_BAR.buttons, BELOW_BOX_CONTENT, onNewChat(PRIVATE_NOTE)];
   const [greetingWeight, greetingSize] = GREETING[theme.layout];
@@ -201,7 +200,7 @@ function newChat(look: Look): string[] {
   return [
     `${NEW_PAGE_BAR.bar}{background:none !important}`,
     `${NEW_PAGE_BAR.layer}{display:none !important}`,
-    ...(ownBox ? [`${ROOT_WITH_SCENE} ${h.newPage}{${BOX}:${ownBox}}`] : []),
+    ...(boxOnNewChat(look) ? [`${h.newPage}{${BOX}:var(${NEW_BOX})}`] : []),
     ...(material === 'solid'
       ? [
           `${NEW_PAGE_BAR.buttons}{${important({ 'background-color': solidSurface })}}`,

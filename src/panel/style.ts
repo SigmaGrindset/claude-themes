@@ -1,7 +1,7 @@
 import { mix, parseHex, readable, toHex } from '../color';
 import { stacksFor } from '../fonts';
 import { MATERIALS } from '../material';
-import { BLUR, BOX, edges, fill, glowing, seeThrough } from '../page/material';
+import { BLUR, BOX, edges, fill, glowing, NEW_BOX, seeThrough } from '../page/material';
 import { shades } from '../page/variables';
 import type { Look } from '../settings';
 import { EDGE } from './button';
@@ -47,6 +47,7 @@ export function panelStyles(look: Look): string {
   const small = `${Math.min(radiusSmall, 8)}px`;
   /** Behind the tabs and the shapes. */
   const track = toHex(mix(parseHex(colors.menu), parseHex(colors.text), 0.11));
+  const button = `var(${NEW_BOX}, var(${BOX}, ${colors.menu}))`;
   return `
 :host{all:initial !important;position:fixed !important;z-index:${BUTTON_LEVEL} !important;color-scheme:${mode} !important}
 :host([data-open]){z-index:${PANEL_LEVEL} !important}
@@ -57,9 +58,9 @@ button{padding:0;border:0;background:none;text-align:left;cursor:pointer}
 :focus-visible{outline:2px solid ${accent};outline-offset:2px}
 
 .open,.panel{position:fixed;right:${EDGE}px;bottom:${EDGE}px;color:${colors.text}}
-/* On a page with a scene it is made of the same as the message box. */
-.open{display:grid;place-items:center;width:36px;height:36px;border-radius:${radiusSmall}px;background:var(${BOX}, ${colors.menu});backdrop-filter:var(${BLUR}, none);box-shadow:${edges(look, { line: true })};visibility:hidden}
-.open:hover{background:linear-gradient(${colors.hover}, ${colors.hover}), var(${BOX}, ${colors.menu})}
+/* On a page with a scene it is made of the same as the message box, and always as that of a new chat, so it is easy to see on any part of the scene. */
+.open{display:grid;place-items:center;width:36px;height:36px;border-radius:${radiusSmall}px;background:${button};backdrop-filter:var(${BLUR}, none);box-shadow:${edges(look, { line: true })};visibility:hidden}
+.open:hover{background:linear-gradient(${colors.hover}, ${colors.hover}), ${button}}
 ${look.material === 'bare' ? glowing(look, '.open').join('\n') : ''}
 
 .panel{display:flex;flex-direction:column;width:min(352px, 100% - ${2 * EDGE}px);height:min(640px, 100% - ${2 * EDGE}px);overflow:hidden;border:${line};border-radius:${Math.min(radius, 12)}px;background:${colors.menu};box-shadow:0 22px 50px -22px rgb(0 0 0/.6);font:400 13.5px/20px ${stacksFor(look).body}}

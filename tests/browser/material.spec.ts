@@ -2,7 +2,7 @@ import { calmed, type Material } from '../../src/material';
 import { LOST } from '../../src/page/hooks';
 import { shades } from '../../src/page/variables';
 import { themes } from '../../src/themes';
-import { test, expect, expectBlend, LAYOUT_THEMES, longChat, pixels, RENAMED, rgb, type PageOptions } from './claude';
+import { test, expect, expectBlend, LAYOUT_THEMES, longChat, pixels, RENAMED, rgb, rowHtml, type Message, type PageOptions } from './claude';
 import { behindChat, BOX, boxOf, css, expectEndsAboveBox, HOLDER, insideOf, LIST, look, openPanels, over, pageColor, paintTall, pixel, rowsOfTall, SCROLLER, scrollTo, SIDEBAR, TALL, TITLE } from './panels';
 
 test.describe.configure({ timeout: 90_000 });
@@ -152,6 +152,18 @@ test('a chat too short to scroll has no mask, and a longer one has', async ({ cl
   expect(await claude.style(LIST, 'mask-image')).toBe('none');
   await openPanels(claude, 'paper', { material: 'tint', options: { messages: longChat } });
   await expect.poll(() => claude.style(LIST, 'mask-image')).toContain('gradient');
+});
+
+test('a short chat gets its mask as soon as it has grown enough to scroll', async ({ claude }) => {
+  const { page } = claude;
+  const short: Message = { from: 'you', html: '<p>Hi</p>' };
+  await openPanels(claude, 'paper', { material: 'tint', options: { messages: [short] } });
+  await scrollTo(page, 0);
+  expect(await claude.style(LIST, 'mask-image')).toBe('none');
+  await page.locator('[data-rocksteady-sizer]').evaluate((el, row) => el.insertAdjacentHTML('beforeend', row), rowHtml(TALL[0]!, 1));
+  await expect.poll(() => claude.style(LIST, 'mask-image')).toContain('gradient');
+  await scrollTo(page, 0.5);
+  await expectEndsAboveBox(page);
 });
 
 test('a sidebar that lies over the page is solid', async ({ claude }) => {
@@ -353,6 +365,17 @@ test.describe('on a screen on which Chrome scrolls ahead of the page', () => {
       expect(last).toBeLessThan(box.y);
     }
   });
+});
+
+test('without the composerHolder, the boxes of New chat are solid in a theme that has its own for them', async ({ claude }) => {
+  const { page } = claude;
+  await claude.save({ on: true, theme: 'hole', material: 'glass', tweaks: {} });
+  await claude.open('new', { without: RENAMED.composerHolder });
+  await expect(page.locator('html')).toHaveAttribute(LOST, 'composerHolder', { timeout: 20_000 });
+  for (const part of [BOX, BELOW_BOX]) {
+    expect(await claude.style(part, 'background-color'), part).toBe(css(themes.hole.colors.field));
+    expect(await claude.style(part, 'background-image'), part).toBe('none');
+  }
 });
 
 for (const name of ['messageList', 'composerHolder'] as const) {

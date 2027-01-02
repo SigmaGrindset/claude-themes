@@ -69,7 +69,7 @@ In Dunes, a message over 200 characters or with more than one paragraph uses nor
 | Tint (the start look) | The background shows through, sharp |
 | Frosted | The background shows through, blurred by 22px. No extra color: with more, the title bar on Red clouds looked orange next to the chat |
 | Glass | The clearest: 8px of blur, a bright line at the edges and a light sheen |
-| Bare | No panels at all. The letters get a soft edge in the page color, and the background gets as much calmer as each theme needs (`calm`, 0 to 54%). On a new chat, the message box and the section below it lie on the middle of the picture, so they get as much of the page color behind them as their text needs over its brightest spot (0 to about half) |
+| Bare | No panels at all. The letters get a soft edge in the page color, and the background gets as much calmer as each theme needs (`calm`, 0 to 54%). On a new chat, the message box and the section below it lie on the middle of the picture, so they get as much of the page color behind them as their text needs over a white spot in it (0 to about half, and nothing in Red liquid, which is dark all over) |
 
 - **How much shows through** starts from what Behind text has in that theme, or 42% in Minimal: 4% more in Tint, 5% more in Frosted, 22% more in Glass. The slider "Behind panels" changes it, and is saved as the difference, so it makes sense in another look too. In Black hole, 16% less shows through the boxes of a new chat, because they lie right on the bright ring.
 - **Code blocks, menus, panes and notices stay solid.** So does a sidebar that lies over the page, and everything on pages without a scene.
@@ -94,7 +94,7 @@ The top row has the two tabs, a switch that turns everything off and gives back 
 | | Shape | Edge to edge or Floating. Greyed out in Bare |
 | Adjust, "only this theme" | Motion | 0 to 2x. 0 is a still image |
 | | Dim | 0 to 90%, fades the scene toward the theme's background color |
-| | Behind text | 0 to 100%, how much of the background shows behind the text of a chat. Not in Minimal. It starts at 42% in Aurora, 38% in Paper and 34% in Dunes, which Antonio chose |
+| | Behind text | 0 to 100%, how much of the background shows behind the text of a chat. In Bare it ends where nothing but the calmer background is left. Not in Minimal. It starts at 42% in Aurora, 38% in Paper and 34% in Dunes, which Antonio chose |
 | | Behind panels | 0 to 100%. Not in Solid and Bare |
 | | Accent | Four picks per theme, plus a custom color |
 | | Font | Theme default, System, Figtree, Literata, Plex Mono |

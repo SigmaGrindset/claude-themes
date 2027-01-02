@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contrast, mix, parseHex } from '../../src/color';
-import { calmed, type Material, MATERIALS, shownBehind } from '../../src/material';
+import { calmed, type Material, MATERIALS, mostThrough, shownBehind } from '../../src/material';
 import { boxOnNewChat } from '../../src/page/material';
 import { shades } from '../../src/page/variables';
 import { behind } from '../../src/scenes';
@@ -28,6 +28,18 @@ describe('how much of the scene shows through', () => {
   });
 });
 
+describe('how much of the scene can show behind the text of a chat', () => {
+  it('is all of it, and in bare what is left of the calmer scene, where the shade is gone', () => {
+    expect(mostThrough(sea)).toBe(1);
+    for (const id of THEME_IDS) {
+      const look = { ...defaultLook(id), material: 'bare' as const };
+      const most = mostThrough(look);
+      expect(calmed({ ...look, through: most }).through, id).toBeCloseTo(1, 2);
+      expect(calmed({ ...look, through: most - 0.1 }).through, id).toBeLessThan(0.95);
+    }
+  });
+});
+
 describe('the look as it is drawn', () => {
   it('has a calmer scene and a thinner shade in bare, and the dimming of the user on top', () => {
     const look = calmed({ ...sea, material: 'bare' });
@@ -51,6 +63,7 @@ describe('the boxes of a new chat', () => {
 
   it('have as much of the page color behind them in bare as their text needs over the brightest spot of the scene', () => {
     for (const id of THEME_IDS) {
+      if (id === 'marble') continue;
       const look = calmed({ ...defaultLook(id), material: 'bare' });
       const { text, sheet, bg } = look.theme.colors;
       const fill = box(id, 'bare');
@@ -61,8 +74,8 @@ describe('the boxes of a new chat', () => {
     }
   });
 
-  it('have nothing behind them in bare where the scene is calm enough, or there is none', () => {
-    for (const id of ['minimal', 'peaks', 'waves'] as const) expect(box(id, 'bare'), id).toBeNull();
+  it('have nothing behind them in bare where the scene is calm or dark enough, or there is none', () => {
+    for (const id of ['minimal', 'peaks', 'waves', 'marble'] as const) expect(box(id, 'bare'), id).toBeNull();
     expect(box('mono', 'bare', { scene: 'none' })).toBeNull();
     expect(box('mono', 'bare', { dim: 0.6 })).toBeNull();
   });

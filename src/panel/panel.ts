@@ -1,5 +1,5 @@
 import { runAll, type Guard } from '../guard';
-import { FIRST_RUN, type Look, type Store } from '../settings';
+import type { Look, Store } from '../settings';
 import { defaultLook } from '../themes';
 import { createButton } from './button';
 import { createControls } from './controls';
@@ -38,7 +38,7 @@ export function createPanel(guard: Guard, store: Store, { opened, saveReport }: 
     timer = window.setInterval(guard(check), CHECK_EVERY_MS);
   };
 
-  const focusInside = () => controls.focus(look ? look.theme.id : FIRST_RUN.theme);
+  const focusInside = () => controls.focus(store.current.theme);
 
   /** If `change` hides what has the focus, another part of the panel gets it, or the next key press would go to the page. */
   const keepingFocus = (change: () => void) => {
