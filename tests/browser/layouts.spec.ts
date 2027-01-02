@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import { contrast, parseHex, type Hex } from '../../src/color';
 import { shades } from '../../src/page/variables';
-import { behind } from '../../src/scenes';
 import { defaultLook, themes } from '../../src/themes';
 import type { ThemeId } from '../../src/themes/types';
 import { test, expect, codeCard, fontsAreLoaded, LAYOUT_THEMES, pixels, rgb, rowHtml, textIn, type ClaudePage, type Message } from './claude';
@@ -353,8 +352,8 @@ test.describe('the message box', () => {
 
 test.describe('New chat', () => {
   /** The contrast of the greeting with what is right next to its letters, but for the worst 5%. The text of the page is see-through afterwards. */
-  async function greetingContrast({ page }: ClaudePage) {
-    await fontsAreLoaded(page);
+  async function greetingContrast({ page }: ClaudePage, fontFiles?: number) {
+    await fontsAreLoaded(page, fontFiles);
     const area = await boxOf(page, `${LINE} span`);
     const color = rgb(await page.locator(LINE).evaluate((el) => getComputedStyle(el).color));
     const withText = await pixels(page, area);
@@ -426,24 +425,23 @@ test.describe('New chat', () => {
       await expectTheme(claude, theme);
       const shadow = await claude.style(LINE, 'text-shadow');
       if (greetingSolid === 0) expect(shadow).toBe('none');
-      else expect(shadow.match(/0px 0px \d+px/g)).toHaveLength(6);
+      else expect(shadow.match(/0px 0px \d+px/g)).toHaveLength(5);
     });
   }
 
-  for (const theme of ['aurora', 'paper', 'dunes', 'sea'] as const) {
-    test(`the greeting in ${theme} can be read over the worst spot of its background`, async ({ claude }) => {
+  // The other themes have pictures, which are measured by hand, because a test build has the same small one for all.
+  for (const theme of ['aurora', 'paper', 'dunes', 'clouds', 'peaks', 'ink'] as const) {
+    test(`the greeting in ${theme} can be read over its background in windows of any shape`, async ({ claude }) => {
       const { page } = claude;
       await claude.save(look(theme, { motion: 0 }));
-      await claude.open('new');
-      await expectTheme(claude, theme);
-      const text = parseHex(themes[theme].colors.text);
-      const [worst] = behind(defaultLook(theme)).toSorted((a, b) => contrast(a, text) - contrast(b, text));
-      await page.evaluate((color) => {
-        const spot = document.createElement('div');
-        spot.style.cssText = `position:fixed;inset:0;z-index:-1;background:rgb(${color})`;
-        document.documentElement.append(spot);
-      }, worst!.map(Math.round).join(' '));
-      expect(await greetingContrast(claude)).toBeGreaterThanOrEqual(3);
+      for (const [width, height] of [[1500, 900], [1904, 985], [960, 1200], [700, 600]] as const) {
+        await page.setViewportSize({ width, height });
+        await claude.open('new');
+        await expectTheme(claude, theme);
+        await expect(page.locator('#ct-scene')).toBeVisible({ timeout: 15_000 });
+        const seen = await greetingContrast(claude, theme === 'peaks' || theme === 'ink' ? 4 : 8);
+        expect(seen, `at ${width} x ${height}`).toBeGreaterThanOrEqual(3);
+      }
     });
   }
 

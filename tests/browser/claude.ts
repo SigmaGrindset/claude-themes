@@ -463,9 +463,9 @@ export const expectBlend = (colors: string[], blend: readonly number[], layers =
   for (const color of new Set(colors)) rgb(color).forEach((value, i) => expect(Math.abs(value - blend[i]!), color).toBeLessThanOrEqual(layers));
 };
 
-/** A font that arrives later would move the text. */
-export const fontsAreLoaded = (page: Page) =>
-  expect.poll(() => page.evaluate(() => [...document.fonts].filter((font) => font.family.includes('CT ')).length), { timeout: 15_000 }).toBeGreaterThanOrEqual(8);
+/** A font that arrives later would move the text. Most themes use 8 files, some only the 4 of one family. */
+export const fontsAreLoaded = (page: Page, files = 8) =>
+  expect.poll(() => page.evaluate(() => [...document.fonts].filter((font) => font.family.includes('CT ')).length), { timeout: 15_000 }).toBeGreaterThanOrEqual(files);
 
 /** Every piece of text in there, with its color, what the screen shows behind the middle of it, and every color behind all of it. The text of the page is see-through afterwards. */
 export async function textIn(page: Page, selector: string) {

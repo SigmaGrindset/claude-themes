@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { layout } from '../../src/page/layouts';
 import { defaultLook } from '../../src/themes';
-import type { Theme, ThemeId } from '../../src/themes/types';
+import { THEME_IDS, type Theme } from '../../src/themes/types';
 
 const paper = defaultLook('paper');
 const withTheme = (theme: Partial<Theme>) => layout({ ...paper, theme: { ...paper.theme, ...theme } });
@@ -33,10 +33,12 @@ describe('layout', () => {
     expect(css).toContain('background-color:#123456 !important');
   });
 
-  it('gives every theme a solid title bar in the color of its sheet or else its sidebar, and one on a sheet a line below', () => {
-    const bar = (id: ThemeId) => layout(defaultLook(id)).split('\n').filter((rule) => rule.includes('[data-testid=chat-header]{')).join();
-    expect(bar('minimal')).toContain('{background-color:#1f2627 !important;');
-    expect(bar('aurora')).toContain('{background-color:#0c1326 !important;');
-    for (const id of ['aurora', 'paper', 'dunes'] as const) expect(bar(id)).toContain(`border-bottom:1px solid ${defaultLook(id).theme.colors.line} !important`);
+  it('gives every theme a solid title bar in the color of its sidebar, and one on a sheet a line below', () => {
+    for (const id of THEME_IDS) {
+      const { side, sheet, line } = defaultLook(id).theme.colors;
+      const bar = layout(defaultLook(id)).split('\n').filter((rule) => rule.includes('[data-testid=chat-header]{')).join();
+      expect(bar, id).toContain(`{background-color:${side} !important;`);
+      if (sheet) expect(bar, id).toContain(`border-bottom:1px solid ${line} !important`);
+    }
   });
 });
