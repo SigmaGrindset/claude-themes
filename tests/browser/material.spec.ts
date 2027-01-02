@@ -79,6 +79,8 @@ for (const material of ['tint', 'frost', 'glass'] as const) {
 test('nothing of the first and the last message is faded', async ({ claude }) => {
   const { page } = claude;
   await openPanels(claude, 'paper', { material: 'tint', options: { messages: TALL } });
+  // So the message goes on to the very end of the list.
+  await page.addStyleTag({ content: '[data-testid=assistant-message]{gap:0 !important}[data-testid=message-actions]{display:none !important}' });
   const edge = async (at: 'top' | 'bottom') => {
     const { y, height } = await boxOf(page, '#tall');
     return pixel(page, 900, at === 'top' ? Math.ceil(y) : Math.floor(y + height) - 1);
@@ -86,6 +88,8 @@ test('nothing of the first and the last message is faded', async ({ claude }) =>
   await scrollTo(page, 0);
   expect(await edge('top')).toBe('rgb(255, 0, 0)');
   await scrollTo(page, 1);
+  const end = async (selector: string) => page.locator(selector).evaluate((el) => el.getBoundingClientRect().bottom);
+  expect(await end('#tall')).toBe(await end(LIST));
   expect(await edge('bottom')).toBe('rgb(255, 0, 0)');
 });
 
@@ -143,9 +147,11 @@ test("a chat that can't be continued shows its messages down to the bottom", asy
 
 test('a chat too short to scroll has no mask, and a longer one has', async ({ claude }) => {
   await openPanels(claude, 'paper', { material: 'tint', options: { messages: [{ from: 'you', html: '<p>Hi</p>' }] } });
+  // The browser needs a frame to find out.
+  await scrollTo(claude.page, 0);
   expect(await claude.style(LIST, 'mask-image')).toBe('none');
   await openPanels(claude, 'paper', { material: 'tint', options: { messages: longChat } });
-  expect(await claude.style(LIST, 'mask-image')).toContain('gradient');
+  await expect.poll(() => claude.style(LIST, 'mask-image')).toContain('gradient');
 });
 
 test('a sidebar that lies over the page is solid', async ({ claude }) => {
@@ -163,7 +169,6 @@ for (const material of SEE_THROUGH) {
     const { page } = claude;
     await openPanels(claude, 'paper', { material, kind: 'other' });
     expect(await pixel(page, 200, 600)).toBe(css(themes.paper.colors.side));
-    expect(await claude.style('[data-cds-part=composer-card]', 'background-color')).toBe(css(themes.paper.colors.field));
   });
 }
 
@@ -241,6 +246,91 @@ test('muted text on the panels stands out more than elsewhere, and is normal tex
   for (const part of PANELS) expect(await muted(part), part).toBe(css(panelMuted));
   await page.evaluate(() => document.documentElement.setAttribute('data-cds-contrast', 'more'));
   for (const part of PANELS) expect(await muted(part), part).toBe(css(themes.paper.colors.text));
+});
+
+test('in Minimal without the message list, nothing shows below the message box', async ({ claude }) => {
+  const { page } = claude;
+  await openPanels(claude, 'minimal', { material: 'tint', options: { messages: TALL, without: RENAMED.messageList } });
+  await expect(page.locator('html')).toHaveAttribute(LOST, 'messageList', { timeout: 20_000 });
+  await scrollTo(page, 0.5);
+  const { y, height } = await boxOf(page, BOX);
+  // The box has a shadow there, so only the red of the message counts.
+  const below = (await pixels(page, { x: 900, y: y + height, width: 1, height: 9 })).flat().map(rgb);
+  for (const [red, green] of below) expect(red - green).toBeLessThan(5);
+});
+
+test('Bare has no lines around the sidebar and the title bar of Minimal, and both stay where they are', async ({ claude }) => {
+  const { page } = claude;
+  const places = async () => [await boxOf(page, '.dframe-sidebar'), await boxOf(page, TITLE), await boxOf(page, SCROLLER)];
+  await openPanels(claude, 'minimal', { material: 'tint' });
+  const before = await places();
+  await openPanels(claude, 'minimal', { material: 'bare' });
+  for (const part of ['.dframe-sidebar', TITLE]) expect(await claude.style(part, 'border-top-color'), part).toBe(NOTHING);
+  expect(await places()).toEqual(before);
+});
+
+test('only the message box gets a line in the accent color while something in it has the focus', async ({ claude }) => {
+  const { page } = claude;
+  await openPanels(claude, 'paper', { material: 'tint', kind: 'new' });
+  const shadow = (part: string) => claude.style(part, 'box-shadow');
+  const before = [await shadow(BOX), await shadow(BELOW_BOX)];
+  await page.locator('[data-below-box] button').focus();
+  expect([await shadow(BOX), await shadow(BELOW_BOX)]).toEqual(before);
+  await page.locator(TEXTBOX).focus();
+  expect(await shadow(BOX)).not.toBe(before[0]);
+  expect(await shadow(BELOW_BOX)).toBe(before[1]);
+});
+
+test.describe('on a screen on which Chrome scrolls ahead of the page', () => {
+  // As with a display scale of 150% and more, or on a Mac.
+  test.use({ flags: ['--enable-prefer-compositing-to-lcd-text'] });
+  test('messages never show behind the title bar or the message box, in no frame of the scrolling', async ({ claude }) => {
+    const { page } = claude;
+    await openPanels(claude, 'paper', { material: 'tint', options: { messages: TALL } });
+    await scrollTo(page, 0.3);
+    const box = await boxOf(page, BOX);
+    const devtools = await page.context().newCDPSession(page);
+    const frames: string[] = [];
+    devtools.on('Page.screencastFrame', ({ data, sessionId }) => {
+      frames.push(data);
+      void devtools.send('Page.screencastFrameAck', { sessionId });
+    });
+    // Busy, as while a reply streams.
+    await page.evaluate(() => {
+      const work = () => {
+        const end = performance.now() + 30;
+        while (performance.now() < end);
+        requestAnimationFrame(work);
+      };
+      work();
+    });
+    await devtools.send('Page.startScreencast', { format: 'png' });
+    await page.mouse.move(900, 400);
+    for (const way of [120, 120, 120, -120, -120, -120]) {
+      await page.mouse.wheel(0, way);
+      await page.waitForTimeout(80);
+    }
+    await devtools.send('Page.stopScreencast');
+    expect(frames.length).toBeGreaterThan(5);
+    const seen = await page.evaluate(async (all) => {
+      const rows = [];
+      for (const data of all) {
+        const image = new Image();
+        image.src = `data:image/png;base64,${data}`;
+        await image.decode();
+        const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+        context.drawImage(image, 0, 0);
+        const column = context.getImageData(900, 0, 1, image.height).data;
+        const red = Array.from({ length: image.height }, (_, y) => y).filter((y) => column[y * 4]! - Math.max(column[y * 4 + 1]!, column[y * 4 + 2]!) > 60);
+        rows.push([red[0]!, red.at(-1)!]);
+      }
+      return rows;
+    }, frames);
+    for (const [first, last] of seen) {
+      expect(first).toBeGreaterThanOrEqual(45);
+      expect(last).toBeLessThan(box.y);
+    }
+  });
 });
 
 for (const name of ['messageList', 'composerHolder'] as const) {

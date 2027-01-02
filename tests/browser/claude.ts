@@ -522,15 +522,17 @@ export const copyIsWritten = () => {
 /** Playwright hides scrollbars, and with them the room claude.ai keeps for one on each side of the chat. */
 const SHOW_SCROLLBARS = ['--hide-scrollbars'];
 
-export const test = base.extend<{ claude: ClaudePage }>({
-  claude: async ({}, use) => {
+/** `flags` are more command line flags for the browser. */
+export const test = base.extend<{ flags: string[]; claude: ClaudePage }>({
+  flags: [[], { option: true }],
+  claude: async ({ flags }, use) => {
     const extension = path.resolve('.output/chrome-mv3-test');
     const profile = await newProfile();
     const context = await chromium.launchPersistentContext(profile, {
       channel: 'chromium',
       headless: true,
       ignoreDefaultArgs: SHOW_SCROLLBARS,
-      args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--enable-unsafe-swiftshader'],
+      args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--enable-unsafe-swiftshader', ...flags],
     });
     let html = '';
     let current: PageOptions = {};

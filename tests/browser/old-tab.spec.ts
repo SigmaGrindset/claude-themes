@@ -3,7 +3,7 @@ import { test, expect, RENAMED, serviceWorker, type ClaudePage } from './claude'
 
 test.describe.configure({ timeout: 90_000 });
 
-const PAPER = { on: true, theme: 'paper', tweaks: {} };
+const PAPER = { on: true, theme: 'paper', material: 'solid', floating: false, tweaks: {} };
 const PAPER_BG = 'rgb(207, 220, 226)';
 const REFRESH = 'Claude themes was updated. Refresh this page to save your changes.';
 

@@ -85,5 +85,5 @@ test('save writes the settings to storage', async ({ claude }) => {
   await claude.open('chat');
   await claude.save({ theme: 'sample' });
   const sw = await serviceWorker(claude.page.context());
-  expect(await sw.evaluate(() => chrome.storage.local.get('settings'))).toEqual({ settings: { theme: 'sample' } });
+  expect(await sw.evaluate(() => chrome.storage.local.get('settings'))).toEqual({ settings: { material: 'solid', theme: 'sample' } });
 });

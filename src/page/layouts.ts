@@ -7,7 +7,7 @@ import {
   ACTIVITY_COLUMN, ARTICLES, ATTACHMENTS, BELOW_BOX_CARDS, BELOW_BOX_CONTENT, BELOW_BOX_FILLED, BOX_BUTTONS, BOX_NOTICES, CURRENT_ROW, EDITOR_BOX, FRAMES, GREETING_AREA,
   GREETING_LINE, h, MESSAGE_WIDTH, NEW_PAGE_BAR, OPEN_SIDEBAR, PRIVATE_NOTE, REPLY_HEADINGS, REPLY_LIST_MARKS, SENT_BUBBLE, SIDE_PANE, SIDEBAR_BOX, SIDEBAR_ROWS, TEXT_GRIDS, UNWRAPPED,
 } from './hooks';
-import { BLUR, BOX, edges, glowing, mutedOnPanels, seeThrough, surface } from './material';
+import { BLUR, BOX, edges, glowing, mutedOnPanels, seeThrough, STRIP, surface } from './material';
 import { LONG } from './messages';
 import { corners, important, inChat, onNewChat, pageColor, px, solid, weight } from './rules';
 import { boxRadius, CHAT_MUTED, MUTED_VARIABLES, shades } from './variables';
@@ -80,13 +80,13 @@ function boxEdge(theme: Theme, { textBeside = false } = {}) {
 }
 
 /** A part in the color of a field, which shows the scene where there is one and is solid elsewhere. */
-function panel(look: Look, parts: string[]): string[] {
+function panel(look: Look, parts: string[], { marksFocus = false } = {}): string[] {
   const { theme, accent, material } = look;
   const { field } = theme.colors;
   const styles = { background: `var(${BOX}, ${field})`, 'backdrop-filter': `var(${BLUR}, none)`, 'box-shadow': edges(look, { line: true, raised: true }) };
   return [
     `${parts.join()}{${important(styles)};${pageColor(field)};${mutedOnPanels()};${corners(boxRadius(theme))}}`,
-    `${parts.map((part) => `${part}:focus-within`).join()}{${important({ 'box-shadow': edges(look, { line: accent, raised: true }) })}}`,
+    ...(marksFocus ? [`${parts.map((part) => `${part}:focus-within`).join()}{${important({ 'box-shadow': edges(look, { line: accent, raised: true }) })}}`] : []),
     ...(material === 'bare' ? glowing(look, ...parts) : []),
   ];
 }
@@ -102,7 +102,7 @@ function oneBox(look: Look, on: (...parts: string[]) => string): string[] {
   return [
     ...(material === 'solid'
       ? [`${on(h.composer)}{${solid(theme.colors.field)};${edge.plain}}`, `${on(h.composer)}:focus-within{${edge.focused(accent)}}`]
-      : panel(look, [on(h.composer)])),
+      : panel(look, [on(h.composer)], { marksFocus: true })),
     `${on(`${h.composer} ${h.composerCard}`)}{${important(card)}}`,
   ];
 }
@@ -158,19 +158,22 @@ function onSheet(look: Look, sheet: string): string[] {
 function tiles(look: Look): string[] {
   const { theme, accent } = look;
   const { bg, line } = theme.colors;
-  const strip = `linear-gradient(${bg}, ${bg}) right bottom / calc(100% - ${fromWidth(LABELS.from, `${LABELS.width}px`)}) ${BELOW_BOX.tiles}px no-repeat`;
+  const tile = (edge: string) => important({ 'box-sizing': 'border-box', border: `1px solid ${edge}` });
+  const hides = `var(${STRIP}, ${bg})`;
+  const strip = `linear-gradient(${hides}, ${hides}) right bottom / calc(100% - ${fromWidth(LABELS.from, `${LABELS.width}px`)}) ${BELOW_BOX.tiles}px no-repeat`;
   return [
     `${FRAMES.join()}{${important({ 'box-sizing': 'border-box', padding: `${GAP}px` })}}`,
     `${OPEN_SIDEBAR}{margin-right:${GAP}px !important}`,
-    `${SIDEBAR_BOX},${inChat(h.titleBar, h.scroller)},${SIDE_PANE},${ACTIVITY_COLUMN}{${important({ 'box-sizing': 'border-box', border: `1px solid ${line}` })}}`,
+    `${SIDEBAR_BOX},${inChat(h.scroller)},${SIDE_PANE},${ACTIVITY_COLUMN}{${tile(line)}}`,
+    `${inChat(h.titleBar)}{${tile(look.material === 'bare' ? 'transparent' : line)}}`,
     `${CURRENT_ROW}{box-shadow:inset 2px 0 ${accent} !important}`,
 
     // claude.ai pulls the chat up under the title bar. The margin at its right is for the activity panel, so that one stays.
     `${inChat(h.scroller)}{${important({ 'margin-top': `${GAP}px`, 'padding-top': '0', background: seeThrough(bg, shades(look).paneSolid) })}}`,
     // The message box starts where the text does, next to the room for the labels. Here `100%` is the scrolling area.
     `${inChat(h.composerHolder)}{${important({ 'padding-left': fromWidth(LABELS.from + 2 * (MARGIN - GUTTER), `${LABELS.width}px`), 'padding-bottom': `${BELOW_BOX.tiles}px` })};${fadesInto(bg, 0)}}`,
-    // The box is solid itself, and below it a strip in the page color hides what scrolls there. Nothing does where the messages end above the box.
-    `${inChat(`${h.composerHolder}:has(${h.composer})`)}{border-image:none !important;background:${endsEarly(look) ? 'none' : strip} !important}`,
+    // Messages that go on behind the box are hidden by the box itself, and below it by a strip in the page color.
+    `${inChat(`${h.composerHolder}:has(${h.composer})`)}{border-image:none !important;background:${strip} !important}`,
     `${inChat(BOX_NOTICES)}{${solid(raised(theme))}}`,
     ...oneBox(look, inChat),
 

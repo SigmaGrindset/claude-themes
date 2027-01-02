@@ -10,11 +10,17 @@ const FADE = { top: 16, bottom: 22 };
 /** The mask is this much wider than the messages on each side, for what reaches out of them. */
 const BESIDE = 100;
 
+/**
+ * On a screen with many pixels, Chrome scrolls ahead of the page, and the messages would show without their mask until the page catches up, which takes long while a reply streams.
+ * It waits for the page where a background stays in place while the rest scrolls. Not with a single such background, which it can handle alone, but with two.
+ */
+const IN_STEP = Array(2).fill('linear-gradient(transparent, transparent) fixed').join();
+
 /** Messages can't go on behind a part that shows what is behind it, or their text would be behind other text. */
 export const endsEarly = ({ material }: Look) => material !== 'solid';
 
 /**
- * Cuts the messages off at the title bar and the message box. The mask lies on the list of the messages and moves along with the scrolling, in the browser and without script.
+ * Cuts the messages off at the title bar and the message box. The mask lies on the list of the messages and moves against the scrolling, in the browser and without script.
  * At the end of a chat it reaches past the last message, so nothing of that one is faded. At the start there is room above the first one.
  * A chat too short to scroll has no such animation, and needs no mask.
  */
@@ -26,7 +32,7 @@ export function endsStyle(list: string, { titleAbove }: { titleAbove: boolean })
     // Not inherited, because otherwise every line more in the message box would take Chrome a tenth of a second in a long chat.
     `@property ${ENDS}{syntax:"<length>";inherits:false;initial-value:99999px}`,
     `@keyframes ${NAME}{from{${mask('0', `var(${ENDS})`)}}to{${mask(`calc(100% + ${FADE.bottom}px)`, `calc(var(${ENDS}) + ${FADE.bottom}px)`)}}}`,
-    `${list}{animation:${NAME} linear both !important;animation-duration:auto !important;animation-timeline:scroll(nearest block) !important}`,
+    `${list}{background:${IN_STEP} !important;animation:${NAME} linear both !important;animation-duration:auto !important;animation-timeline:scroll(nearest block) !important}`,
   ];
 }
 

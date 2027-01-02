@@ -8,6 +8,8 @@ import { MUTED_VARIABLES, PANEL_MUTED } from './variables';
 export const SIDE = '--ct-side';
 export const BOX = '--ct-box';
 export const BLUR = '--ct-blur';
+/** What hides the messages that scroll below the message box. Nothing where they end above it. */
+export const STRIP = '--ct-strip';
 
 /** `color` with this much of it left. */
 export const seeThrough = (color: string, solid: number) => `color-mix(in srgb, ${color} ${+(solid * 100).toFixed(1)}%, transparent)`;
@@ -83,5 +85,5 @@ export const glowing = (look: Look, ...parts: string[]) => [
 ];
 
 /** The variables above. */
-export const onScene = (look: Look) => `${SIDE}:${fill(look, look.theme.colors.side)};${BOX}:${fill(look, look.theme.colors.field)};${BLUR}:${filter(look)}`;
-export const NOT_ON_SCENE = important({ [SIDE]: 'initial', [BOX]: 'initial', [BLUR]: 'initial' });
+export const onScene = (look: Look) => `${SIDE}:${fill(look, look.theme.colors.side)};${BOX}:${fill(look, look.theme.colors.field)};${BLUR}:${filter(look)};${STRIP}:transparent`;
+export const NOT_ON_SCENE = important({ [SIDE]: 'initial', [BOX]: 'initial', [BLUR]: 'initial', [STRIP]: 'initial' });
